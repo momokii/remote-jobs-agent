@@ -1,0 +1,29 @@
+# Secrets, credentials, and environment
+.env
+.env.*
+!.env.example
+
+# Local user profile / CV / applications (PII — never commit)
+profiles/
+cv/
+resume/
+applications/
+data/
+out/
+logs/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,39 @@
+{
+  "data": [
+    {
+      "public_slug": "backend-engineer-example-global-ghi789",
+      "source": "lever",
+      "source_type": "ats",
+      "url": "https://jobs.lever.co/example-global/abc-123",
+      "apply_url": "",
+      "title": "Backend Engineer",
+      "company": "Example Global",
+      "location": "Remote - Worldwide",
+      "countries": [],
+      "regions": ["global"],
+      "work_mode": "remote",
+      "skills": ["python"],
+      "remote": true,
+      "posted_at": "2026-12-18T11:00:00Z",
+      "created_at": "2026-12-18T11:30:00Z",
+      "updated_at": "2026-12-18T11:30:00Z",
+      "last_seen_at": "2026-12-18T11:30:00Z",
+      "closed_at": null,
+      "enrichment": {"seniority": "middle", "company_type": "product"},
+      "reality": {
+        "class": "fresh",
+        "age_days": 1,
+        "repost_count": 0,
+        "mass_posting_count": 0,
+        "fake_freshness": false
+      }
+    }
+  ],
+  "meta": {
+    "total": 1,
+    "limit": 1,
+    "offset": 0,
+    "ignored_params": ["bogus_filter"],
+    "did_you_mean": {"bogus_filter": "source_type"}
+  }
+}

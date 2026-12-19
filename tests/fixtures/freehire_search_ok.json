@@ -1,0 +1,90 @@
+{
+  "data": [
+    {
+      "public_slug": "senior-go-engineer-example-robotics-abc123",
+      "source": "greenhouse",
+      "source_type": "ats",
+      "manually_added": false,
+      "external_id": "example-123",
+      "url": "",
+      "apply_url": "https://freehire.me/api/v1/go/senior-go-engineer-example-robotics-abc123?src=web",
+      "title": "Senior Go Engineer",
+      "company": "Example Robotics",
+      "company_slug": "example-robotics",
+      "location": "Remote, Indonesia",
+      "description": "<p>Synthetic fixture description; not a real posting.</p>",
+      "countries": ["id"],
+      "regions": ["apac"],
+      "work_mode": "remote",
+      "skills": ["go", "kubernetes"],
+      "is_tech": "tech",
+      "category": "backend",
+      "remote": true,
+      "posted_at": "2026-12-17T09:00:00Z",
+      "created_at": "2026-12-17T10:00:00Z",
+      "updated_at": "2026-12-18T10:00:00Z",
+      "last_seen_at": "2026-12-18T10:00:00Z",
+      "closed_at": null,
+      "enrichment": {
+        "seniority": "senior",
+        "category": "backend",
+        "employment_type": "full_time",
+        "salary_min": 90000,
+        "salary_max": 130000,
+        "salary_currency": "USD",
+        "salary_period": "year",
+        "company_type": "product",
+        "domains": ["devtools"],
+        "requirements": [
+          {"text": "Synthetic requirement text that should not be copied into provenance.", "priority": "required"}
+        ]
+      },
+      "reality": {
+        "class": "fresh",
+        "age_days": 2,
+        "repost_count": 0,
+        "mass_posting_count": 0,
+        "fake_freshness": false
+      }
+    },
+    {
+      "public_slug": "platform-engineer-example-labs-def456",
+      "source": "comeet",
+      "source_type": "ats",
+      "manually_added": false,
+      "external_id": "example-456",
+      "url": "",
+      "apply_url": "https://freehire.me/api/v1/go/platform-engineer-example-labs-def456?src=web",
+      "title": "Platform Engineer",
+      "company": "Example Labs",
+      "company_slug": "example-labs",
+      "location": "Remote",
+      "description": "<p>Synthetic fixture description; not a real posting.</p>",
+      "countries": [],
+      "regions": ["global"],
+      "work_mode": "remote",
+      "skills": [],
+      "is_tech": "tech",
+      "category": "devops",
+      "remote": true,
+      "posted_at": "2026-12-18T08:00:00Z",
+      "created_at": "2026-08-20T08:00:00Z",
+      "updated_at": "2026-12-18T08:00:00Z",
+      "last_seen_at": "2026-12-18T08:00:00Z",
+      "closed_at": null,
+      "enrichment": {
+        "seniority": null,
+        "category": "devops",
+        "company_type": "agency"
+      },
+      "reality": {
+        "class": "stale",
+        "age_days": 121,
+        "repost_count": 3,
+        "mass_posting_count": 0,
+        "fake_freshness": true
+      }
+    }
+  ],
+  "meta": {"total": 25446, "limit": 2, "offset": 0}
+}

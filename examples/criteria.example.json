@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "titles_any": ["backend", "software engineer", "platform engineer"],
+  "titles_exclude": ["intern", "sales", "recruiter"],
+  "skills_any": ["python", "go", "kubernetes"],
+  "skills_all": [],
+  "seniority": ["mid", "senior"],
+  "remote": {
+    "worldwide_only": false,
+    "countries": ["ID"],
+    "regions": ["apac"]
+  },
+  "max_age_days": 7,
+  "exclude_sources": ["aggregator", "social"],
+  "exclude_agencies": true,
+  "limit": 20
+}

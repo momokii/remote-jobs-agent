@@ -11,6 +11,8 @@ applications/
 data/
 out/
 logs/
+/criteria.json
+/candidate_profile.json
 
 # Python
 .venv/

@@ -1,0 +1,17 @@
+{
+  "full_name": "Example Candidate",
+  "email": "example.candidate@example.invalid",
+  "phone": "",
+  "location": "Example City",
+  "timezone": "UTC",
+  "resume_path": "profiles/resume.example.pdf",
+  "work_authorization": "",
+  "salary_expectation": "",
+  "earliest_start_date": "",
+  "portfolio_url": "",
+  "standard_answers": {},
+  "consent": {
+    "profile_storage": false,
+    "submission": false
+  }
+}

@@ -1,6 +1,8 @@
 # SPEC — remote-jobs-agent V0 (dry-run)
 
-**Status:** Draft for implementation; scope approved by initial repo bootstrap (2026-12-19).
+**Status:** Implemented as V0 dry-run/read-only (T2–T7 complete, 2026-12-19); scope remains as
+approved at bootstrap. No submission path exists. Real applications remain T8/blocked on user
+inputs and explicit approval.
 **Non-goal:** any real application submission; V0 is read-only/dry-run only.
 **Related:** `docs/CONTEXT.md`, `docs/architecture.md`, `docs/research/*`, `tasks/plan.md`.
 

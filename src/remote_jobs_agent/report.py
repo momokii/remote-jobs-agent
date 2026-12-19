@@ -322,6 +322,7 @@ def render_draft_packet(
     profile_dict = profile if isinstance(profile, Mapping) else None
     age_value = job.get("age_days")
     age_display = age_value if age_value is not None else "unknown"
+    apply_display = job.get("apply_url") or job.get("url") or "not provided"
 
     lines: list[str] = [
         f"# Application Draft Packet — {title} @ {company}",
@@ -344,7 +345,7 @@ def render_draft_packet(
             f"- **Location:** {job.get('location') or 'unknown'}",
             f"- **Remote confidence:** {job.get('remote_confidence', 'unknown')}",
             f"- **Link kind:** {job.get('link_kind', 'unknown')}",
-            f"- **Apply URL:** {job.get('apply_url') or 'not provided'}",
+            f"- **Apply URL:** {apply_display}",
             f"- **Original URL:** {job.get('url') or 'not provided'}",
             f"- **Posted at:** {job.get('posted_at') or 'unknown'}",
             f"- **Age (days):** {age_display}",

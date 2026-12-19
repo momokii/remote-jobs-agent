@@ -14,5 +14,5 @@ def test_parser_shape() -> None:
 
 
 def test_main_runs(capsys) -> None:
-    assert main() == 0
+    assert main([]) == 0
     assert "Dry-run remote job" in capsys.readouterr().out

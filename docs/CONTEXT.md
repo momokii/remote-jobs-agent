@@ -78,3 +78,17 @@ Original non-copied copies live under `~/cybersec/research/` with the same filen
 - Profile/CV, contact info, work authorization, salary expectations, standard answers; consent
   and approval policy for a future submit phase.
 - Optional: freehire API plan decision if direct employer links are required instead of redirects.
+
+## 6. V0 implementation status (2026-12-19)
+
+- **Implemented (T2–T7):** typed models + `criteria.json` v1 validation; fixture-first freehire
+  adapter (`/jobs/search` only; no `/api/v1/go/`, no `/data/jobs/*`); zeroghostjobs `jobs.json`
+  adapter with direct-ATS link classification and caveats; deterministic filter/dedupe/rank/flags;
+  dry-run `out/shortlist.json`/`.md`, `out/draft-<id>.md`, append-only `out/tracker.jsonl`; CLI
+  `validate-criteria` / `search` / `preview-draft` with `--fixture`/`--offline`; offline tests
+  and opt-in live smoke doc (`docs/live-smoke.md`).
+- **Not verified in V0:** live source liveness/remote validity, original employer links (paid),
+  any real application submission, ATS accounts/sessions/CAPTCHA, user profile/criteria
+  (still synthetic fixtures/examples only).
+- **Blocked (T8):** real application workflow requires user criteria/profile, approval policy,
+  ATS/legal review, and a separate approved implementation phase. No submissions were made.

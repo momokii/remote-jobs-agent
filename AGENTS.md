@@ -52,7 +52,8 @@ uv run ruff check .
 
 ## Current phase
 
-- V0 dry-run: freehire API adapter + zeroghostjobs adapter + criteria filter + dedupe +
-  draft/shortlist output + local tracker. See `tasks/plan.md`.
+- V0 dry-run: implemented (T2–T7). Real application submission (T8) remains blocked until
+  user criteria/profile/consent are supplied and a human-in-the-loop workflow is approved.
+  See `tasks/plan.md` and `docs/live-smoke.md`.
 - Explicitly deferred until user supplies criteria/profile and approves design: browser form
   automation, actual application submission, paid freehire/native ATS integration.

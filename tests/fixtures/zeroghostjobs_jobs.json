@@ -1,0 +1,58 @@
+{
+  "updated_at": "2026-12-18 13:30 UTC",
+  "total_matched": 399,
+  "max_age_days": 14,
+  "source": "zeroghostjobs/daily-remote-tech-jobs",
+  "jobs": [
+    {
+      "company": "Example AI",
+      "title": "Senior Backend Engineer",
+      "location": "Remote",
+      "ats": "Ashby",
+      "age_days": 1,
+      "apply_url": "https://jobs.ashbyhq.com/example-ai/abc123"
+    },
+    {
+      "company": "Example AI",
+      "title": "Technical Program Manager",
+      "location": "San Francisco",
+      "ats": "Ashby",
+      "age_days": 0,
+      "apply_url": "https://jobs.ashbyhq.com/example-ai/hybrid456"
+    },
+    {
+      "company": "Example Platforms",
+      "title": "Platform Engineer",
+      "location": "Remote, United Kingdom",
+      "ats": "Greenhouse",
+      "age_days": 3,
+      "apply_url": "https://job-boards.greenhouse.io/exampleplatforms/jobs/12345"
+    },
+    {
+      "company": "Example Payments",
+      "title": "Infrastructure Engineer",
+      "location": "Remote",
+      "ats": "Greenhouse",
+      "age_days": 5,
+      "apply_url": "https://stripe.com/jobs/search?gh_jid=67890"
+    },
+    {
+      "company": "Example Unknown",
+      "title": "Frontend Engineer",
+      "location": "Remote",
+      "ats": "Ashby",
+      "age_days": 2,
+      "apply_url": "https://aggregator.example.invalid/view/123"
+    },
+    {
+      "company": "Example Missing",
+      "title": "Data Engineer",
+      "location": null,
+      "ats": "Greenhouse",
+      "age_days": null,
+      "apply_url": "https://job-boards.greenhouse.io/examplemissing/jobs/999"
+    },
+    {"title": "Missing company"},
+    "not-an-object"
+  ]
+}

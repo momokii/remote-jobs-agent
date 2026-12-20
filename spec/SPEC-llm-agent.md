@@ -112,9 +112,10 @@ class LLMProvider(Protocol):
     def complete(self, *, messages: list[ChatMessage], model: str, max_tokens: int, timeout_s: float = 20.0) -> LLMCompletion: ...
 ```
 
-- `OpenCodeGoProvider(base_url, api_key, transport=...)`:
+- `OpenCodeGoProvider(base_url, api_key, transport=..., session_id=...)`:
   - Menolak `model != PINNED_MODEL` (`LLMConfigError`), menolak base URL non-https (kecuali dev flag).
-  - Request chat-completions JSON compatible (`model`, `messages`, `max_tokens`, `temperature=0`); header Bearer API key; timeout default 20s; response body max 1 MiB; response dianggap **untrusted data**: validasi struktur `choices[0].message.content` string dan `usage` angka opsional; error HTTP/JSON → `LLMProviderError(code, retryable)` tanpa menyertakan key/prompt.
+  - Endpoint terverifikasi 2026-12-20: `OPENCODE_GO_BASE_URL=https://opencode.ai/inference/go/openai/v1` (OpenAI-compatible chat-completions; `GET /models` mengonfirmasi `deepseek-v4.1-flash` tersedia). Provider menambahkan header `x-opencode-session` (ID routing non-secret, stabil selama instance provider) yang diwajibkan OpenCode Go.
+  - Request chat-completions JSON compatible (`model`, `messages`, `max_tokens`, `temperature=0`); header Bearer API key + `x-opencode-session`; timeout default 20s; response body max 1 MiB; response dianggap **untrusted data**: validasi struktur `choices[0].message.content` string dan `usage` angka opsional; error HTTP/JSON → `LLMProviderError(code, retryable)` tanpa menyertakan key/prompt.
   - Retry: maksimal **1 retry** hanya untuk 429/503/timeout/transient, menghormati `Retry-After` maksimal 5 detik; selain itu langsung error. Tidak ada retry untuk 4xx auth/schema.
   - Logging hanya `model`, `purpose`, `error_code`, token counts, latensi; **tidak pernah** API key, prompt, response, job text, profile data.
 - `FakeLLMProvider` untuk test: menerima antrian respons/exception; tidak network.
@@ -203,7 +204,7 @@ class AgentService:
 - Budget & cache:
   - Default budget per profile/run (dapat di-override di `llm_settings`, dibatasi range): `max_calls_per_run=6` (1–50), `max_tokens_per_run=20000` (1000–200000), `max_tokens_per_call=3000` (200–4000), timeout 20s. Default `max_tokens_per_call` dinaikkan dari 1200 ke 3000 setelah verifikasi live OpenCode Go `deepseek-v4.1-flash` (model reasoning memakai token untuk `reasoning_content`; 1200 memotong output JSON draft/explain).
   - Usage dihitung dari `usage.prompt_tokens/completion_tokens` (fallback estimasi konservatif bila provider tidak memberi usage); sebelum call cek budget; jika habis → skip + `error_code="budget_exceeded"`; scan tetap jalan fallback deterministik.
-  - Cache: `plan`/`explain` cache key SHA-256(model|purpose|canonical_input); response disimpan terenkripsi via vault (`purpose="llm_cache"`, `record_id=cache_key`) TTL default 7 hari; cache hit tidak memanggil provider, dicatat `cached=1`; cache dihapus saat akun/profile dihapus/retensi.
+  - Cache: `plan`/`explain` cache key SHA-256(account_id|model|purpose|canonical_input) agar tidak ada tabrakan/overwrite lintas akun; response disimpan terenkripsi via vault (`purpose="llm_cache"`, `record_id=cache_key`) TTL default 7 hari; cache hit tidak memanggil provider, dicatat `cached=1`; cache dihapus saat akun/profile dihapus/retensi.
   - Semua call/usage dicatat di `llm_usage` tanpa prompt/response; `usage_summary` agregat per akun/profile.
 - Error/fallback: provider belum dikonfigurasi, model salah, network/timeout, 429/5xx setelah retry, JSON/schema invalid → log error code non-PII, return `None`/empty result; pemanggil (`sources-scan`/`review-tracker`) fallback deterministik. Tidak pernah menahan scan/UI karena LLM.
 - Prompt injection & untrusted data: job title/company/location/skills/profile text disisipkan sebagai data JSON/delimited di user message, bukan system; output tidak dieksekusi; tidak ada URL/tool call dari output; validator membuang output invalid.

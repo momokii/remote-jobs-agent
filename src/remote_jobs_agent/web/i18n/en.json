@@ -530,5 +530,7 @@
   "review.evidence.skills": "Skills",
   "review.evidence.seniority": "Seniority",
   "review.evidence.url": "Original URL",
-  "review.evidence.provenance": "Provenance"
+  "review.evidence.provenance": "Provenance",
+  "max_tokens_per_call": "Max AI tokens per call",
+  "max_tokens_per_call must be an integer between 200 and 4000": "Max AI tokens per call must be 200–4000."
 }

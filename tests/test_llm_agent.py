@@ -134,6 +134,8 @@ def test_opencode_provider_model_pin_and_request(env, monkeypatch) -> None:
     payload = json.loads(calls[0]["body"].decode())
     assert payload["model"] == PINNED_MODEL
     assert calls[0]["headers"]["Authorization"] == "Bearer secret-key"
+    assert calls[0]["headers"]["x-opencode-session"]
+    assert calls[0]["headers"]["x-opencode-session"] == calls[1]["headers"]["x-opencode-session"]
     assert calls[0]["url"].endswith("/chat/completions")
     with pytest.raises(LLMConfigError):
         provider.complete(
@@ -356,6 +358,19 @@ def test_opencode_provider_retries_transient_network_once() -> None:
     )
     assert result.content == "{}"
     assert attempts["count"] == 2
+
+
+def test_schema_accepts_single_markdown_json_fence() -> None:
+    from remote_jobs_agent.services.llm.schemas import (
+        LLMSchemaError,
+        parse_query_plan,
+    )
+
+    payload = json.dumps({"source": "freehire", "reason": "ok", "filters": {}})
+    plan = parse_query_plan(f"```json\n{payload}\n```", requested_source="freehire")
+    assert plan.source == "freehire" and plan.reason == "ok"
+    with pytest.raises(LLMSchemaError):
+        parse_query_plan("prefix " + payload, requested_source="freehire")
 
 
 def test_draft_schema_rejects_sensitive_source_key() -> None:

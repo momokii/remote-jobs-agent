@@ -211,6 +211,10 @@
             <label for="max_tokens_per_run">max_tokens_per_run ({{ t('common.optional') }})</label>
             <input id="max_tokens_per_run" name="max_tokens_per_run" type="number" min="1000" max="200000" inputmode="numeric" value="{{ llm_settings.get('max_tokens_per_run', '') }}">
           </div>
+          <div class="field">
+            <label for="max_tokens_per_call">{{ t('max_tokens_per_call') }} ({{ t('common.optional') }})</label>
+            <input id="max_tokens_per_call" name="max_tokens_per_call" type="number" min="200" max="4000" inputmode="numeric" value="{{ llm_settings.get('max_tokens_per_call', '') }}">
+          </div>
         </div>
         <div class="form-actions"><button type="submit">{{ t('common.save_changes') }}</button></div>
       </form>

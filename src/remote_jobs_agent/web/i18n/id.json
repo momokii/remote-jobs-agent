@@ -530,5 +530,7 @@
   "review.evidence.skills": "Skill",
   "review.evidence.seniority": "Senioritas",
   "review.evidence.url": "URL asli",
-  "review.evidence.provenance": "Asal data"
+  "review.evidence.provenance": "Asal data",
+  "max_tokens_per_call": "Maks token AI per panggilan",
+  "max_tokens_per_call must be an integer between 200 and 4000": "Maks token AI per panggilan harus 200–4000."
 }

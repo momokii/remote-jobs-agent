@@ -55,7 +55,9 @@ Live search from the UI makes one bounded GET per unique profile query (freehire
 shared zeroghostjobs GET; default freehire limiter is 60 req/min (below the guest 300/60s cap),
 with 429 cooldown and response allowlist/SSRF/size checks. The LLM agent is optional and uses
 the OpenCode Go subscription only with model `deepseek-v4.1-flash` (configure
-`OPENCODE_GO_BASE_URL` and `OPENCODE_GO_API_KEY` locally, or store the key via the vault);
+`OPENCODE_GO_BASE_URL=https://opencode.ai/inference/go/openai/v1` and `OPENCODE_GO_API_KEY`
+locally, or store the key via the vault; the provider adds the required `x-opencode-session`
+header);
 invalid/unavailable outputs fall back to deterministic results. Never expose a non-loopback
 bind without TLS/reverse proxy and `RJA_COOKIE_SECURE=true`.
 

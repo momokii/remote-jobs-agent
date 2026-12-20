@@ -185,6 +185,7 @@ def test_settings_validation_and_seed_demo(env, owner) -> None:
         "enabled": False,
         "allow_profile_data": False,
         "ranking_enabled": False,
+        "max_tokens_per_call": 3000,
     }
     with pytest.raises(ValidationError):
         validate_llm_settings({"allow_profile_data": True})
@@ -192,6 +193,12 @@ def test_settings_validation_and_seed_demo(env, owner) -> None:
         validate_llm_settings({"enabled": True, "unknown": 1})
     with pytest.raises(ValidationError):
         validate_llm_settings({"enabled": True, "max_calls_per_run": 0})
+    with pytest.raises(ValidationError):
+        validate_llm_settings({"enabled": True, "max_tokens_per_call": 100})
+    assert (
+        validate_llm_settings({"enabled": True, "max_tokens_per_call": 2000})["max_tokens_per_call"]
+        == 2000
+    )
     assert validate_schedule_config({"mode": "manual"}) == {"mode": "manual"}
     assert (
         validate_schedule_config(

@@ -7,6 +7,7 @@ import os
 import time
 import urllib.error
 import urllib.request
+import uuid
 from collections.abc import Callable
 from urllib.parse import urlsplit
 
@@ -61,6 +62,7 @@ class OpenCodeGoProvider:
         api_key: str,
         model: str = PINNED_MODEL,
         transport: Transport | None = None,
+        session_id: str | None = None,
     ) -> None:
         if model != PINNED_MODEL:
             raise LLMConfigError("model must be deepseek-v4.1-flash")
@@ -79,6 +81,7 @@ class OpenCodeGoProvider:
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.model = model
+        self.session_id = session_id or f"rja-{uuid.uuid4()}"
         self._transport = transport or _default_transport
 
     def complete(
@@ -107,6 +110,7 @@ class OpenCodeGoProvider:
             "Content-Type": "application/json",
             "Accept": "application/json",
             "User-Agent": "remote-jobs-agent/0.1 (web; read-only)",
+            "x-opencode-session": self.session_id,
         }
         response = None
         for attempt in range(2):

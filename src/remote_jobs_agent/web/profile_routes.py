@@ -367,6 +367,10 @@ async def profile_llm_update(
             settings["max_tokens_per_run"] = _parse_int(
                 str(form.get("max_tokens_per_run")), "max_tokens_per_run", optional=False
             )
+        if form.get("max_tokens_per_call"):
+            settings["max_tokens_per_call"] = _parse_int(
+                str(form.get("max_tokens_per_call")), "max_tokens_per_call", optional=False
+            )
         services.profiles.set_llm_settings(account.id, profile_id, settings)
     except ValidationError as exc:
         return _render_dossier(

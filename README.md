@@ -63,8 +63,10 @@ uv run remote-jobs-agent maintenance --once --data-dir data/  # run retention cl
   pipeline (criteria v2 salary/employment/exclusions + flags). Never calls
   `/api/v1/go/`, paid `/data/jobs/*`, or scrapes HTML.
 - **LLM agent (optional):** uses the existing OpenCode Go subscription with model pinned to
-  **`deepseek-v4.1-flash` only**. Configure `OPENCODE_GO_BASE_URL` (https) and
-  `OPENCODE_GO_API_KEY`, or store the key in the vault as `llm.opencode_go_api_key`. Used for
+  **`deepseek-v4.1-flash` only**. Configure `OPENCODE_GO_BASE_URL` (verified:
+  `https://opencode.ai/inference/go/openai/v1`) and `OPENCODE_GO_API_KEY`, or store the key
+  in the vault as `llm.opencode_go_api_key`. The provider sends the required
+  `x-opencode-session` routing header internally. Used for
   structured query planning, match explanations, and review-only draft suggestions with strict
   schema validation, budget/cache/usage, prompt-injection guards, and deterministic fallback
   when disabled/unavailable/invalid. Sensitive topics (work authorization, salary, visa,

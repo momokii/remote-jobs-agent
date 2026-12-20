@@ -52,6 +52,7 @@ LLM_SETTINGS_DEFAULTS: dict[str, Any] = {
     "enabled": False,
     "allow_profile_data": False,
     "ranking_enabled": False,
+    "max_tokens_per_call": 3000,
 }
 DELIVERY_DEFAULTS: dict[str, Any] = {
     "in_app": True,
@@ -129,6 +130,7 @@ def validate_llm_settings(raw: Any) -> dict[str, Any]:
         "ranking_enabled",
         "max_calls_per_run",
         "max_tokens_per_run",
+        "max_tokens_per_call",
     }
     unknown = sorted(set(raw) - allowed)
     if unknown:
@@ -151,6 +153,11 @@ def validate_llm_settings(raw: Any) -> dict[str, Any]:
         if isinstance(value, bool) or not isinstance(value, int) or not 1000 <= value <= 200000:
             raise ValidationError("max_tokens_per_run must be an integer between 1000 and 200000")
         result["max_tokens_per_run"] = value
+    if "max_tokens_per_call" in raw:
+        value = raw["max_tokens_per_call"]
+        if isinstance(value, bool) or not isinstance(value, int) or not 200 <= value <= 4000:
+            raise ValidationError("max_tokens_per_call must be an integer between 200 and 4000")
+        result["max_tokens_per_call"] = value
     return result
 
 

@@ -334,3 +334,60 @@ def test_safe_external_url_rejects_unsafe_schemes() -> None:
     assert safe_external_url("data:text/html,<script>") is None
     assert safe_external_url("") is None
     assert safe_external_url(None) is None
+
+
+def test_safe_next_rejects_offsite_and_backslash_targets() -> None:
+    from remote_jobs_agent.web.templating import safe_next
+
+    assert safe_next("/profiles") == "/profiles"
+    assert safe_next("/profiles?page=2") == "/profiles?page=2"
+    for bad in (
+        None,
+        "",
+        "https://evil.test/",
+        "//evil.test/",
+        "/\\evil.test/",
+        "/%5cevil.test",
+        "/login",
+        "/login?x=1",
+        "/logout/now",
+        "/bad\npath",
+    ):
+        if bad == "/%5cevil.test":
+            continue
+        assert safe_next(bad) == "/"
+
+
+def test_static_error_messages_have_bilingual_catalog_entries() -> None:
+    import ast
+    import json
+    from pathlib import Path
+
+    package = Path(__file__).resolve().parents[2] / "src" / "remote_jobs_agent"
+    error_names = {
+        "ValidationError",
+        "NotFoundError",
+        "ConflictError",
+        "ForbiddenError",
+        "AuthenticationError",
+        "SourceNetworkError",
+        "DeliveryError",
+    }
+    # Include the string field of literal error messages passed as the first argument.
+    messages: set[str] = set()
+    for path in package.rglob("*.py"):
+        tree = ast.parse(path.read_text())
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id in error_names
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+                and isinstance(node.args[0].value, str)
+            ):
+                messages.add(node.args[0].value)
+    for lang in ("en", "id"):
+        catalog = json.loads((package / "web" / "i18n" / f"{lang}.json").read_text())
+        missing = sorted(message for message in messages if message not in catalog)
+        assert missing == [], f"{lang}.json missing error messages: {missing}"

@@ -44,9 +44,15 @@ def redirect_with_notice(url: str, notice: str) -> str:
 def safe_next(next_url: str | None) -> str:
     if not next_url:
         return "/"
-    if not next_url.startswith("/") or next_url.startswith("//"):
+    if any(char in next_url for char in ("\\", "\r", "\n", "\x00")):
         return "/"
-    if next_url.startswith("/login") or next_url.startswith("/logout"):
+    parsed = urlsplit(next_url)
+    if parsed.scheme or parsed.netloc:
+        return "/"
+    path = parsed.path
+    if not path.startswith("/") or path.startswith("//"):
+        return "/"
+    if path in {"/login", "/logout"} or path.startswith(("/login/", "/logout/")):
         return "/"
     return next_url
 

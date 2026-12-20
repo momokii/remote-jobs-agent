@@ -298,8 +298,8 @@ def create_app(settings: Settings | None = None, *, services: Services | None = 
             request,
             status_code=400,
             title_key="error.400.title",
-            message_key="error.generic_message",
-            detail=exc.code,
+            message_key="delivery.error",
+            detail=exc.code if _wants_json(request) else None,
             code="delivery_error",
         )
 

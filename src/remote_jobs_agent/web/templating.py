@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -9,10 +10,10 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from remote_jobs_agent.web.i18n import resolve_locale
+from remote_jobs_agent.web.i18n import locale_tag, resolve_locale
 from remote_jobs_agent.web.pagination import page_window
 
-TEMPLATES_DIR = __import__("pathlib").Path(__file__).parent / "templates"
+TEMPLATES_DIR = Path(__file__).parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 
@@ -75,7 +76,7 @@ def render_template(
 
     base_context: dict[str, Any] = {
         "locale": locale,
-        "locale_tag": locale,
+        "locale_tag": locale_tag(locale),
         "t": translator.bind(locale),
         "translator": translator,
         "account": account,

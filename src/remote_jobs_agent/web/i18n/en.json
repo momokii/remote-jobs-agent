@@ -391,5 +391,8 @@
   "email security must be starttls or ssl": "Email security must be STARTTLS or SSL.",
   "email channel config fields are invalid": "Email channel configuration is invalid.",
   "webhook channel config fields are invalid": "Webhook channel configuration is invalid.",
-  "unsupported channel kind": "Unsupported delivery channel."
+  "unsupported channel kind": "Unsupported delivery channel.",
+  "delivery.test_failed": "Test message failed to send.",
+  "delivery.error": "Delivery could not be completed.",
+  "delivery.channel_not_configured": "Delivery channel is not configured."
 }

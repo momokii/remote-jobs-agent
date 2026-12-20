@@ -34,14 +34,6 @@ ALLOWED_RESUME_TYPES = {
 }
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-_EMPLOYMENT_TYPES = {
-    "full_time",
-    "part_time",
-    "contract",
-    "internship",
-    "fellowship",
-    "freelance",
-}
 
 PROFILE_DATA_DEFAULTS: dict[str, Any] = {
     "full_name": "",
@@ -433,6 +425,13 @@ class ProfileService:
             raise ValidationError("invalid profile path")
         return root
 
+    def _safe_data_path(self, relative: str) -> Path | None:
+        root = self.data_dir.resolve()
+        candidate = (self.data_dir / relative).resolve()
+        if candidate == root or root in candidate.parents:
+            return candidate
+        return None
+
     def delete_profile(self, account_id: str, profile_id: str) -> None:
         self._get_row(account_id, profile_id)
         profile_dir = self._profile_dir(account_id, profile_id)
@@ -577,8 +576,8 @@ class ProfileService:
                     (profile_id,),
                 ).fetchall()
                 for old_row in old:
-                    candidate = (self.data_dir / old_row["storage_path"]).resolve()
-                    if str(candidate).startswith(str(self.data_dir.resolve())):
+                    candidate = self._safe_data_path(old_row["storage_path"])
+                    if candidate is not None:
                         old_path = candidate
                     conn.execute("DELETE FROM profile_resumes WHERE id = ?", (old_row["id"],))
                 conn.execute(
@@ -623,8 +622,8 @@ class ProfileService:
             ).fetchone()
         if row is None:
             raise NotFoundError("resume not found")
-        path = (self.data_dir / row["storage_path"]).resolve()
-        if not str(path).startswith(str(self.data_dir.resolve())) or not path.is_file():
+        path = self._safe_data_path(row["storage_path"])
+        if path is None or not path.is_file():
             raise NotFoundError("resume not found")
         return self.vault.open_bytes(account_id, "profile.resume", row["id"], path.read_bytes())
 
@@ -637,8 +636,8 @@ class ProfileService:
             ).fetchall()
             conn.execute("DELETE FROM profile_resumes WHERE profile_id = ?", (profile_id,))
         for row in rows:
-            path = (self.data_dir / row["storage_path"]).resolve()
-            if str(path).startswith(str(self.data_dir.resolve())):
+            path = self._safe_data_path(row["storage_path"])
+            if path is not None:
                 path.unlink(missing_ok=True)
 
     def set_llm_settings(

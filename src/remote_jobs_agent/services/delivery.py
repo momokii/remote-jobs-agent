@@ -21,7 +21,7 @@ from email.message import EmailMessage
 from typing import Any
 from urllib.parse import urlsplit
 
-from remote_jobs_agent.errors import NotFoundError, ValidationError
+from remote_jobs_agent.errors import AppError, NotFoundError, ValidationError
 from remote_jobs_agent.services.profiles import ProfileService
 from remote_jobs_agent.services.scan import ScanService
 from remote_jobs_agent.storage.db import Database
@@ -35,10 +35,10 @@ MAX_SEND_ATTEMPTS = 3
 TEST_RATE_SECONDS = 60
 
 
-class DeliveryError(Exception):
+class DeliveryError(AppError):
     def __init__(self, code: str) -> None:
         self.code = code
-        super().__init__(code)
+        super().__init__(code, code=code)
 
 
 @dataclass(frozen=True)

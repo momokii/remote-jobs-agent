@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import secrets
 import uuid
@@ -152,7 +153,13 @@ class AccountService:
                     timestamp,
                 ),
             )
-            _security_event(conn, account_id, "account_created", '{"role":"owner"}', timestamp)
+            _security_event(
+                conn,
+                account_id,
+                "account_created",
+                json.dumps({"role": "owner"}),
+                timestamp,
+            )
         return self.get_account(account_id)
 
     def authenticate(
@@ -231,7 +238,11 @@ class AccountService:
                 ),
             )
             _security_event(
-                conn, actor.id, "invite_created", f'{{"role":"{role}"}}', to_iso(current)
+                conn,
+                actor.id,
+                "invite_created",
+                json.dumps({"role": role}),
+                to_iso(current),
             )
         return InviteCreated(
             id=invite_id,
@@ -306,7 +317,11 @@ class AccountService:
                 (timestamp, row["id"]),
             )
             _security_event(
-                conn, account_id, "account_created", f'{{"role":"{row["role"]}"}}', timestamp
+                conn,
+                account_id,
+                "account_created",
+                json.dumps({"role": row["role"]}),
+                timestamp,
             )
         return self.get_account(account_id)
 

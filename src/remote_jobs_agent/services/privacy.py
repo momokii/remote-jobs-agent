@@ -327,9 +327,7 @@ class ConsentService:
             llm = json.loads(row["llm_settings_json"] or "{}")
             llm_enabled = llm_enabled or bool(llm.get("enabled"))
             llm_profile = llm_profile or bool(llm.get("enabled") and llm.get("allow_profile_data"))
-            llm_drafting = llm_drafting or bool(
-                llm.get("enabled") and llm.get("allow_profile_data")
-            )
+            llm_drafting = llm_drafting or bool(llm.get("enabled"))
             delivery = json.loads(row["delivery_json"] or "{}")
             email_delivery = email_delivery or bool(delivery.get("email_enabled"))
             webhook_delivery = webhook_delivery or bool(delivery.get("webhook_enabled"))
@@ -434,6 +432,13 @@ class ExportService:
         self.app_version = app_version
         self._clock = clock or time.monotonic
         self._last_export: dict[str, float] = {}
+
+    def _safe_data_path(self, relative: str) -> Path | None:
+        root = self.data_dir.resolve()
+        candidate = (self.data_dir / relative).resolve()
+        if candidate == root or root in candidate.parents:
+            return candidate
+        return None
 
     def export_account(self, account_id: str, *, now: datetime | None = None) -> ExportArchive:
         current = now or _now()
@@ -620,8 +625,8 @@ class ExportService:
                 base = f"profiles/{slug}"
                 archive.writestr(f"{base}/profile.json", json.dumps(profile_payload, indent=2))
                 for resume in resumes_by_profile.get(row["id"], []):
-                    path = (self.data_dir / resume["storage_path"]).resolve()
-                    if not str(path).startswith(str(self.data_dir.resolve())) or not path.is_file():
+                    path = self._safe_data_path(resume["storage_path"])
+                    if path is None or not path.is_file():
                         continue
                     try:
                         data = self.vault.open_bytes(
@@ -790,11 +795,6 @@ class RetentionService:
         counts: dict[str, int] = {}
         with self.db.transaction(immediate=True) as conn:
             settings_rows = self._settings_map(conn)
-            cuts = {
-                "sessions": current,
-                "pre_auth": current,
-            }
-            del cuts
             counts["sessions"] = conn.execute(
                 "DELETE FROM sessions WHERE expires_at <= ? OR revoked_at IS NOT NULL",
                 (_iso(current),),

@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from remote_jobs_agent.errors import NotFoundError, ValidationError
+from remote_jobs_agent.errors import NotFoundError
 from remote_jobs_agent.services.accounts import Account
 from remote_jobs_agent.services.inbox import (
     FRESHNESS_VALUES,
@@ -70,19 +70,16 @@ def inbox(
     services = request.app.state.services
     profile = services.profiles.get_profile(account.id, profile_id)
     params = request.query_params
-    try:
-        page_query = _parse_page_query(request)
-        query = InboxQuery(
-            page_query=page_query,
-            status=params.get("status", "all"),
-            freshness=params.get("freshness", "all"),
-            link_kind=params.get("link_kind", "all"),
-            q=params.get("q", ""),
-            sort=params.get("sort", "rank"),
-            order=params.get("order", "asc"),
-        ).validated()
-    except ValidationError:
-        raise
+    page_query = _parse_page_query(request)
+    query = InboxQuery(
+        page_query=page_query,
+        status=params.get("status", "all"),
+        freshness=params.get("freshness", "all"),
+        link_kind=params.get("link_kind", "all"),
+        q=params.get("q", ""),
+        sort=params.get("sort", "rank"),
+        order=params.get("order", "asc"),
+    ).validated()
     inbox_page = services.inbox.get_inbox(account.id, profile_id, query)
     if page_query.page != inbox_page.page:
         return redirect(update_query(request, page=inbox_page.page))
@@ -234,11 +231,8 @@ def tracker_page(
 ) -> Response:
     services = request.app.state.services
     profile = services.profiles.get_profile(account.id, profile_id)
-    try:
-        page_query = _parse_page_query(request)
-        status = request.query_params.get("status", "all")
-    except ValidationError:
-        raise
+    page_query = _parse_page_query(request)
+    status = request.query_params.get("status", "all")
     events = services.inbox.list_tracker_events(
         account.id, profile_id, page_query=page_query, status=status
     )

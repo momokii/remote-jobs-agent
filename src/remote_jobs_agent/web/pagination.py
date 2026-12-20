@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from remote_jobs_agent.errors import ValidationError
@@ -17,14 +18,9 @@ class PageQuery:
     per_page: int = DEFAULT_PER_PAGE
 
     @classmethod
-    def parse(cls, params: object) -> PageQuery:
-        # Supports Starlette QueryParams / dict-like get()
-        raw_page = params.get("page", "1") if hasattr(params, "get") else "1"  # type: ignore[union-attr]
-        raw_per_page = (
-            params.get("per_page", str(DEFAULT_PER_PAGE))  # type: ignore[union-attr]
-            if hasattr(params, "get")
-            else str(DEFAULT_PER_PAGE)
-        )
+    def parse(cls, params: Mapping[str, object]) -> PageQuery:
+        raw_page = params.get("page", "1")
+        raw_per_page = params.get("per_page", str(DEFAULT_PER_PAGE))
         try:
             page = int(str(raw_page).strip() or "1")
         except ValueError as exc:

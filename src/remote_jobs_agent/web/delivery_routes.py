@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, Response
 
-from remote_jobs_agent.errors import ValidationError, error_messages
+from remote_jobs_agent.errors import AppError, ValidationError, error_messages
 from remote_jobs_agent.services.accounts import Account
 from remote_jobs_agent.services.delivery import DeliveryError
 from remote_jobs_agent.web.auth_routes import get_current_account, validate_session_csrf
@@ -150,15 +150,11 @@ def toggle_delivery_channel(
     services = request.app.state.services
     try:
         services.delivery.set_channel_enabled(account.id, kind, enabled == "1")
-    except (ValidationError, Exception) as exc:
-        from remote_jobs_agent.errors import AppError
-
-        if not isinstance(exc, AppError):
-            raise
+    except AppError:
         return render_template(
             request,
             "delivery/delivery_settings.html",
-            _delivery_context(request, account, errors=error_messages(exc)),
+            _delivery_context(request, account, errors=["delivery.channel_not_configured"]),
             status_code=400,
         )
     return redirect(redirect_with_notice("/settings/delivery", "delivery.saved"))
@@ -175,12 +171,18 @@ def test_delivery_channel(
     services = request.app.state.services
     try:
         services.delivery.send_test(account.id, kind)
-    except (ValidationError, DeliveryError) as exc:
-        message = exc.message if isinstance(exc, ValidationError) else exc.code
+    except ValidationError as exc:
         return render_template(
             request,
             "delivery/delivery_settings.html",
-            _delivery_context(request, account, errors=[message]),
+            _delivery_context(request, account, errors=error_messages(exc)),
+            status_code=400,
+        )
+    except DeliveryError:
+        return render_template(
+            request,
+            "delivery/delivery_settings.html",
+            _delivery_context(request, account, errors=["delivery.test_failed"]),
             status_code=400,
         )
     return redirect(redirect_with_notice("/settings/delivery", "delivery.test_sent"))

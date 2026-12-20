@@ -163,7 +163,9 @@ def create_app(settings: Settings | None = None, *, services: Services | None = 
     async def lifespan(_app: FastAPI):
         if resolved_settings.scheduler_enabled:
             worker = SchedulerWorker(
-                svc.scheduler, poll_seconds=resolved_settings.scheduler_poll_seconds
+                svc.scheduler,
+                poll_seconds=resolved_settings.scheduler_poll_seconds,
+                retention=svc.retention,
             )
             worker.start()
             worker_holder["worker"] = worker

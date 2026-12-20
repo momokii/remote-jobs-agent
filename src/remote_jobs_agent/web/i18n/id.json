@@ -522,5 +522,13 @@
   "excluded": "Dikecualikan",
   "duplicates": "Duplikat",
   "max_calls_per_run": "Maks panggilan AI per run",
-  "max_tokens_per_run": "Maks token AI per run"
+  "max_tokens_per_run": "Maks token AI per run",
+  "privacy.inventory.purpose": "Tujuan",
+  "scan.next_run": "Jadwal berikutnya",
+  "profiles.schedule.no_next_run": "Tidak ada jadwal otomatis (mode manual).",
+  "review.evidence.posted_at": "Diposting",
+  "review.evidence.skills": "Skill",
+  "review.evidence.seniority": "Senioritas",
+  "review.evidence.url": "URL asli",
+  "review.evidence.provenance": "Asal data"
 }

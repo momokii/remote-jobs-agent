@@ -36,7 +36,7 @@
         <td><span class="tag">{{ event.event_type }}</span></td>
         <td>{{ t('review.status.' ~ event.status_before) if event.status_before else '—' }}</td>
         <td>{{ t('review.status.' ~ event.status_after) if event.status_after else '—' }}</td>
-        <td>{% if event.job_title %}{{ event.job_title }}{% else %}—{% endif %}</td>
+        <td>{% if event.job_title and event.job_id %}<a href="/profiles/{{ profile.id }}/jobs/{{ event.job_id }}">{{ event.job_title }}</a>{% elif event.job_title %}{{ event.job_title }}{% else %}—{% endif %}</td>
         <td>{{ event.job_company or '—' }}</td>
       </tr>
       {% endfor %}

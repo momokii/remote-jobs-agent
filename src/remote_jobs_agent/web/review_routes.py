@@ -48,6 +48,7 @@ def dashboard(
                 "profile": profile,
                 "unread": services.inbox.unread_count(account.id, profile.id),
                 "latest_run": latest_run,
+                "next_run_at": services.scheduler.next_run_at(account.id, profile.id),
                 "matches": matches,
             }
         )
@@ -101,6 +102,7 @@ def inbox(
             "profile": profile,
             "shelf_profiles": shelf_profiles,
             "latest_run": latest_run,
+            "next_run_at": services.scheduler.next_run_at(account.id, profile_id),
             "pagination": inbox_page,
             "items": inbox_page.items,
             "query": query,

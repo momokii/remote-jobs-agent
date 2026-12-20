@@ -215,6 +215,13 @@ class SchedulerService:
             updated_at=row["updated_at"],
         )
 
+    def next_run_at(
+        self, account_id: str, profile_id: str, *, now: datetime | None = None
+    ) -> str | None:
+        profile = self.profiles.get_profile(account_id, profile_id)
+        next_run = compute_next_run(profile.schedule, now or self.clock())
+        return _iso(next_run) if next_run else None
+
     def pause_profile(self, account_id: str, profile_id: str) -> None:
         profile = self.profiles.get_profile(account_id, profile_id)
         schedule = dict(profile.schedule)

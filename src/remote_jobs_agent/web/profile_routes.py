@@ -137,6 +137,7 @@ def _profile_context(services: Any, profile: Profile, **extra: Any) -> dict[str,
         "resume_info": resume,
         "llm_settings": profile.llm_settings,
         "schedule": profile.schedule,
+        "next_run_at": services.scheduler.next_run_at(profile.account_id, profile.id),
         "delivery": profile.delivery,
         "errors": [],
     }

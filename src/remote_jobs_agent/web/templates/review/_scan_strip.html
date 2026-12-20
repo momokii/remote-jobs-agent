@@ -2,6 +2,7 @@
 <div class="scan-strip">
   <span><strong>{{ t('review.scan_strip') }}:</strong> {{ t('scan.status.' ~ latest_run.status) }}</span>
   <span><time datetime="{{ latest_run.started_at }}" data-intl-datetime="short">{{ latest_run.started_at }}</time></span>
+  {% if next_run_at %}<span><strong>{{ t('scan.next_run') }}:</strong> <time datetime="{{ next_run_at }}" data-intl-datetime="medium">{{ next_run_at }}</time></span>{% endif %}
   {% if latest_run.warnings %}<span class="tag tag-warning">{{ latest_run.warnings | join('; ') }}</span>{% endif %}
   <a href="/runs/{{ latest_run.id }}">{{ t('scan.run_detail') }}</a>
 </div>

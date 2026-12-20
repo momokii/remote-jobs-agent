@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from typing import Any
 
 from remote_jobs_agent.services.scheduler import SchedulerService
 
@@ -11,8 +12,15 @@ logger = logging.getLogger(__name__)
 
 
 class SchedulerWorker:
-    def __init__(self, service: SchedulerService, *, poll_seconds: float = 30.0) -> None:
+    def __init__(
+        self,
+        service: SchedulerService,
+        *,
+        poll_seconds: float = 30.0,
+        retention: Any | None = None,
+    ) -> None:
         self.service = service
+        self.retention = retention
         self.poll_seconds = max(1.0, poll_seconds)
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
@@ -34,6 +42,11 @@ class SchedulerWorker:
                 self.service.delivery.process_outbox()
             except Exception:
                 logger.exception("delivery outbox tick failed")
+            if self.retention is not None:
+                try:
+                    self.retention.cleanup()
+                except Exception:
+                    logger.exception("retention cleanup tick failed")
 
     def stop(self) -> None:
         self._stop_event.set()

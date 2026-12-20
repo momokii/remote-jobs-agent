@@ -20,6 +20,7 @@
             <th>{{ t('privacy.inventory.category') }}</th>
             <th>{{ t('privacy.inventory.description') }}</th>
             <th>{{ t('privacy.inventory.storage') }}</th>
+            <th>{{ t('privacy.inventory.purpose') }}</th>
             <th>{{ t('privacy.inventory.retention') }}</th>
             <th>{{ t('privacy.inventory.exportable') }}</th>
             <th>{{ t('privacy.inventory.deletable') }}</th>
@@ -29,7 +30,9 @@
           {% for scope in inventory %}
           <tr>
             <td>{{ t(scope.title_key) }}</td>
+            <td>{{ t(scope.description_key) }}</td>
             <td>{% for item in scope.storage %}<span class="tag mono" translate="no">{{ item }}</span> {% endfor %}</td>
+            <td>{{ t(scope.purpose_key) }}</td>
             <td>{{ t(scope.retention_key) }}</td>
             <td>{{ t('common.yes') if scope.exportable else t('common.no') }}</td>
             <td>{{ t('common.yes') if scope.deletable else t('common.no') }}</td>

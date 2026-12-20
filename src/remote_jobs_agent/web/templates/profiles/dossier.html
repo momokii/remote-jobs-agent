@@ -218,6 +218,7 @@
 
     <section class="panel" id="schedule">
       <h2>{{ t('profiles.section.schedule') }}</h2>
+      <p class="muted">{% if next_run_at %}<strong>{{ t('scan.next_run') }}:</strong> <time datetime="{{ next_run_at }}" data-intl-datetime="medium">{{ next_run_at }}</time>{% else %}{{ t('profiles.schedule.no_next_run') }}{% endif %}</p>
       <form method="post" action="/profiles/{{ profile.id }}/schedule" class="form-grid">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="field">

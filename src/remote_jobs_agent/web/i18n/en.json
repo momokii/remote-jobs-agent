@@ -522,5 +522,13 @@
   "excluded": "Excluded",
   "duplicates": "Duplicates",
   "max_calls_per_run": "Max AI calls per run",
-  "max_tokens_per_run": "Max AI tokens per run"
+  "max_tokens_per_run": "Max AI tokens per run",
+  "privacy.inventory.purpose": "Purpose",
+  "scan.next_run": "Next run",
+  "profiles.schedule.no_next_run": "No scheduled run (manual mode).",
+  "review.evidence.posted_at": "Posted at",
+  "review.evidence.skills": "Skills",
+  "review.evidence.seniority": "Seniority",
+  "review.evidence.url": "Original URL",
+  "review.evidence.provenance": "Provenance"
 }

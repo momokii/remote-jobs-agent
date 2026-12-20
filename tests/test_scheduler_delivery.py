@@ -461,3 +461,12 @@ def test_scheduler_failure_updates_state_and_continues(env, owner) -> None:
         ).fetchone()
     assert row["last_status"] == "failed"
     assert row["next_run_at"] is not None
+
+
+def test_build_services_reads_allow_private_smtp_knob(monkeypatch, tmp_path) -> None:
+    from remote_jobs_agent.web.app import build_services
+    from remote_jobs_agent.web.config import Settings
+
+    monkeypatch.setenv("RJA_ALLOW_PRIVATE_SMTP", "1")
+    services = build_services(Settings(data_dir=tmp_path / "data", scheduler_enabled=False))
+    assert services.delivery._allow_private_hosts is True

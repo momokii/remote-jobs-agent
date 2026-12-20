@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlencode
@@ -88,7 +89,13 @@ def build_services(settings: Settings) -> Services:
     scan = ScanService(db, profiles, agent)
     inbox = InboxService(db)
     drafts = DraftService(db, vault, profiles, scan, agent)
-    delivery = DeliveryService(db, vault, profiles, scan)
+    allow_private_smtp = os.environ.get("RJA_ALLOW_PRIVATE_SMTP", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    delivery = DeliveryService(db, vault, profiles, scan, allow_private_hosts=allow_private_smtp)
     scheduler = SchedulerService(db, profiles, scan, delivery)
     consent = ConsentService(db, profiles=profiles, delivery=delivery)
     return Services(

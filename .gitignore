@@ -4,13 +4,13 @@
 !.env.example
 
 # Local user profile / CV / applications (PII — never commit)
-profiles/
-cv/
-resume/
-applications/
-data/
-out/
-logs/
+/profiles/
+/cv/
+/resume/
+/applications/
+/data/
+/out/
+/logs/
 /criteria.json
 /candidate_profile.json
 

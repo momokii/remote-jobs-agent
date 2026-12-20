@@ -66,6 +66,7 @@ def get_rate_limit_per_minute(source: str) -> int:
             return max(1, min(300, value))
     return caps.rate_limit_per_minute
 
+
 FREEHIRE_URL = "https://freehire.me/api/v1/jobs/search"
 ZEROGHOSTJOBS_URL = (
     "https://raw.githubusercontent.com/zeroghostjobs/daily-remote-tech-jobs/main/jobs.json"

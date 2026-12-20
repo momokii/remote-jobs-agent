@@ -83,16 +83,13 @@ def render_template(
         "current_path": request.url.path,
         "notice": request.query_params.get("notice"),
         "page_url": page_url,
-        "page_items": page_window(
-            int(context.get("pagination").page) if context and context.get("pagination") else 1,
-            int(context.get("pagination").pages) if context and context.get("pagination") else 1,
-        ),
+        "page_items": [],
         "request": request,
     }
     if context:
         base_context.update(context)
-    if context and "pagination" in context:
-        pagination = context["pagination"]
+    pagination = base_context.get("pagination")
+    if pagination is not None:
         base_context["page_items"] = page_window(pagination.page, pagination.pages)
     return templates.TemplateResponse(
         request=request,

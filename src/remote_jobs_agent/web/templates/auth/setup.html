@@ -6,7 +6,7 @@
   <p>{{ t('auth.setup.lead') }}</p>
   {% if errors %}
   <div class="danger-box" role="alert">
-    <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+    <ul>{% for error in errors %}<li>{{ t(error) }}</li>{% endfor %}</ul>
   </div>
   {% endif %}
   <form method="post" action="/setup" class="stack">

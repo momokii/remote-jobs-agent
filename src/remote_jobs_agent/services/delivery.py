@@ -367,11 +367,7 @@ class DeliveryService:
                     "link_kind": row["link_kind"],
                 }
                 matches.append(match)
-                age = (
-                    row["age_days"]
-                    if row["age_days"] is not None
-                    else "unknown"
-                )
+                age = row["age_days"] if row["age_days"] is not None else "unknown"
                 lines.append(
                     f"- {row['title']} @ {row['company']} "
                     f"({row['location'] or 'unknown location'}, age {age}d) "

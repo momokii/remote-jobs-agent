@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 
 from remote_jobs_agent.criteria import CriteriaError, parse_criteria
-from remote_jobs_agent.errors import ValidationError
+from remote_jobs_agent.errors import ValidationError, error_messages
 from remote_jobs_agent.models import Criteria
 from remote_jobs_agent.services.accounts import Account
 from remote_jobs_agent.services.profiles import (
@@ -17,11 +17,7 @@ from remote_jobs_agent.services.profiles import (
     MAX_RESUME_BYTES,
     Profile,
 )
-from remote_jobs_agent.web.auth_routes import (
-    _error_list,
-    get_current_account,
-    validate_session_csrf,
-)
+from remote_jobs_agent.web.auth_routes import get_current_account, validate_session_csrf
 from remote_jobs_agent.web.pagination import PageQuery, build_page
 from remote_jobs_agent.web.templating import (
     redirect,
@@ -242,7 +238,7 @@ def profile_create(
             "profiles/new.html",
             {
                 "form": {"name": name, "criteria_json": criteria_json},
-                "errors": _error_list(exc),
+                "errors": error_messages(exc),
             },
             status_code=400,
         )
@@ -275,7 +271,9 @@ async def profile_identity_update(
         data = _parse_profile_data_from_form(form)
         services.profiles.set_profile_data(account.id, profile_id, data)
     except ValidationError as exc:
-        return _render_dossier(request, account, profile, errors=_error_list(exc), status_code=400)
+        return _render_dossier(
+            request, account, profile, errors=error_messages(exc), status_code=400
+        )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 
 
@@ -318,7 +316,9 @@ async def profile_criteria_import(
             raise ValidationError("criteria file is too large")
         services.profiles.import_criteria(account.id, profile_id, data)
     except ValidationError as exc:
-        return _render_dossier(request, account, profile, errors=_error_list(exc), status_code=400)
+        return _render_dossier(
+            request, account, profile, errors=error_messages(exc), status_code=400
+        )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.criteria_imported"))
 
 
@@ -368,7 +368,9 @@ async def profile_llm_update(
             )
         services.profiles.set_llm_settings(account.id, profile_id, settings)
     except ValidationError as exc:
-        return _render_dossier(request, account, profile, errors=_error_list(exc), status_code=400)
+        return _render_dossier(
+            request, account, profile, errors=error_messages(exc), status_code=400
+        )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 
 
@@ -402,7 +404,9 @@ async def profile_schedule_update(
         services.profiles.set_schedule(account.id, profile_id, schedule)
         services.scheduler.ensure_schedule_state(account.id, profile_id)
     except ValidationError as exc:
-        return _render_dossier(request, account, profile, errors=_error_list(exc), status_code=400)
+        return _render_dossier(
+            request, account, profile, errors=error_messages(exc), status_code=400
+        )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 
 
@@ -425,7 +429,9 @@ async def profile_delivery_update(
         }
         services.profiles.set_delivery(account.id, profile_id, delivery)
     except ValidationError as exc:
-        return _render_dossier(request, account, profile, errors=_error_list(exc), status_code=400)
+        return _render_dossier(
+            request, account, profile, errors=error_messages(exc), status_code=400
+        )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 
 
@@ -457,7 +463,9 @@ async def profile_resume_upload(
             data=data,
         )
     except ValidationError as exc:
-        return _render_dossier(request, account, profile, errors=_error_list(exc), status_code=400)
+        return _render_dossier(
+            request, account, profile, errors=error_messages(exc), status_code=400
+        )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.resume_uploaded"))
 
 

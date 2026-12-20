@@ -7,8 +7,10 @@ import json
 import logging
 import re
 import shutil
+import time
 import uuid
 import zipfile
+from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -16,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from remote_jobs_agent.auth import throttles
-from remote_jobs_agent.errors import ConflictError, NotFoundError, ValidationError
+from remote_jobs_agent.errors import ConflictError, NotFoundError, RateLimitError, ValidationError
 from remote_jobs_agent.services.delivery import DeliveryService
 from remote_jobs_agent.services.profiles import ProfileService
 from remote_jobs_agent.storage.db import Database
@@ -424,14 +426,22 @@ class ExportService:
         data_dir: str | Path,
         *,
         app_version: str = "0.1.0",
+        clock: Callable[[], float] | None = None,
     ) -> None:
         self.db = db
         self.vault = vault
         self.data_dir = Path(data_dir)
         self.app_version = app_version
+        self._clock = clock or time.monotonic
+        self._last_export: dict[str, float] = {}
 
     def export_account(self, account_id: str, *, now: datetime | None = None) -> ExportArchive:
         current = now or _now()
+        now_ts = self._clock()
+        last = self._last_export.get(account_id)
+        if last is not None and now_ts - last < 10:
+            raise RateLimitError("export rate limit reached", retry_after=10)
+        self._last_export[account_id] = now_ts
         with self.db.connect() as conn:
             account = conn.execute(
                 "SELECT id, email, display_name, role, locale, terms_consent_version, "
@@ -643,13 +653,9 @@ class ExportService:
                     json.dumps(
                         {
                             "matches": [
-                                dict(item)
-                                for item in matches_by_profile.get(row["id"], [])
+                                dict(item) for item in matches_by_profile.get(row["id"], [])
                             ],
-                            "state": [
-                                dict(item)
-                                for item in state_by_profile.get(row["id"], [])
-                            ],
+                            "state": [dict(item) for item in state_by_profile.get(row["id"], [])],
                         },
                         indent=2,
                     ),

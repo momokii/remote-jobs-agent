@@ -14,17 +14,6 @@ CSP_HEADER = (
     "form-action 'self'"
 )
 MAX_BODY_BYTES = 6 * 1024 * 1024
-CACHE_NO_STORE_PREFIXES = (
-    "/setup",
-    "/login",
-    "/invite",
-    "/account",
-    "/profiles",
-    "/runs",
-    "/tracker",
-    "/settings",
-    "/",
-)
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):

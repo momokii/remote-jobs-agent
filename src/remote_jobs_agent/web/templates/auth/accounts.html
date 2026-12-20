@@ -6,7 +6,7 @@
 </div>
 {% if errors %}
 <div class="danger-box" role="alert">
-  <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+  <ul>{% for error in errors %}<li>{{ t(error) }}</li>{% endfor %}</ul>
 </div>
 {% endif %}
 {% if invite_url %}

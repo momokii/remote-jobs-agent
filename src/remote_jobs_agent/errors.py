@@ -43,3 +43,9 @@ class RateLimitError(AppError):
     def __init__(self, message: str = "rate_limited", *, retry_after: int | None = None) -> None:
         self.retry_after = retry_after
         super().__init__(message)
+
+
+def error_messages(exc: BaseException) -> list[str]:
+    if isinstance(exc, AppError):
+        return [exc.message]
+    return [str(exc) or "request failed"]

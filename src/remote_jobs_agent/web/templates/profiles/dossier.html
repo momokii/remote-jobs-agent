@@ -1,0 +1,297 @@
+{% extends "base.html" %}
+{% block title %}{{ profile.name }} — {{ t('profiles.dossier.title') }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ profile.name }}</h1>
+    <p>{{ t('profiles.dossier.title') }} · <a href="/profiles/{{ profile.id }}/inbox">{{ t('review.open_inbox') }}</a> · <a href="/profiles/{{ profile.id }}/tracker">{{ t('tracker.title') }}</a> · <a href="/profiles/{{ profile.id }}/digests">{{ t('delivery.digests.title') }}</a></p>
+  </div>
+  <form class="inline-form" method="post" action="/profiles/{{ profile.id }}/scan" data-scan-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit">{{ t('scan.now') }}</button>
+  </form>
+</div>
+{% if errors %}
+<div class="danger-box" role="alert"><ul>{% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}</ul></div>
+{% endif %}
+<div class="dossier-layout">
+  <nav class="dossier-nav" aria-label="{{ t('profiles.dossier.title') }}">
+    <a href="#identity">{{ t('profiles.section.identity') }}</a>
+    <a href="#criteria">{{ t('profiles.section.criteria') }}</a>
+    <a href="#resume">{{ t('profiles.section.resume') }}</a>
+    <a href="#llm">{{ t('profiles.section.llm') }}</a>
+    <a href="#schedule">{{ t('profiles.section.schedule') }}</a>
+    <a href="#danger">{{ t('profiles.section.danger') }}</a>
+    <a href="/settings/data-privacy">{{ t('nav.data_privacy') }}</a>
+  </nav>
+  <div class="stack">
+    <section class="panel" id="identity">
+      <h2>{{ t('profiles.section.identity') }}</h2>
+      <form method="post" action="/profiles/{{ profile.id }}/identity" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field">
+          <label for="full_name">{{ t('profiles.field.full_name') }}</label>
+          <input id="full_name" name="full_name" type="text" autocomplete="name" value="{{ profile_data.full_name }}">
+        </div>
+        <div class="field">
+          <label for="email">{{ t('common.email') }}</label>
+          <input id="email" name="email" type="email" autocomplete="email" spellcheck="false" value="{{ profile_data.email }}">
+        </div>
+        <div class="field">
+          <label for="phone">{{ t('profiles.field.phone') }}</label>
+          <input id="phone" name="phone" type="tel" autocomplete="tel" value="{{ profile_data.phone }}">
+        </div>
+        <div class="field">
+          <label for="location">{{ t('profiles.field.location') }}</label>
+          <input id="location" name="location" type="text" autocomplete="address-level2" value="{{ profile_data.location }}">
+        </div>
+        <div class="field">
+          <label for="timezone">{{ t('profiles.field.timezone') }}</label>
+          <input id="timezone" name="timezone" type="text" autocomplete="off" value="{{ profile_data.timezone }}">
+        </div>
+        <div class="field">
+          <label for="earliest_start_date">{{ t('profiles.field.earliest_start_date') }}</label>
+          <input id="earliest_start_date" name="earliest_start_date" type="text" autocomplete="off" value="{{ profile_data.earliest_start_date }}">
+        </div>
+        <div class="field full">
+          <label for="links">{{ t('profiles.field.links') }}</label>
+          <textarea id="links" name="links" rows="2" spellcheck="false">{{ profile_data.links | join('\n') }}</textarea>
+        </div>
+        <div class="field">
+          <label for="work_authorization">{{ t('profiles.field.work_authorization') }}</label>
+          <input id="work_authorization" name="work_authorization" type="text" autocomplete="off" value="{{ profile_data.work_authorization }}">
+        </div>
+        <div class="field">
+          <label for="salary_expectation">{{ t('profiles.field.salary_expectation') }}</label>
+          <input id="salary_expectation" name="salary_expectation" type="text" autocomplete="off" value="{{ profile_data.salary_expectation }}">
+        </div>
+        <div class="field full">
+          <label for="standard_answers">{{ t('profiles.field.standard_answers') }}</label>
+          <textarea id="standard_answers" name="standard_answers" rows="4" spellcheck="false" autocomplete="off">{{ profile_data.standard_answers | tojson(indent=2) }}</textarea>
+        </div>
+        <div class="field full">
+          <label for="notes">{{ t('profiles.field.notes') }}</label>
+          <textarea id="notes" name="notes" rows="3" autocomplete="off">{{ profile_data.notes }}</textarea>
+        </div>
+        <div class="form-actions full">
+          <button type="submit">{{ t('common.save_changes') }}</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel" id="criteria">
+      <h2>{{ t('profiles.section.criteria') }}</h2>
+      <form method="post" action="/profiles/{{ profile.id }}/criteria" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field">
+          <label for="titles_any">{{ t('profiles.field.titles_any') }}</label>
+          <input id="titles_any" name="titles_any" type="text" value="{{ criteria_form.titles_any }}">
+        </div>
+        <div class="field">
+          <label for="titles_exclude">{{ t('profiles.field.titles_exclude') }}</label>
+          <input id="titles_exclude" name="titles_exclude" type="text" value="{{ criteria_form.titles_exclude }}">
+        </div>
+        <div class="field">
+          <label for="skills_any">{{ t('profiles.field.skills_any') }}</label>
+          <input id="skills_any" name="skills_any" type="text" value="{{ criteria_form.skills_any }}">
+        </div>
+        <div class="field">
+          <label for="skills_all">{{ t('profiles.field.skills_all') }}</label>
+          <input id="skills_all" name="skills_all" type="text" value="{{ criteria_form.skills_all }}">
+        </div>
+        <div class="field">
+          <label for="seniority">{{ t('profiles.field.seniority') }}</label>
+          <input id="seniority" name="seniority" type="text" value="{{ criteria_form.seniority }}">
+        </div>
+        <div class="field">
+          <label for="exclude_sources">{{ t('profiles.field.exclude_sources') }}</label>
+          <input id="exclude_sources" name="exclude_sources" type="text" value="{{ criteria_form.exclude_sources }}">
+        </div>
+        <div class="field">
+          <label for="countries">{{ t('profiles.field.countries') }}</label>
+          <input id="countries" name="countries" type="text" value="{{ criteria_form.countries }}">
+        </div>
+        <div class="field">
+          <label for="regions">{{ t('profiles.field.regions') }}</label>
+          <input id="regions" name="regions" type="text" value="{{ criteria_form.regions }}">
+        </div>
+        <div class="field">
+          <label for="max_age_days">{{ t('profiles.field.max_age_days') }}</label>
+          <input id="max_age_days" name="max_age_days" type="number" min="0" max="365" inputmode="numeric" value="{{ criteria_form.max_age_days }}">
+        </div>
+        <div class="field">
+          <label for="limit">{{ t('profiles.field.limit') }}</label>
+          <input id="limit" name="limit" type="number" min="1" max="100" inputmode="numeric" value="{{ criteria_form.limit }}">
+        </div>
+        <div class="field">
+          <label for="salary_min">{{ t('profiles.field.salary_min') }}</label>
+          <input id="salary_min" name="salary_min" type="number" min="0" inputmode="numeric" value="{{ criteria_form.salary_min }}">
+        </div>
+        <div class="field">
+          <label for="salary_currency">{{ t('profiles.field.salary_currency') }}</label>
+          <input id="salary_currency" name="salary_currency" type="text" maxlength="3" autocomplete="off" value="{{ criteria_form.salary_currency }}">
+        </div>
+        <div class="field">
+          <label for="employment_type">{{ t('profiles.field.employment_type') }}</label>
+          <input id="employment_type" name="employment_type" type="text" value="{{ criteria_form.employment_type }}">
+        </div>
+        <div class="field">
+          <label for="exclude_companies">{{ t('profiles.field.exclude_companies') }}</label>
+          <input id="exclude_companies" name="exclude_companies" type="text" value="{{ criteria_form.exclude_companies }}">
+        </div>
+        <div class="field">
+          <label for="exclude_keywords">{{ t('profiles.field.exclude_keywords') }}</label>
+          <input id="exclude_keywords" name="exclude_keywords" type="text" value="{{ criteria_form.exclude_keywords }}">
+        </div>
+        <div class="checkbox-field">
+          <input id="worldwide_only" name="worldwide_only" type="checkbox" value="1" {% if criteria_form.worldwide_only %}checked{% endif %}>
+          <label for="worldwide_only">{{ t('profiles.field.worldwide_only') }}</label>
+        </div>
+        <div class="checkbox-field">
+          <input id="exclude_agencies" name="exclude_agencies" type="checkbox" value="1" {% if criteria_form.exclude_agencies %}checked{% endif %}>
+          <label for="exclude_agencies">{{ t('profiles.field.exclude_agencies') }}</label>
+        </div>
+        <div class="form-actions full">
+          <button type="submit">{{ t('common.save_changes') }}</button>
+          <a class="btn btn-secondary" href="/profiles/{{ profile.id }}/criteria/export">{{ t('profiles.export_criteria') }}</a>
+        </div>
+      </form>
+      <form method="post" action="/profiles/{{ profile.id }}/criteria/import" enctype="multipart/form-data" class="cluster">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="criteria_file">{{ t('profiles.import_criteria') }}</label>
+        <input id="criteria_file" name="criteria_file" type="file" accept="application/json,.json" required>
+        <button type="submit" class="btn-secondary">{{ t('profiles.import_criteria') }}</button>
+      </form>
+    </section>
+
+    <section class="panel" id="resume">
+      <h2>{{ t('profiles.section.resume') }}</h2>
+      {% if resume_info %}
+      <p>{{ t('profiles.resume.current', content_type=resume_info.content_type, size_kb=(resume_info.size_bytes / 1024) | round(1)) }}</p>
+      <div class="cluster">
+        <form class="inline-form" method="post" action="/profiles/{{ profile.id }}/resume/delete" data-confirm="{{ t('profiles.delete_resume') }}?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn-danger">{{ t('profiles.delete_resume') }}</button>
+        </form>
+      </div>
+      {% else %}
+      <p class="muted">{{ t('profiles.resume.none') }}</p>
+      {% endif %}
+      <form method="post" action="/profiles/{{ profile.id }}/resume" enctype="multipart/form-data" class="cluster">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="resume">{{ t('profiles.field.resume') }}</label>
+        <input id="resume" name="resume" type="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" required>
+        <button type="submit">{{ t('profiles.upload_resume') }}</button>
+      </form>
+    </section>
+
+    <section class="panel" id="llm">
+      <h2>{{ t('profiles.section.llm') }}</h2>
+      <p class="muted">{{ t('profiles.llm.note') }}</p>
+      <form method="post" action="/profiles/{{ profile.id }}/llm" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="checkbox-field">
+          <input id="llm_enabled" name="enabled" type="checkbox" value="1" {% if llm_settings.enabled %}checked{% endif %}>
+          <label for="llm_enabled">{{ t('profiles.field.llm_enabled') }}</label>
+        </div>
+        <div class="checkbox-field">
+          <input id="llm_allow_profile_data" name="allow_profile_data" type="checkbox" value="1" {% if llm_settings.allow_profile_data %}checked{% endif %}>
+          <label for="llm_allow_profile_data">{{ t('profiles.field.llm_allow_profile_data') }}</label>
+        </div>
+        <div class="checkbox-field">
+          <input id="llm_ranking_enabled" name="ranking_enabled" type="checkbox" value="1" {% if llm_settings.ranking_enabled %}checked{% endif %}>
+          <label for="llm_ranking_enabled">{{ t('profiles.field.llm_ranking_enabled') }}</label>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="max_calls_per_run">max_calls_per_run ({{ t('common.optional') }})</label>
+            <input id="max_calls_per_run" name="max_calls_per_run" type="number" min="1" max="50" inputmode="numeric" value="{{ llm_settings.get('max_calls_per_run', '') }}">
+          </div>
+          <div class="field">
+            <label for="max_tokens_per_run">max_tokens_per_run ({{ t('common.optional') }})</label>
+            <input id="max_tokens_per_run" name="max_tokens_per_run" type="number" min="1000" max="200000" inputmode="numeric" value="{{ llm_settings.get('max_tokens_per_run', '') }}">
+          </div>
+        </div>
+        <div class="form-actions"><button type="submit">{{ t('common.save_changes') }}</button></div>
+      </form>
+    </section>
+
+    <section class="panel" id="schedule">
+      <h2>{{ t('profiles.section.schedule') }}</h2>
+      <form method="post" action="/profiles/{{ profile.id }}/schedule" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field">
+          <label for="schedule_mode">{{ t('profiles.field.schedule_mode') }}</label>
+          <select id="schedule_mode" name="mode">
+            <option value="manual" {% if schedule.mode == 'manual' %}selected{% endif %}>{{ t('profiles.schedule.manual') }}</option>
+            <option value="interval" {% if schedule.mode == 'interval' %}selected{% endif %}>{{ t('profiles.schedule.interval') }}</option>
+            <option value="daily" {% if schedule.mode == 'daily' %}selected{% endif %}>{{ t('profiles.schedule.daily') }}</option>
+            <option value="weekly" {% if schedule.mode == 'weekly' %}selected{% endif %}>{{ t('profiles.schedule.weekly') }}</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="schedule_timezone">{{ t('profiles.field.schedule_timezone') }}</label>
+          <input id="schedule_timezone" name="timezone" type="text" autocomplete="off" value="{{ schedule.timezone or 'UTC' }}">
+        </div>
+        <div class="field">
+          <label for="schedule_interval">{{ t('profiles.field.schedule_interval') }}</label>
+          <input id="schedule_interval" name="interval_minutes" type="number" min="15" max="10080" inputmode="numeric" value="{{ schedule.interval_minutes or '' }}">
+        </div>
+        <div class="field">
+          <label for="schedule_time">{{ t('profiles.field.schedule_time') }}</label>
+          <input id="schedule_time" name="time" type="time" value="{{ schedule.time or '' }}">
+        </div>
+        <div class="field">
+          <label for="schedule_weekday">{{ t('profiles.field.schedule_weekday') }}</label>
+          <select id="schedule_weekday" name="weekday">
+            {% for idx, key in [(0, 'profiles.weekday.0'), (1, 'profiles.weekday.1'), (2, 'profiles.weekday.2'), (3, 'profiles.weekday.3'), (4, 'profiles.weekday.4'), (5, 'profiles.weekday.5'), (6, 'profiles.weekday.6')] %}
+            <option value="{{ idx }}" {% if (schedule.weekday if schedule.weekday is defined and schedule.weekday is not none else 0) == idx %}selected{% endif %}>{{ t(key) }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="checkbox-field">
+          <input id="schedule_enabled" name="enabled" type="checkbox" value="1" {% if schedule.mode == 'manual' or schedule.enabled %}checked{% endif %}>
+          <label for="schedule_enabled">{{ t('profiles.field.schedule_enabled') }}</label>
+        </div>
+        <div class="form-actions full"><button type="submit">{{ t('common.save_changes') }}</button></div>
+      </form>
+      <hr>
+      <h3>{{ t('nav.delivery') }}</h3>
+      <form method="post" action="/profiles/{{ profile.id }}/delivery" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="checkbox-field">
+          <input id="delivery_in_app" type="checkbox" checked disabled>
+          <label for="delivery_in_app">{{ t('profiles.field.delivery_in_app') }}</label>
+        </div>
+        <div class="checkbox-field">
+          <input id="delivery_email" name="email_enabled" type="checkbox" value="1" {% if delivery.email_enabled %}checked{% endif %}>
+          <label for="delivery_email">{{ t('profiles.field.delivery_email') }}</label>
+        </div>
+        <div class="checkbox-field">
+          <input id="delivery_webhook" name="webhook_enabled" type="checkbox" value="1" {% if delivery.webhook_enabled %}checked{% endif %}>
+          <label for="delivery_webhook">{{ t('profiles.field.delivery_webhook') }}</label>
+        </div>
+        <div class="form-actions">
+          <button type="submit">{{ t('common.save_changes') }}</button>
+          <a href="/settings/delivery">{{ t('delivery.settings.title') }}</a>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel danger-box" id="danger">
+      <h2>{{ t('profiles.section.danger') }}</h2>
+      <div class="cluster">
+        <form class="inline-form" method="post" action="/profiles/{{ profile.id }}/archive">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="archived" value="{{ '0' if profile.archived_at else '1' }}">
+          <button type="submit" class="btn-secondary">{{ t('profiles.unarchive') if profile.archived_at else t('profiles.archive') }}</button>
+        </form>
+        <form class="inline-form" method="post" action="/profiles/{{ profile.id }}/delete" data-confirm="{{ t('profiles.delete_confirm') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn-danger">{{ t('profiles.delete') }}</button>
+        </form>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -5,22 +5,24 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, Response
 
-from remote_jobs_agent.errors import ConflictError, ForbiddenError, NotFoundError, ValidationError
+from remote_jobs_agent.errors import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    RateLimitError,
+    ValidationError,
+    error_messages,
+)
 from remote_jobs_agent.services.accounts import Account
 from remote_jobs_agent.services.privacy import (
     CONSENT_TYPES,
     DEFAULT_RETENTION,
     get_data_inventory,
 )
-from remote_jobs_agent.web.auth_routes import (
-    _error_list,
-    get_current_account,
-    validate_session_csrf,
-)
+from remote_jobs_agent.web.auth_routes import get_current_account, validate_session_csrf
 from remote_jobs_agent.web.templating import redirect, redirect_with_notice, render_template
 
 router = APIRouter()
-_export_last: dict[str, float] = {}
 
 
 def _privacy_context(
@@ -31,8 +33,6 @@ def _privacy_context(
     status_code: int = 200,
 ) -> HTMLResponse:
     services = request.app.state.services
-    import datetime
-
     context = {
         "inventory": get_data_inventory(),
         "consent_status": services.consent.status(account.id),
@@ -43,7 +43,6 @@ def _privacy_context(
         "retention_keys": list(DEFAULT_RETENTION.keys()),
         "profiles": services.profiles.list_profiles(account.id),
         "errors": errors or [],
-        "now_year": datetime.datetime.now(datetime.UTC).year,
     }
     return render_template(request, "privacy/data_privacy.html", context, status_code=status_code)
 
@@ -77,7 +76,7 @@ async def retention_update_async(
                 raise ValidationError(f"{key} must be an integer") from exc
         services.retention.update_settings(account.id, raw)
     except ValidationError as exc:
-        return _privacy_context(request, account, errors=_error_list(exc), status_code=400)
+        return _privacy_context(request, account, errors=error_messages(exc), status_code=400)
     return redirect(redirect_with_notice("/settings/data-privacy", "privacy.retention.saved"))
 
 
@@ -91,20 +90,21 @@ def export_data(
     validate_session_csrf(request, csrf_token)
     services = request.app.state.services
     if not services.accounts.verify_account_password(account.id, current_password):
-        return _privacy_context(request, account, errors=["password is incorrect"], status_code=403)
-    import time
-
-    now_ts = time.monotonic()
-    last = _export_last.get(account.id)
-    if last is not None and now_ts - last < 10:
         return _privacy_context(
             request,
             account,
-            errors=["export rate limit reached — try again shortly"],
+            errors=["privacy.export.invalid_password"],
+            status_code=403,
+        )
+    try:
+        archive = services.export.export_account(account.id)
+    except RateLimitError:
+        return _privacy_context(
+            request,
+            account,
+            errors=["privacy.export.rate_limited"],
             status_code=429,
         )
-    _export_last[account.id] = now_ts
-    archive = services.export.export_account(account.id)
     return Response(
         content=archive.content_bytes,
         media_type="application/zip",
@@ -126,15 +126,25 @@ def delete_account(
     validate_session_csrf(request, csrf_token)
     services = request.app.state.services
     if not services.accounts.verify_account_password(account.id, current_password):
-        return _privacy_context(request, account, errors=["password is incorrect"], status_code=403)
+        return _privacy_context(
+            request,
+            account,
+            errors=["privacy.delete.invalid_password"],
+            status_code=403,
+        )
     if confirm_text.strip() != "DELETE":
         return _privacy_context(
-            request, account, errors=["confirmation text does not match"], status_code=400
+            request,
+            account,
+            errors=["privacy.delete.confirm_mismatch"],
+            status_code=400,
         )
     try:
         services.delete.delete_account(account.id)
-    except ConflictError as exc:
-        return _privacy_context(request, account, errors=_error_list(exc), status_code=409)
+    except ConflictError:
+        return _privacy_context(
+            request, account, errors=["privacy.error.last_owner"], status_code=409
+        )
     response = redirect(redirect_with_notice("/login", "auth.login.title"))
     response.delete_cookie("rja_session", path="/")
     return response
@@ -153,5 +163,5 @@ def withdraw_consent(
     try:
         services.consent.withdraw(account.id, consent_type, profile_id=profile_id.strip() or None)
     except (ValidationError, NotFoundError, ForbiddenError) as exc:
-        return _privacy_context(request, account, errors=_error_list(exc), status_code=400)
+        return _privacy_context(request, account, errors=error_messages(exc), status_code=400)
     return redirect(redirect_with_notice("/settings/data-privacy", "privacy.consent.withdrawn"))

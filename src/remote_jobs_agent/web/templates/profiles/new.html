@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ t('profiles.create.title') }} — {{ t('app.name') }}{% endblock %}
+{% block content %}
+<div class="page-header"><h1>{{ t('profiles.create.title') }}</h1></div>
+{% if errors %}
+<div class="danger-box" role="alert"><ul>{% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}</ul></div>
+{% endif %}
+<section class="panel narrow">
+  <form method="post" action="/profiles" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="field">
+      <label for="name">{{ t('profiles.name') }}</label>
+      <input id="name" name="name" type="text" required maxlength="80" value="{{ form.name or '' }}" {% if errors %}data-focus-error{% endif %}>
+    </div>
+    <div class="field">
+      <label for="criteria_json">{{ t('profiles.import_criteria') }} ({{ t('common.optional') }})</label>
+      <textarea id="criteria_json" name="criteria_json" rows="6" spellcheck="false">{{ form.criteria_json or '' }}</textarea>
+      <span class="help">{{ t('profiles.llm.note') }}</span>
+    </div>
+    <div class="checkbox-field">
+      <input id="consent" name="consent" type="checkbox" value="1" required>
+      <label for="consent">{{ t('auth.form.consent') }}</label>
+    </div>
+    <div class="form-actions">
+      <button type="submit">{{ t('profiles.create.submit') }}</button>
+      <a href="/profiles">{{ t('common.cancel') }}</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

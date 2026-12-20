@@ -143,7 +143,7 @@ def test_setup_login_logout_and_csrf_origin(app_env) -> None:
         },
     )
     assert mismatch.status_code == 400
-    assert "passwords do not match" in mismatch.text
+    assert "passwords do not match" in mismatch.text.lower()
 
     ok = client.post(
         "/setup",

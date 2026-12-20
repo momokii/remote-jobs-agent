@@ -238,10 +238,18 @@ def test_gitignore_blocks_local_personal_data() -> None:
     gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
     for entry in (
         ".env",
-        "profiles/",
-        "out/",
-        "data/",
+        "/profiles/",
+        "/out/",
+        "/data/",
         "/criteria.json",
         "/candidate_profile.json",
     ):
         assert entry in gitignore
+    active_lines = [
+        line.strip()
+        for line in gitignore.splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    assert "/profiles/" in active_lines
+    assert "profiles/" not in active_lines
+    assert (ROOT / "src/remote_jobs_agent/web/templates/profiles/dossier.html").is_file()

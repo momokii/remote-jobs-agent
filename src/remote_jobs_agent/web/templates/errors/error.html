@@ -6,7 +6,7 @@
   <div class="danger-box">
     <p>{{ t(message_key) }}</p>
     {% if detail %}
-    <p class="muted">{{ detail }}</p>
+    <p class="muted">{{ t(detail) }}</p>
     {% endif %}
   </div>
   <p><a class="btn btn-secondary" href="{{ '/' if account else '/login' }}">{{ t('error.back_home') }}</a></p>

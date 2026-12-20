@@ -190,9 +190,7 @@ class ScanService:
         if cache_ttl_seconds is None:
             cache_ttl_seconds = _env_int("RJA_SOURCE_CACHE_TTL_SECONDS", 300, 0, 86400)
         if max_source_requests_per_run is None:
-            max_source_requests_per_run = _env_int(
-                "RJA_MAX_SOURCE_REQUESTS_PER_RUN", 20, 1, 60
-            )
+            max_source_requests_per_run = _env_int("RJA_MAX_SOURCE_REQUESTS_PER_RUN", 20, 1, 60)
         self.cache_ttl_seconds = max(0, cache_ttl_seconds)
         self.max_source_requests_per_run = max(1, min(60, max_source_requests_per_run))
 
@@ -620,9 +618,7 @@ class ScanService:
                 unique_jobs.setdefault(job.id, job)
             if not unique_jobs:
                 succeeded_states = [
-                    state
-                    for state in source_states
-                    if state in {"succeeded", "skipped_cache"}
+                    state for state in source_states if state in {"succeeded", "skipped_cache"}
                 ]
                 if not succeeded_states:
                     profile_status = "failed"

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{{ t('profiles.title') }} — {{ t('app.name') }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ t('profiles.title') }}</h1>
+    <p>{{ t('app.tagline') }}</p>
+  </div>
+  <div class="cluster">
+    <a class="btn btn-secondary" href="/profiles?archived={{ '0' if include_archived else '1' }}">
+      {{ t('profiles.unarchive') if include_archived else t('profiles.archive') }}
+    </a>
+    <a class="btn" href="/profiles/new">{{ t('profiles.new') }}</a>
+  </div>
+</div>
+{% if errors %}
+<div class="danger-box" role="alert"><ul>{% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% if profiles %}
+<div class="table-wrap panel">
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t('profiles.name') }}</th>
+        <th>{{ t('profiles.field.titles_any') }}</th>
+        <th>{{ t('common.status') }}</th>
+        <th>{{ t('common.updated') }}</th>
+        <th>{{ t('common.actions') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for profile in profiles %}
+      <tr>
+        <td><a href="/profiles/{{ profile.id }}">{{ profile.name }}</a></td>
+        <td class="truncate">{{ profile.criteria.titles_any | join(', ') or t('common.none') }}</td>
+        <td>
+          {% if profile.archived_at %}<span class="tag">{{ t('profiles.archive') }}</span>
+          {% else %}<span class="tag tag-primary">{{ t('common.yes') }}</span>
+          {% endif %}
+        </td>
+        <td><time datetime="{{ profile.updated_at }}" data-intl-datetime="medium">{{ profile.updated_at }}</time></td>
+        <td class="cluster">
+          <a class="btn btn-secondary btn-small" href="/profiles/{{ profile.id }}">{{ t('common.edit') }}</a>
+          <a class="btn btn-secondary btn-small" href="/profiles/{{ profile.id }}/inbox">{{ t('review.open_inbox') }}</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "partials/pagination.html" %}
+{% else %}
+<div class="empty-state">
+  <h2>{{ t('profiles.empty') }}</h2>
+  <a class="btn" href="/profiles/new">{{ t('profiles.new') }}</a>
+</div>
+{% endif %}
+{% endblock %}

@@ -23,13 +23,13 @@ from remote_jobs_agent.auth.sessions import (
     revoke_session,
 )
 from remote_jobs_agent.errors import (
-    AppError,
     AuthenticationError,
     ConflictError,
     ForbiddenError,
     NotFoundError,
     RateLimitError,
     ValidationError,
+    error_messages,
 )
 from remote_jobs_agent.services.accounts import Account, InviteCreated
 from remote_jobs_agent.web.templating import (
@@ -168,12 +168,6 @@ def _render_auth_page(
     return response
 
 
-def _error_list(exc: Exception) -> list[str]:
-    if isinstance(exc, AppError):
-        return [exc.message]
-    return ["request failed"]
-
-
 def _redirect_if_logged_in(request: Request) -> RedirectResponse | None:
     services = request.app.state.services
     session = get_session(services.db, request.cookies.get(SESSION_COOKIE))
@@ -220,7 +214,7 @@ def setup_submit(
         return _render_auth_page(
             request,
             "auth/setup.html",
-            {"form": {"email": email, "display_name": display_name}, "errors": _error_list(exc)},
+            {"form": {"email": email, "display_name": display_name}, "errors": error_messages(exc)},
             status_code=400,
         )
     delete_pre_auth(services.db, preauth.id)
@@ -265,7 +259,7 @@ def login_submit(
             "auth/login.html",
             {
                 "form": {"email": email},
-                "errors": ["too many attempts — try again later"],
+                "errors": ["auth.login.throttled"],
                 "next": safe_next(next),
             },
             status_code=429,
@@ -279,7 +273,7 @@ def login_submit(
             "auth/login.html",
             {
                 "form": {"email": email},
-                "errors": ["email or password is incorrect"],
+                "errors": ["auth.login.invalid"],
                 "next": safe_next(next),
             },
             status_code=401,
@@ -290,7 +284,7 @@ def login_submit(
             "auth/login.html",
             {
                 "form": {"email": email},
-                "errors": _error_list(exc),
+                "errors": error_messages(exc),
                 "next": safe_next(next),
             },
             status_code=400,
@@ -383,7 +377,7 @@ def invite_submit(
                 "invite": invite,
                 "token": token,
                 "form": {"display_name": display_name},
-                "errors": _error_list(exc),
+                "errors": error_messages(exc),
             },
             status_code=400,
         )
@@ -426,7 +420,7 @@ def account_profile_submit(
             "auth/account.html",
             {
                 "form": {"display_name": display_name, "locale": locale},
-                "errors": _error_list(exc),
+                "errors": error_messages(exc),
             },
             status_code=400,
         )
@@ -468,7 +462,7 @@ def account_password_submit(
             "auth/account.html",
             {
                 "form": {"display_name": account.display_name, "locale": account.locale},
-                "errors": _error_list(exc),
+                "errors": error_messages(exc),
             },
             status_code=400,
         )
@@ -522,7 +516,7 @@ def accounts_invite_submit(
         return render_template(
             request,
             "auth/accounts.html",
-            _accounts_context(services, account, errors=_error_list(exc)),
+            _accounts_context(services, account, errors=error_messages(exc)),
             status_code=400,
         )
     return render_template(
@@ -549,7 +543,7 @@ def accounts_disable(
         return render_template(
             request,
             "auth/accounts.html",
-            _accounts_context(services, account, errors=_error_list(exc)),
+            _accounts_context(services, account, errors=error_messages(exc)),
             status_code=409 if isinstance(exc, ConflictError) else 400,
         )
     return redirect(redirect_with_notice("/accounts", "auth.account.saved"))

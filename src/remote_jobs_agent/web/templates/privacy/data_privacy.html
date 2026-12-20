@@ -8,7 +8,7 @@
   </div>
 </div>
 {% if errors %}
-<div class="danger-box" role="alert"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+<div class="danger-box" role="alert"><ul>{% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}</ul></div>
 {% endif %}
 <div class="stack">
   <section class="panel">

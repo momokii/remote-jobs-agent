@@ -123,10 +123,7 @@ def test_search_freehire_fixture_writes_outputs_and_tracker(
     assert "freehire.me redirect" in markdown
     assert "No application was submitted" in markdown
 
-    events = [
-        json.loads(line)
-        for line in tracker_path.read_text(encoding="utf-8").splitlines()
-    ]
+    events = [json.loads(line) for line in tracker_path.read_text(encoding="utf-8").splitlines()]
     assert len(events) == 1
     assert events[0]["event"] == "search"
     assert events[0]["source"] == "freehire"
@@ -212,9 +209,7 @@ def test_search_zeroghostjobs_fixture_then_preview_draft(
     assert events[1]["draft_path"] == str(draft_path)
 
 
-def test_preview_draft_without_profile_and_unknown_job(
-    tmp_path: Path, capsys
-) -> None:
+def test_preview_draft_without_profile_and_unknown_job(tmp_path: Path, capsys) -> None:
     criteria = _write_criteria(tmp_path)
     out_dir = tmp_path / "out"
     assert (
@@ -335,9 +330,7 @@ def test_preview_draft_rejects_invalid_profile_json(tmp_path: Path, capsys) -> N
         == 0
     )
     capsys.readouterr()
-    job_id = json.loads((out_dir / "shortlist.json").read_text(encoding="utf-8"))["jobs"][0][
-        "id"
-    ]
+    job_id = json.loads((out_dir / "shortlist.json").read_text(encoding="utf-8"))["jobs"][0]["id"]
     bad_profile = tmp_path / "bad_profile.json"
     bad_profile.write_text("[]", encoding="utf-8")
     code = main(

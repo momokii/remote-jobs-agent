@@ -102,9 +102,7 @@ def test_seniority_filter_and_title_inference() -> None:
         seniority=None,
     )
 
-    result = run_pipeline(
-        [senior, middle, junior, inferred, unknown], criteria, as_of=AS_OF
-    )
+    result = run_pipeline([senior, middle, junior, inferred, unknown], criteria, as_of=AS_OF)
 
     assert {job.id for job in result.jobs} == {senior.id, middle.id, inferred.id}
     by_id = {job.id: job for job in result.excluded}
@@ -262,9 +260,7 @@ def test_geography_filters_or_match_known_and_flag_unknown() -> None:
         provenance={"work_mode": "remote"},
     )
 
-    result = run_pipeline(
-        [by_country, by_region, mismatch, unknown], criteria, as_of=AS_OF
-    )
+    result = run_pipeline([by_country, by_region, mismatch, unknown], criteria, as_of=AS_OF)
 
     assert {job.id for job in result.jobs} == {by_country.id, by_region.id, unknown.id}
     kept = {job.id: job for job in result.jobs}

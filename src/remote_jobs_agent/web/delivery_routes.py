@@ -5,14 +5,10 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, Response
 
-from remote_jobs_agent.errors import ValidationError
+from remote_jobs_agent.errors import ValidationError, error_messages
 from remote_jobs_agent.services.accounts import Account
 from remote_jobs_agent.services.delivery import DeliveryError
-from remote_jobs_agent.web.auth_routes import (
-    _error_list,
-    get_current_account,
-    validate_session_csrf,
-)
+from remote_jobs_agent.web.auth_routes import get_current_account, validate_session_csrf
 from remote_jobs_agent.web.pagination import PageQuery
 from remote_jobs_agent.web.templating import (
     redirect,
@@ -109,7 +105,7 @@ async def configure_email_channel(
         return render_template(
             request,
             "delivery/delivery_settings.html",
-            _delivery_context(request, account, errors=_error_list(exc)),
+            _delivery_context(request, account, errors=error_messages(exc)),
             status_code=400,
         )
     return redirect(redirect_with_notice("/settings/delivery", "delivery.saved"))
@@ -136,7 +132,7 @@ async def configure_webhook_channel(
         return render_template(
             request,
             "delivery/delivery_settings.html",
-            _delivery_context(request, account, errors=_error_list(exc)),
+            _delivery_context(request, account, errors=error_messages(exc)),
             status_code=400,
         )
     return redirect(redirect_with_notice("/settings/delivery", "delivery.saved"))
@@ -162,7 +158,7 @@ def toggle_delivery_channel(
         return render_template(
             request,
             "delivery/delivery_settings.html",
-            _delivery_context(request, account, errors=_error_list(exc)),
+            _delivery_context(request, account, errors=error_messages(exc)),
             status_code=400,
         )
     return redirect(redirect_with_notice("/settings/delivery", "delivery.saved"))

@@ -377,6 +377,4 @@ def test_draft_schema_rejects_sensitive_source_key() -> None:
         }
     )
     with pytest.raises(LLMSchemaError):
-        parse_draft_suggestion(
-            payload, job_id="job-1", allowed_answer_keys={"work_authorization"}
-        )
+        parse_draft_suggestion(payload, job_id="job-1", allowed_answer_keys={"work_authorization"})

@@ -14,6 +14,8 @@ from remote_jobs_agent.models import Criteria
 from remote_jobs_agent.services.accounts import Account
 from remote_jobs_agent.services.profiles import (
     ALLOWED_RESUME_TYPES,
+    LLM_MAX_TOKENS_PER_CALL_MAX,
+    LLM_MAX_TOKENS_PER_CALL_MIN,
     MAX_RESUME_BYTES,
     Profile,
 )
@@ -136,6 +138,8 @@ def _profile_context(services: Any, profile: Profile, **extra: Any) -> dict[str,
         ),
         "resume_info": resume,
         "llm_settings": profile.llm_settings,
+        "llm_tokens_per_call_min": LLM_MAX_TOKENS_PER_CALL_MIN,
+        "llm_tokens_per_call_max": LLM_MAX_TOKENS_PER_CALL_MAX,
         "schedule": profile.schedule,
         "next_run_at": services.scheduler.next_run_at(profile.account_id, profile.id),
         "delivery": profile.delivery,

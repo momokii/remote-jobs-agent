@@ -122,7 +122,7 @@ class LLMProvider(Protocol):
 
 ### 6.2 Schemas & validators (`schemas.py`)
 
-Semua output LLM di-parse sebagai JSON strict (tanpa extra keys; panjang field dibatasi; `json.loads` ketat; code fence dibuang terkontrol atau lebih baik tolak non-JSON). Jika gagal validasi → `None`/fallback deterministik + `error_code="invalid_output"`.
+Semua output LLM di-parse sebagai JSON strict (tanpa extra keys; panjang field dibatasi; `json.loads` ketat; code fence/markdown atau teks di luar JSON ditolak). Jika gagal validasi → `None`/fallback deterministik + `error_code="invalid_output"`.
 
 **a) `QueryPlan`:**
 ```json
@@ -160,7 +160,7 @@ Semua output LLM di-parse sebagai JSON strict (tanpa extra keys; panjang field d
   ]
 }
 ```
-- Batch output: `{"insights": [MatchInsight, ...]}`; tiap `job_id` harus ada di batch input dan unik; field evidence ∈ `{title, company, location, skills, seniority, salary, age_days, remote_confidence, link_kind}`; `detail` ≤ 160 char; `fit` enum; `relevance` int 0..100; max 20 insights/request.
+- Batch output: `{"insights": [MatchInsight, ...]}`; tiap `job_id` harus ada di batch input dan unik; field evidence ∈ `{title, company, location, skills, seniority, salary, age_days, remote_confidence, link_kind}`; `detail` ≤ 160 char; `fit` enum; `relevance` int 0..100; max 20 insights/request. Implementasi memakai batch 4 job per request agar output reasoning model muat dalam `max_tokens_per_call` (default max_calls 6 → maksimal 24 job dijelaskan per run; sisanya fallback deterministik).
 - Validator menolak extra keys/unknown job_id/duplicates; output ini **advisory**: tidak mengubah `flags`, `excluded`, `duplicate_of`, eligibility; ranking boleh memakai `relevance` hanya bila profile `ranking_enabled=true`, dengan urutan deterministik sebagai tie-break/fallback; `fit`/summary/evidence ditampilkan sebagai "AI explanation" berlabel.
 
 **c) `DraftSuggestion`:**

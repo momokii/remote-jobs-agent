@@ -103,16 +103,8 @@ class DraftSuggestion:
 def _load_json(content: str) -> Any:
     if not isinstance(content, str) or not content.strip():
         raise LLMSchemaError("empty output")
-    text = content.strip()
-    if text.startswith("```"):
-        lines = text.splitlines()
-        if lines and lines[0].strip().startswith("```"):
-            lines = lines[1:]
-        if lines and lines[-1].strip() == "```":
-            lines = lines[:-1]
-        text = "\n".join(lines).strip()
     try:
-        return json.loads(text)
+        return json.loads(content)
     except (json.JSONDecodeError, TypeError) as exc:
         raise LLMSchemaError("invalid json output") from exc
 

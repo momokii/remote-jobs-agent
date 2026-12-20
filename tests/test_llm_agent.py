@@ -360,15 +360,12 @@ def test_opencode_provider_retries_transient_network_once() -> None:
     assert attempts["count"] == 2
 
 
-def test_schema_accepts_single_markdown_json_fence() -> None:
-    from remote_jobs_agent.services.llm.schemas import (
-        LLMSchemaError,
-        parse_query_plan,
-    )
+def test_schema_rejects_markdown_fence_and_wrapped_json() -> None:
+    from remote_jobs_agent.services.llm.schemas import LLMSchemaError, parse_query_plan
 
     payload = json.dumps({"source": "freehire", "reason": "ok", "filters": {}})
-    plan = parse_query_plan(f"```json\n{payload}\n```", requested_source="freehire")
-    assert plan.source == "freehire" and plan.reason == "ok"
+    with pytest.raises(LLMSchemaError):
+        parse_query_plan(f"```json\n{payload}\n```", requested_source="freehire")
     with pytest.raises(LLMSchemaError):
         parse_query_plan("prefix " + payload, requested_source="freehire")
 

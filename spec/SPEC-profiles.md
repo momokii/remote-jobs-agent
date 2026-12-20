@@ -113,7 +113,7 @@ Semua field opsional; tidak ada nilai default karangan; batas total JSON ≤ 64 
 ```
 
 - Validasi: tipe string/list/dict; `links` list URL http/https maks 5; `standard_answers` dict string→string maks 50 key, value maks 2000 char; `notes`/string maks 4000 char; email bila diisi format dasar; field kosong tetap disimpan tanpa diisi otomatis.
-- `llm_settings_json`: `{enabled: bool=false, allow_profile_data: bool=false, ranking_enabled: bool=false, max_calls_per_run?: int, max_tokens_per_run?: int}`; default off; `allow_profile_data` hanya boleh true jika user consent; budget opsional dibatasi di `llm-agent` spec.
+- `llm_settings_json`: `{enabled: bool=false, allow_profile_data: bool=false, ranking_enabled: bool=false, max_calls_per_run?: int, max_tokens_per_run?: int, max_tokens_per_call?: int}`; default off; `allow_profile_data` hanya boleh true jika user consent; budget opsional dibatasi di `llm-agent` spec (`max_tokens_per_call` default 3000, range 200–4000).
 
 ### 5.2 Konfigurasi schedule/delivery (validasi di profiles, dieksekusi scheduler)
 

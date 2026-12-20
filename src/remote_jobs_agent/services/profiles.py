@@ -48,11 +48,14 @@ PROFILE_DATA_DEFAULTS: dict[str, Any] = {
     "standard_answers": {},
     "notes": "",
 }
+LLM_MAX_TOKENS_PER_CALL_DEFAULT = 3000
+LLM_MAX_TOKENS_PER_CALL_MIN = 200
+LLM_MAX_TOKENS_PER_CALL_MAX = 4000
 LLM_SETTINGS_DEFAULTS: dict[str, Any] = {
     "enabled": False,
     "allow_profile_data": False,
     "ranking_enabled": False,
-    "max_tokens_per_call": 3000,
+    "max_tokens_per_call": LLM_MAX_TOKENS_PER_CALL_DEFAULT,
 }
 DELIVERY_DEFAULTS: dict[str, Any] = {
     "in_app": True,
@@ -155,7 +158,11 @@ def validate_llm_settings(raw: Any) -> dict[str, Any]:
         result["max_tokens_per_run"] = value
     if "max_tokens_per_call" in raw:
         value = raw["max_tokens_per_call"]
-        if isinstance(value, bool) or not isinstance(value, int) or not 200 <= value <= 4000:
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, int)
+            or not LLM_MAX_TOKENS_PER_CALL_MIN <= value <= LLM_MAX_TOKENS_PER_CALL_MAX
+        ):
             raise ValidationError("max_tokens_per_call must be an integer between 200 and 4000")
         result["max_tokens_per_call"] = value
     return result

@@ -95,7 +95,7 @@ def build_services(settings: Settings) -> Services:
         "yes",
         "on",
     }
-    delivery = DeliveryService(db, vault, profiles, scan, allow_private_hosts=allow_private_smtp)
+    delivery = DeliveryService(db, vault, profiles, scan, allow_private_smtp=allow_private_smtp)
     scheduler = SchedulerService(db, profiles, scan, delivery)
     consent = ConsentService(db, profiles=profiles, delivery=delivery)
     return Services(

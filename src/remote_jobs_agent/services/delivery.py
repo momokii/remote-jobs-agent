@@ -207,7 +207,7 @@ class DeliveryService:
         webhook_transport: Callable[[dict[str, Any], bytes, dict[str, str], float], None]
         | None = None,
         clock: Callable[[], datetime] | None = None,
-        allow_private_hosts: bool = False,
+        allow_private_smtp: bool = False,
         resolver: Callable[..., list[tuple[object, ...]]] = _default_resolver,
     ) -> None:
         self.db = db
@@ -217,7 +217,7 @@ class DeliveryService:
         self.clock = clock or _now
         self._email_transport = email_transport or self._default_email_transport
         self._webhook_transport = webhook_transport or self._default_webhook_transport
-        self._allow_private_hosts = allow_private_hosts
+        self._allow_private_smtp = allow_private_smtp
         self._resolver = resolver
         self._last_test: dict[tuple[str, str], float] = {}
 
@@ -281,7 +281,7 @@ class DeliveryService:
                     validated["host"],
                     port=validated["port"],
                     resolver=self._resolver,
-                    allow_private=self._allow_private_hosts,
+                    allow_private=self._allow_private_smtp,
                 )
             else:
                 parsed = urlsplit(validated["url"])
@@ -289,7 +289,7 @@ class DeliveryService:
                     parsed.hostname or "",
                     port=parsed.port or 443,
                     resolver=self._resolver,
-                    allow_private=self._allow_private_hosts,
+                    allow_private=False,
                 )
         except DeliveryError as exc:
             message = {
@@ -623,7 +623,7 @@ class DeliveryService:
             config["host"],
             port=config["port"],
             resolver=self._resolver,
-            allow_private=self._allow_private_hosts,
+            allow_private=self._allow_private_smtp,
         )
         message = EmailMessage()
         message["Subject"] = subject
@@ -657,7 +657,7 @@ class DeliveryService:
             parsed.hostname,
             port=parsed.port or 443,
             resolver=self._resolver,
-            allow_private=self._allow_private_hosts,
+            allow_private=False,
         )
         request = urllib.request.Request(
             config["url"], data=body_bytes, headers=headers, method="POST"

@@ -469,4 +469,41 @@ def test_build_services_reads_allow_private_smtp_knob(monkeypatch, tmp_path) -> 
 
     monkeypatch.setenv("RJA_ALLOW_PRIVATE_SMTP", "1")
     services = build_services(Settings(data_dir=tmp_path / "data", scheduler_enabled=False))
-    assert services.delivery._allow_private_hosts is True
+    assert services.delivery._allow_private_smtp is True
+
+
+def test_smtp_private_override_never_allows_private_webhooks(env, owner) -> None:
+    def private_resolver(host: str, port: int):
+        del host
+        return [(2, 1, 6, "", ("127.0.0.1", port))]
+
+    delivery = DeliveryService(
+        env.services.db,
+        env.services.vault,
+        env.services.profiles,
+        env.services.scan,
+        allow_private_smtp=True,
+        resolver=private_resolver,
+        clock=lambda: AS_OF,
+    )
+    delivery.configure_channel(
+        owner.id,
+        "email",
+        {
+            "host": "localhost",
+            "port": 1025,
+            "username": "u",
+            "password": "p",
+            "from_address": "a@example.test",
+            "to_address": "b@example.test",
+            "security": "starttls",
+        },
+        enabled=True,
+    )
+    with pytest.raises(ValidationError):
+        delivery.configure_channel(
+            owner.id,
+            "webhook",
+            {"url": "https://hooks.internal.test/digest", "secret": "webhook-secret-123456"},
+            enabled=True,
+        )

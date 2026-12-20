@@ -1,0 +1,44 @@
+:root {
+  color-scheme: light;
+  --color-ink: #17262A;
+  --color-mist: #EDF2F0;
+  --color-surface: #FBFDFC;
+  --color-petrol: #1F5C63;
+  --color-ochre: #A76B2B;
+  --color-madder: #8E3B46;
+  --color-line: #C5D3CE;
+  --color-muted: #5A6B6F;
+  --color-petrol-dark: #16464C;
+  --color-ochre-dark: #7A531B;
+  --color-madder-dark: #6E2D36;
+  --color-focus: #1F5C63;
+
+  --font-display: "Bricolage Grotesque", "IBM Plex Sans", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --radius-tag: 2px;
+  --radius-control: 6px;
+  --radius-panel: 10px;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 16px;
+  --text-lg: 20px;
+  --text-xl: 26px;
+  --text-2xl: 34px;
+  --text-3xl: 44px;
+
+  --line-width: 1px;
+  --content-max: 1240px;
+  --prose-max: 68ch;
+}

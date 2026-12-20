@@ -4,13 +4,21 @@ version = "0.1.0"
 description = "Dry-run pipeline for finding remote jobs matching user criteria and preparing application drafts for human review"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "argon2-cffi>=25.1.0",
+    "cryptography>=51.0.1",
+    "fastapi>=0.168.3",
+    "jinja2>=3.1.6",
+    "python-multipart>=0.0.37",
+    "uvicorn>=0.58.0",
+]
 
 [project.scripts]
 remote-jobs-agent = "remote_jobs_agent.cli:main"
 
 [dependency-groups]
 dev = [
+  "httpx2>=2.18.1",
   "pytest>=8,<9",
   "ruff>=0.6,<1",
 ]
@@ -34,3 +42,6 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/remote_jobs_agent/web/*_routes.py" = ["B008"]

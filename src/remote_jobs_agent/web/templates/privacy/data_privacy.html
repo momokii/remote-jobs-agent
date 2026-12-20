@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}{{ t('privacy.title') }} — {{ t('app.name') }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ t('privacy.title') }}</h1>
+    <p>{{ t('privacy.intro') }}</p>
+  </div>
+</div>
+{% if errors %}
+<div class="danger-box" role="alert"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+{% endif %}
+<div class="stack">
+  <section class="panel">
+    <h2>{{ t('privacy.inventory.title') }}</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ t('privacy.inventory.category') }}</th>
+            <th>{{ t('privacy.inventory.description') }}</th>
+            <th>{{ t('privacy.inventory.storage') }}</th>
+            <th>{{ t('privacy.inventory.retention') }}</th>
+            <th>{{ t('privacy.inventory.exportable') }}</th>
+            <th>{{ t('privacy.inventory.deletable') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for scope in inventory %}
+          <tr>
+            <td>{{ t(scope.title_key) }}</td>
+            <td>{% for item in scope.storage %}<span class="tag mono" translate="no">{{ item }}</span> {% endfor %}</td>
+            <td>{{ t(scope.retention_key) }}</td>
+            <td>{{ t('common.yes') if scope.exportable else t('common.no') }}</td>
+            <td>{{ t('common.yes') if scope.deletable else t('common.no') }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>{{ t('privacy.consent.title') }}</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ t('privacy.inventory.category') }}</th>
+            <th>{{ t('common.status') }}</th>
+            <th>{{ t('common.actions') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for consent_type, granted in consent_status.items() %}
+          <tr>
+            <td>{{ t('privacy.consent.' ~ consent_type) }}</td>
+            <td>{% if granted %}<span class="tag tag-primary">{{ t('privacy.consent.granted') }}</span>{% else %}<span class="tag">{{ t('privacy.consent.revoked') }}</span>{% endif %}</td>
+            <td>
+              {% if consent_type in consent_types and granted %}
+              <form class="inline-form" method="post" action="/settings/data/consent/withdraw" data-confirm="{{ t('privacy.consent.withdraw') }}?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="consent_type" value="{{ consent_type }}">
+                {% if profiles %}
+                <label for="withdraw_profile_{{ loop.index }}" class="visually-hidden">{{ t('profiles.title') }}</label>
+                <select id="withdraw_profile_{{ loop.index }}" name="profile_id">
+                  <option value="">{{ t('common.all') }}</option>
+                  {% for p in profiles %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+                </select>
+                {% endif %}
+                <button type="submit" class="btn-secondary btn-small">{{ t('privacy.consent.withdraw') }}</button>
+              </form>
+              {% else %}
+              —
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>{{ t('privacy.retention.title') }}</h2>
+    <form method="post" action="/settings/retention" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% for key in retention_keys %}
+      <div class="field">
+        <label for="retention_{{ key }}">{{ t('privacy.retention.' ~ key) }}</label>
+        <input id="retention_{{ key }}" name="{{ key }}" type="number" min="0" max="365" inputmode="numeric" value="{{ retention.get(key, '') }}" required>
+      </div>
+      {% endfor %}
+      <div class="form-actions full"><button type="submit">{{ t('privacy.retention.save') }}</button></div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>{{ t('privacy.export.title') }}</h2>
+    <p>{{ t('privacy.export.note') }}</p>
+    <p class="warning-box">{{ t('privacy.export.warning') }}</p>
+    <form method="post" action="/settings/data/export" class="cluster">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field">
+        <label for="export_password">{{ t('auth.form.current_password') }}</label>
+        <input id="export_password" name="current_password" type="password" required autocomplete="current-password">
+      </div>
+      <button type="submit">{{ t('privacy.export.submit') }}</button>
+    </form>
+  </section>
+
+  <section class="panel danger-box">
+    <h2>{{ t('privacy.delete.title') }}</h2>
+    <p>{{ t('privacy.delete.note') }}</p>
+    <form method="post" action="/settings/data/delete-account" class="stack" data-confirm="{{ t('privacy.delete.note') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field">
+        <label for="delete_password">{{ t('auth.form.current_password') }}</label>
+        <input id="delete_password" name="current_password" type="password" required autocomplete="current-password">
+      </div>
+      <div class="field">
+        <label for="delete_confirm">{{ t('privacy.delete.confirm_type') }}</label>
+        <input id="delete_confirm" name="confirm_text" type="text" required autocomplete="off" pattern="DELETE">
+      </div>
+      <div class="form-actions"><button type="submit" class="btn-danger">{{ t('privacy.delete.submit') }}</button></div>
+    </form>
+  </section>
+</div>
+{% endblock %}

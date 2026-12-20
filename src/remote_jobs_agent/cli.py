@@ -9,6 +9,7 @@ import argparse
 import json
 import sys
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -80,6 +81,31 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional local candidate profile JSON (synthetic example in examples/).",
     )
+
+    web = subparsers.add_parser(
+        "web",
+        help="Run the local web app (dry-run review workbench).",
+    )
+    web.add_argument("--host", default=None, help="Bind host (default 127.0.0.1).")
+    web.add_argument("--port", type=int, default=None, help="Bind port (default 8765).")
+    web.add_argument("--data-dir", default=None, help="Local data directory (gitignored).")
+    web.add_argument(
+        "--no-scheduler",
+        action="store_true",
+        help="Disable the background scheduler worker.",
+    )
+    web.add_argument(
+        "--demo",
+        action="store_true",
+        help="Seed synthetic demo profiles for an existing owner account (dev only).",
+    )
+
+    maintenance = subparsers.add_parser(
+        "maintenance",
+        help="Run local retention cleanup once.",
+    )
+    maintenance.add_argument("--once", action="store_true", help="Run cleanup once and exit.")
+    maintenance.add_argument("--data-dir", default=None, help="Local data directory.")
     return parser
 
 
@@ -258,9 +284,85 @@ def _cmd_preview_draft(args: argparse.Namespace) -> int:
     )
     print(f"Draft written: {draft_path}")
     print(f"tracker: {tracker_path}")
-    print(
-        "Draft preview only: NOT SUBMITTED; no account was created; no answers were invented."
-    )
+    print("Draft preview only: NOT SUBMITTED; no account was created; no answers were invented.")
+    return 0
+
+
+def _cmd_web(args: argparse.Namespace) -> int:
+    from remote_jobs_agent.web.app import build_services, create_app
+    from remote_jobs_agent.web.config import Settings
+
+    settings = Settings.from_env()
+    changes: dict[str, Any] = {}
+    if args.host is not None:
+        changes["host"] = args.host
+    if args.port is not None:
+        changes["port"] = args.port
+    if args.data_dir is not None:
+        changes["data_dir"] = Path(args.data_dir)
+    if args.no_scheduler:
+        changes["scheduler_enabled"] = False
+    try:
+        settings = replace(settings, **changes)
+        settings = Settings(
+            data_dir=settings.data_dir,
+            host=settings.host,
+            port=settings.port,
+            env=settings.env,
+            trusted_hosts=settings.trusted_hosts,
+            cookie_secure=settings.cookie_secure,
+            scheduler_enabled=settings.scheduler_enabled,
+            scheduler_poll_seconds=settings.scheduler_poll_seconds,
+        )
+    except Exception as exc:
+        print(f"Configuration error: {exc}", file=sys.stderr)
+        return 1
+    if settings.host not in {"127.0.0.1", "localhost", "::1"}:
+        print(
+            "warning: binding a non-loopback host requires TLS/reverse proxy and "
+            "RJA_COOKIE_SECURE=true",
+            file=sys.stderr,
+        )
+    try:
+        services = build_services(settings)
+        if args.demo:
+            with services.db.connect() as conn:
+                owner = conn.execute(
+                    "SELECT id FROM accounts WHERE role = 'owner' ORDER BY created_at LIMIT 1"
+                ).fetchone()
+            if owner is None:
+                print(
+                    "warning: --demo needs an existing owner account; open /setup first",
+                    file=sys.stderr,
+                )
+            else:
+                created = services.profiles.seed_demo(owner["id"])
+                print(f"demo profiles ready: {len(created)}")
+        app = create_app(settings, services=services)
+    except Exception as exc:
+        print(f"Startup error: {exc}", file=sys.stderr)
+        return 1
+    import uvicorn
+
+    uvicorn.run(app, host=settings.host, port=settings.port, log_level="info")
+    return 0
+
+
+def _cmd_maintenance(args: argparse.Namespace) -> int:
+    from remote_jobs_agent.services.privacy import RetentionService
+    from remote_jobs_agent.storage.db import Database
+    from remote_jobs_agent.web.config import Settings
+
+    settings = replace(Settings.from_env(), data_dir=Path(args.data_dir or "data"))
+    try:
+        settings.data_dir.mkdir(parents=True, exist_ok=True)
+        db = Database(settings.database_path)
+        db.migrate()
+        report = RetentionService(db, settings.data_dir).cleanup()
+    except Exception as exc:
+        print(f"Maintenance error: {exc}", file=sys.stderr)
+        return 1
+    print(f"retention cleanup counts: {json.dumps(report.counts, sort_keys=True)}")
     return 0
 
 
@@ -280,6 +382,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_search(args)
     if args.command == "preview-draft":
         return _cmd_preview_draft(args)
+    if args.command == "web":
+        return _cmd_web(args)
+    if args.command == "maintenance":
+        return _cmd_maintenance(args)
     parser.print_help()
     return 1
 

@@ -1,0 +1,27 @@
+{% if pagination.total > 0 %}
+<nav class="pagination" aria-label="{{ t('pagination.label') }}">
+  <p class="pagination-summary">
+    {{ t('pagination.showing', start=pagination.start_index, end=pagination.end_index, total=pagination.total) }}
+    · {{ t('pagination.page_of', page=pagination.page, pages=pagination.pages) }}
+  </p>
+  {% if pagination.has_prev %}
+  <a href="{{ page_url(pagination.page - 1) }}" rel="prev">{{ t('pagination.previous') }}</a>
+  {% else %}
+  <span class="page-disabled" aria-disabled="true">{{ t('pagination.previous') }}</span>
+  {% endif %}
+  {% for item in page_items %}
+    {% if item is none %}
+      <span class="ellipsis" aria-hidden="true">…</span>
+    {% elif item == pagination.page %}
+      <span aria-current="page">{{ item }}</span>
+    {% else %}
+      <a href="{{ page_url(item) }}" aria-label="{{ t('pagination.page_of', page=item, pages=pagination.pages) }}">{{ item }}</a>
+    {% endif %}
+  {% endfor %}
+  {% if pagination.has_next %}
+  <a href="{{ page_url(pagination.page + 1) }}" rel="next">{{ t('pagination.next') }}</a>
+  {% else %}
+  <span class="page-disabled" aria-disabled="true">{{ t('pagination.next') }}</span>
+  {% endif %}
+</nav>
+{% endif %}

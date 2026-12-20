@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ item.job.title }} — {{ profile.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ item.job.title }}</h1>
+    <p><a href="/profiles/{{ profile.id }}/inbox">{{ t('review.inbox.title') }} · {{ profile.name }}</a></p>
+  </div>
+</div>
+{% set next_url = '/profiles/' ~ profile.id ~ '/inbox?job=' ~ item.job.id %}
+{% include "review/_evidence.html" %}
+{% endblock %}

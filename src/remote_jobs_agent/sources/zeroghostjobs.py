@@ -206,6 +206,7 @@ def parse_jobs_json_http(
         warnings=warnings,
         meta=meta,
         query=query_meta,
+        raw_body=body,
     )
 
 

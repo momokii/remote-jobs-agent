@@ -4,45 +4,22 @@ Agent-assisted pipeline for **finding** remote jobs that match user-provided cri
 **preparing** application drafts for human review. It never submits applications or bypasses
 ATS protections.
 
-**Status:** V0 dry-run/read-only pipeline implemented (T2–T7 in `tasks/plan.md`). Real
-application submission (T8) is blocked until the user supplies criteria/profile/consent and
-approves a separate human-in-the-loop workflow. Research is complete and copied under
+**Status:** V0 dry-run CLI (T2–T7) **and** local-first multi-account web app v1
+(`spec/SPEC-foundation.md` … `spec/SPEC-privacy-data.md`) are implemented. Real application
+submission remains blocked/deferred (T8/V2) until the user supplies criteria/profile/consent
+and approves a separate human-in-the-loop workflow. Research snapshots are under
 [`docs/research/`](docs/research/).
 
-## What this repo does (V0)
+## What this repo does
 
-1. Fetches job listings from read-only sources: freehire public API (`/jobs/search`) and
-   zeroghostjobs `jobs.json`, or local fixtures for offline tests.
-2. Validates explicit user criteria (`criteria.json` schema version 1) with clear errors.
+1. Fetches job listings from read-only free sources: freehire public API (`/jobs/search`) and
+   zeroghostjobs `jobs.json`, or local fixtures for offline demos/tests. Optional ATS public
+   read-only adapters are a future phase (not enabled in V1).
+2. Validates explicit user criteria (schema v1/v2) with clear errors.
 3. Normalizes, filters, deduplicates, ranks, and flags jobs deterministically.
-4. Writes a dry-run shortlist (`out/shortlist.json` + `.md`), an application review packet
-   (`out/draft-<id>.md`), and an append-only local tracker (`out/tracker.jsonl`).
-
-## Non-goals (V0)
-
-- No unattended auto-submit, no invented answers, no CAPTCHA/OTP bypass, no account creation.
-- No scraping HTML or crawling `freehire.me/api/v1/go/` (disallowed by `robots.txt`), and no
-  paid freehire `/data/jobs/*` calls.
-- No secrets, CVs, profiles, or personal application data in git.
-- No claim that a listing is still open or genuine; every candidate must be verified at the ATS.
-
-## Source decisions (from research)
-
-- **Primary discovery/filter backend:** `strelov1/freehire` public API
-  (`https://freehire.me/api/v1`). Keyless guest search: requests use `work_mode=remote`,
-  `source_type=ats`, `open_within_days` from `max_age_days`, plus region/country/skills/
-  seniority filters where supported. Rate limit: 300 req/60s guest. Public `apply_url` is a
-  `freehire.me/api/v1/go/...` redirect; original links require a paid plan. Never crawl
-  `/api/v1/go/`.
-- **Direct-ATS watchlist/pilot:** `zeroghostjobs/daily-remote-tech-jobs` (`jobs.json`, 82 jobs
-  at the 2026-12-18 snapshot, direct Ashby/Greenhouse/Stripe links, daily Actions). Small/new
-  and noisy remote flags and age semantics; validate before trusting.
-- **Rejected as primary:** `maurobonfietti/remote-jobs` (aggregator wrapper, non-remote rows),
-  `Nithur-M/work-from-anywhere` (expired/404, false freshness), `remoteintech/remote-jobs`
-  (stale company directory, not jobs), `lukasz-madon/awesome-remote-job` (stale resources).
-
-Full evidence and caveats: [`docs/CONTEXT.md`](docs/CONTEXT.md), [`spec/SPEC-v0.md`](spec/SPEC-v0.md),
-and [`docs/research/`](docs/research/).
+4. Runs a local web app with **multiple accounts → many profiles per account**, configurable
+   schedules/delivery, an optional LLM assistant pinned to `deepseek-v4.1-flash`, and
+   review-only drafts. No submission path exists.
 
 ## Quick start
 
@@ -55,25 +32,74 @@ uv run ruff check .
 uv run remote-jobs-agent --help
 ```
 
-Default tests are fixture-based and make **zero network calls**. Live read-only smoke tests
-are opt-in/manual only; see [`docs/live-smoke.md`](docs/live-smoke.md).
+Run the local web app (binds `127.0.0.1` by default, stores all data under `data/` which is
+gitignored):
 
-## CLI usage
+```bash
+uv run remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/
+```
+
+Open `http://127.0.0.1:8765/setup` to create the first owner account, then sign in and create
+profiles. Optional dev flags:
+
+```bash
+uv run remote-jobs-agent web --no-scheduler --demo     # no background worker; synthetic profiles if owner exists
+uv run remote-jobs-agent maintenance --once --data-dir data/  # run retention cleanup once
+```
+
+## Web app features (v1)
+
+- **Accounts & profiles:** Argon2id passwords, server-side sessions, CSRF/Origin checks, login
+  throttling, owner invite links; every query is scoped by `account_id` (cross-account → 404).
+  Each account owns many profiles with profile data/answer bank/CV, criteria v1/v2, LLM
+  consent/budget, schedule and delivery settings.
+- **Encryption at rest & secrets:** profile data, CV files, drafts, LLM cache, outbox payloads,
+  and delivery channel configs are encrypted with AES-256-GCM via per-account keys wrapped by
+  a local master key (`data/.master.key` mode `0600`, or `RJA_DATA_KEY` base64 32 bytes).
+  LLM/SMTP/webhook secrets live in the vault or local env, never in git/logs/exports.
+- **Sources & scan:** freehire `/api/v1/jobs/search` and zeroghostjobs `jobs.json` only;
+  HTTPS-only allowlist with DNS/private-IP SSRF guard, no redirects, response size/type limits,
+  per-source rate limiter, 429 cooldown, shared cache/coalescing, per-profile deterministic
+  pipeline (criteria v2 salary/employment/exclusions + flags). Never calls
+  `/api/v1/go/`, paid `/data/jobs/*`, or scrapes HTML.
+- **LLM agent (optional):** uses the existing OpenCode Go subscription with model pinned to
+  **`deepseek-v4.1-flash` only**. Configure `OPENCODE_GO_BASE_URL` (https) and
+  `OPENCODE_GO_API_KEY`, or store the key in the vault as `llm.opencode_go_api_key`. Used for
+  structured query planning, match explanations, and review-only draft suggestions with strict
+  schema validation, budget/cache/usage, prompt-injection guards, and deterministic fallback
+  when disabled/unavailable/invalid. Sensitive topics (work authorization, salary, visa,
+  legal attestations, consent, etc.) are never generated—only listed as missing inputs.
+- **Inbox, evidence, drafts, tracker:** paginated inbox/filter/sort URL state, evidence sheet
+  with flags/caveats/provenance and link-kind honesty (`aggregator_redirect` ≠ direct employer
+  link), deterministic/AI-labeled draft packet with `MISSING — user input required`, and an
+  append-only local tracker. `user_reported_applied` only records an explicit user
+  confirmation; the app never submits.
+- **Scheduler & delivery:** per-profile manual/interval/daily/weekly schedule with timezone and
+  DST handling, DB lock anti-overlap, local worker optional (`--no-scheduler`), in-app digests
+  for every scan, optional email SMTP and HTTPS webhook delivery for scheduled scans only
+  (HMAC signature + idempotency key + outbox retries/backoff).
+- **Data & Privacy:** Data Inventory lists every stored table/file, retention defaults and
+  controls, consent status/withdrawal, password-confirmed export ZIP (excludes password hashes,
+  session tokens, CSRF tokens, secrets, keys, caches, other accounts), and password-confirmed
+  account deletion. Logs are filtered to redact secrets/PII; no telemetry/cloud sync default.
+- **UI:** bilingual `en`/`id` with English fallback, design tokens/CSS, responsive local pages,
+  clean fork of `web-design-guidelines` rules (semantic HTML, focus-visible, labels, pagination
+  `aria-current`, reduced motion, no inline JS/CSS, no submit/apply controls). Static assets are
+  self-hosted; no CDN or Node build step.
+
+## CLI usage (dry-run + web)
 
 ```text
 remote-jobs-agent validate-criteria --criteria criteria.json
 remote-jobs-agent search --criteria criteria.json --source freehire --out out/
 remote-jobs-agent search --criteria criteria.json --source zeroghostjobs --out out/
 remote-jobs-agent preview-draft --job-id <id> --out out/ [--profile profiles/candidate_profile.json]
+remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/ [--no-scheduler] [--demo]
+remote-jobs-agent maintenance --once --data-dir data/
 ```
 
-Useful options:
-
-- `search --fixture PATH`: parse a local fixture instead of making any HTTP request.
-- `search --offline`: refuse network access (requires `--fixture`).
-- `search --as-of ISO-8601`: fixed clock for deterministic age checks/ranking.
-- `preview-draft --profile PATH`: optional local profile JSON (see synthetic
-  `examples/candidate_profile.example.json`). Never submits or invents missing answers.
+`search --fixture PATH` parses a local fixture without network; `search --offline` refuses
+network; `search --as-of ISO-8601` fixes the clock for deterministic age checks.
 
 ### Offline fixture walkthrough
 
@@ -86,100 +112,72 @@ uv run remote-jobs-agent preview-draft --job-id <id-from-out/shortlist.json> \
   --out out/ --profile examples/candidate_profile.example.json
 ```
 
-For a live read-only search, omit `--fixture`/`--offline`; this performs one bounded GET and
-respects the freehire guest rate limit. See [`docs/live-smoke.md`](docs/live-smoke.md).
-
-## Criteria schema (`criteria.json`, version 1)
+## Criteria schema (`criteria.json`, version 1 or 2)
 
 Copy `examples/criteria.example.json` to a local gitignored path (`criteria.json` or
-`profiles/criteria.json`) and edit it. Unknown keys fail validation; no criteria text is
-executed as code or sent as a free-text query. Missing lists default to empty; missing
-`max_age_days` means no age cutoff; `limit` defaults to 20. A warning is printed if no
-positive filter is set.
+`profiles/criteria.json`). Version 1 remains accepted; version 2 adds optional `salary_min`,
+`salary_currency`, `employment_type`, `exclude_companies`, `exclude_keywords`. Unknown keys fail
+validation; no criteria text is executed as code/free-text queries. Missing lists default to
+empty; missing `max_age_days` means no cutoff; `limit` defaults to 20. See
+[`spec/SPEC-profiles.md`](spec/SPEC-profiles.md) for full semantics and flags.
 
-| Key | Type / values | Behavior |
-|---|---|---|
-| `version` | required, `1` | Other versions rejected. |
-| `titles_any` | list of strings | Case-insensitive substring match on title (at least one). Local only. |
-| `titles_exclude` | list of strings | Case-insensitive substring match excludes title. Local only. |
-| `skills_any` | list of strings | At least one skill must match. Freehire receives `skills=...` (OR). |
-| `skills_all` | list of strings | All skills must match. Freehire receives `skills=...&skills_mode=and` when present. |
-| `seniority` | list: `intern`, `junior`, `middle`/`mid`, `senior`, `lead`, `staff`, `principal`, `c_level` | Local match with deterministic title fallback; `mid` normalizes to `middle`. Unknown seniority fails when seniority is required. |
-| `remote.worldwide_only` | bool | Requires explicit worldwide/anywhere/global evidence; restricted locations excluded. |
-| `remote.countries` | list of ISO alpha-2 codes (e.g. `ID`) | Freehire `countries`; local OR geography filter. |
-| `remote.regions` | list: `global`, `north_america`, `latam`, `eu`, `uk`, `mena`, `africa`, `apac`, `cis`, `none` | Freehire `regions`; local OR geography filter (geography is OR, not AND). |
-| `max_age_days` | integer >= 0 or omitted | Sent as freehire `open_within_days` (not restateable `posted_within_days`) and enforced locally using source age / posted date. |
-| `exclude_sources` | list: `ats`, `company`, `aggregator`, `social`, `unknown` | V0 also enforces `source_type=ats` only; non-ATS results are flagged/excluded. |
-| `exclude_agencies` | bool | Sends freehire `company_type_exclude=agency,outstaff` and locally excludes `agency`/`outstaff` enrichment values. |
-| `limit` | integer 1–100 (default 20) | Final shortlisted result cap. |
+## Outputs & local data
 
-V0 freehire behavior: always sends `work_mode=remote` and `source_type=ats`; makes one request
-with `limit = min(100, limit * 3)` to leave room for local filtering; surfaces
-`meta.ignored_params` and rate-limit headers as warnings/metadata; never calls
-`/api/v1/go/`, `/data/jobs/*`, or scrapes HTML.
+All outputs/local data are gitignored: `out/`, `data/`, `profiles/`, `cv/`, `resume/`,
+`applications/`, `logs/`, `.env*`, `/criteria.json`, `/candidate_profile.json`.
 
-## Outputs
+- V0 CLI outputs: `out/shortlist.json`, `out/shortlist.md`, `out/draft-<id>.md`,
+  `out/tracker.jsonl`.
+- Web app data lives under `data/`: SQLite (`app.sqlite3`), encrypted resumes/drafts in DB/files,
+  and `.master.key` (mode `0600`). Back up the master key securely; losing it makes encrypted
+  data unrecoverable. Use Data & Privacy → Export before deleting data.
 
-All output paths are local and gitignored; do not commit them.
+## Source caveats & safety boundaries
 
-- `out/shortlist.json` — normalized jobs (rank, flags, provenance, caveats) plus excluded
-  jobs, duplicates, criteria, query metadata, source metadata, rate-limit info, warnings.
-- `out/shortlist.md` — human-readable table with caveats, warnings, excluded reasons, and
-  verification checklist.
-- `out/draft-<id>.md` — review-only application draft packet: job summary, source links,
-  criteria match, provided vs `MISSING — user input required` profile fields, and explicit
-  non-actions. No answers are invented.
-- `out/tracker.jsonl` — append-only local event log (`search`, `draft_preview`, status).
-  Contains no secrets; keep local.
+- **Freehire public API** (guest 300 req/60s) aggregates third-party listings and does not
+  guarantee a listing is open; public `apply_url` is a `freehire.me` redirect and original links
+  require a paid plan. Never crawl `/api/v1/go/` or call paid `/data/jobs/*`.
+- **Zeroghostjobs** is a small pilot watchlist; Ashby `isRemote` can be true for Hybrid roles
+  and Greenhouse age may use `updated_at`. Verify at the ATS.
+- **ATS submission is out of scope:** no accounts, no CAPTCHA/OTP bypass, no auto-submit, no
+  inventing authorizations/salary/legal answers. V1 stops at review-only drafts and explicit
+  local tracking; future submission requires a separate approved design/consent/ToS review.
 
-## Validation flags (examples)
+## Testing & verification
 
-`age_unknown`, `age_exceeds_limit`, `age_weak`, `fake_freshness`, `remote_weak`,
-`remote_unknown`, `non_remote`, `source_not_ats`, `source_excluded`, `aggregator_redirect`,
-`link_unknown`, `duplicate_of`, `title_excluded`, `title_not_matched`, `skill_missing`,
-`seniority_mismatch`, `seniority_unknown`, `agency_excluded`, `location_mismatch`,
-`location_unknown`, `closed`, `limit_exceeded`.
+```bash
+uv sync --locked
+uv run pytest
+uv run ruff check .
+```
+
+Default tests are offline (fixtures + fake LLM/email/webhook transports; no network calls).
+Manual live read-only source/LLM smoke is opt-in only; see [`docs/live-smoke.md`](docs/live-smoke.md).
 
 ## Repository layout
 
 ```text
-README.md
-AGENTS.md                # repo rules for coding agents
-docs/
-  CONTEXT.md             # condensed context + links to research snapshots
-  architecture.md        # layers, data flow, seams
-  live-smoke.md          # manual/opt-in live read-only smoke instructions
-  research/              # copied research notes (evidence snapshot)
-examples/                # synthetic criteria/profile examples (no PII)
-spec/SPEC-v0.md          # V0 scope, interfaces, acceptance criteria
-tasks/plan.md            # ordered tasks for the implementation thread
 src/remote_jobs_agent/
-  models.py              # typed Job/Criteria/FetchResult/Flag models
-  criteria.py            # criteria.json v1 loader/validator
-  sources/               # read-only freehire + zeroghostjobs adapters
-  pipeline.py            # deterministic filter/dedupe/rank/flags
-  report.py              # shortlist JSON/MD + draft packet renderer
-  tracker.py             # append-only local JSONL tracker
-  cli.py                 # CLI commands
-tests/
-  fixtures/              # synthetic source fixtures
-  test_*.py              # offline unit/integration tests (+ opt-in live smoke)
-.github/workflows/ci.yml # CI: pytest + ruff
-pyproject.toml
+  core V0: models.py criteria.py pipeline.py report.py tracker.py sources/
+  auth/              # passwords, sessions, throttles
+  vault/             # AES-GCM crypto, keys, secret store
+  services/          # accounts, profiles, scan, llm/, inbox, drafts, delivery, scheduler, privacy
+  storage/           # SQLite DB + 9 ordered migrations
+  web/               # FastAPI app, routes, Jinja templates, static tokens/CSS/JS, i18n en/id
+  scheduler_worker.py
+  cli.py
+spec/                # V0 spec + capability map + module specs
+docs/                # context, architecture, live smoke, research notes, web app plan
+examples/            # synthetic criteria/profile examples
+tests/               # offline tests (+ opt-in live smoke)
 ```
 
-## Safety and privacy
+## Open user inputs (required before any future application submission)
 
-- `criteria.json`, `candidate_profile.json`, `profiles/`, `out/`, `data/`, CV/resume files,
-  and `.env*` are gitignored. Never commit personal data or credentials.
-- V0 has no submission path, no browser automation, no account creation, no CAPTCHA/OTP
-  handling, no paid API calls, and no LLM calls.
-- Always report sample sizes and caveats; never claim listings are verified open/remote or
-  that the pipeline is risk-free. Verify every candidate at the ATS.
-
-## Open user inputs (required before any application work)
-
-- Criteria: roles/skills, seniority, remote definition, countries/timezones, salary, max age,
-  exclusions (agency/hybrid), target volume.
-- Profile/CV and answers to common application questions; consent/approval rules.
-- Decision on freehire paid plan for original links (optional for V0 dry-run).
+- Real criteria and profiles (role/skills/seniority/remote definition/countries/timezone/salary/
+  max age/exclusions/limit).
+- Profile/CV and standard answers, work authorization, salary expectations; consent/storage and
+  approval rules.
+- Optional freehire paid plan decision if original employer links are needed instead of redirects.
+- Future V2 submission workflow design (explicit per-application approval, human submit; never
+  CAPTCHA/OTP bypass or account creation by the agent).

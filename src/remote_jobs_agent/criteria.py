@@ -1,4 +1,4 @@
-"""Load and validate criteria.json (schema version 1)."""
+"""Load and validate criteria.json (schema versions 1 and 2)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from typing import Any
 
 from remote_jobs_agent.models import Criteria, RemoteCriteria
 
-ALLOWED_TOP_LEVEL_KEYS = {
+ALLOWED_TOP_LEVEL_KEYS_V1 = {
     "version",
     "titles_any",
     "titles_exclude",
@@ -22,6 +22,14 @@ ALLOWED_TOP_LEVEL_KEYS = {
     "exclude_agencies",
     "limit",
 }
+V2_EXTRA_KEYS = {
+    "salary_min",
+    "salary_currency",
+    "employment_type",
+    "exclude_companies",
+    "exclude_keywords",
+}
+ALLOWED_TOP_LEVEL_KEYS_V2 = ALLOWED_TOP_LEVEL_KEYS_V1 | V2_EXTRA_KEYS
 ALLOWED_REMOTE_KEYS = {"worldwide_only", "countries", "regions"}
 SENIORITY_VALUES = {
     "intern",
@@ -47,7 +55,16 @@ REGION_VALUES = {
     "none",
 }
 SOURCE_TYPE_VALUES = {"ats", "company", "aggregator", "social", "unknown"}
+EMPLOYMENT_TYPE_VALUES = {
+    "full_time",
+    "part_time",
+    "contract",
+    "internship",
+    "fellowship",
+    "freelance",
+}
 _COUNTRY_CODE_RE = re.compile(r"^[A-Za-z]{2}$")
+_CURRENCY_RE = re.compile(r"^[A-Za-z]{3}$")
 
 
 class CriteriaError(ValueError):
@@ -135,9 +152,7 @@ def _validate_remote(data: dict[str, Any], errors: list[str]) -> RemoteCriteria:
             seen: set[str] = set()
             for index, item in enumerate(raw_countries):
                 if not isinstance(item, str) or not _COUNTRY_CODE_RE.match(item.strip()):
-                    errors.append(
-                        f"remote.countries[{index}] must be a 2-letter country code"
-                    )
+                    errors.append(f"remote.countries[{index}] must be a 2-letter country code")
                     continue
                 value = _normalize_country(item)
                 if value not in seen:
@@ -155,26 +170,28 @@ def _validate_remote(data: dict[str, Any], errors: list[str]) -> RemoteCriteria:
     return RemoteCriteria(worldwide_only=worldwide_only, countries=countries, regions=regions)
 
 
+def _parse_version(data: dict[str, Any], errors: list[str]) -> int:
+    if "version" not in data:
+        errors.append("version is required")
+        return 1
+    raw = data["version"]
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw not in {1, 2}:
+        errors.append(f"version must be 1 or 2 (got {raw!r})")
+        return 1
+    return raw
+
+
 def parse_criteria(data: Any) -> Criteria:
-    """Validate a decoded criteria object and return normalized Criteria."""
+    """Validate a decoded criteria object (v1 or v2) and return normalized Criteria."""
     if not isinstance(data, dict):
         raise CriteriaError(["criteria must be a JSON object"])
 
     errors: list[str] = []
-    unknown = sorted(set(data) - ALLOWED_TOP_LEVEL_KEYS)
+    version = _parse_version(data, errors)
+    allowed_keys = ALLOWED_TOP_LEVEL_KEYS_V2 if version == 2 else ALLOWED_TOP_LEVEL_KEYS_V1
+    unknown = sorted(set(data) - allowed_keys)
     if unknown:
         errors.append(f"unknown top-level keys: {', '.join(unknown)}")
-
-    version_raw = data.get("version")
-    version = 1
-    if "version" not in data:
-        errors.append("version is required")
-    elif (
-        not isinstance(version_raw, int)
-        or isinstance(version_raw, bool)
-        or version_raw != 1
-    ):
-        errors.append(f"version must be 1 (got {version_raw!r})")
 
     titles_any = _parse_string_list(data, "titles_any", errors)
     titles_exclude = _parse_string_list(data, "titles_exclude", errors)
@@ -196,7 +213,7 @@ def parse_criteria(data: Any) -> Criteria:
     )
 
     max_age_days: int | None = None
-    if "max_age_days" in data:
+    if "max_age_days" in data and data["max_age_days"] is not None:
         raw_age = data["max_age_days"]
         if isinstance(raw_age, bool) or not isinstance(raw_age, int) or raw_age < 0:
             errors.append("max_age_days must be an integer >= 0")
@@ -220,6 +237,35 @@ def parse_criteria(data: Any) -> Criteria:
         else:
             limit = raw_limit
 
+    salary_min: int | None = None
+    salary_currency: str | None = None
+    employment_type: tuple[str, ...] = ()
+    exclude_companies: tuple[str, ...] = ()
+    exclude_keywords: tuple[str, ...] = ()
+    if version == 2:
+        if "salary_min" in data and data["salary_min"] is not None:
+            raw_salary = data["salary_min"]
+            if isinstance(raw_salary, bool) or not isinstance(raw_salary, int) or raw_salary < 0:
+                errors.append("salary_min must be an integer >= 0")
+            else:
+                salary_min = raw_salary
+        if "salary_currency" in data and data["salary_currency"] is not None:
+            raw_currency = data["salary_currency"]
+            if not isinstance(raw_currency, str) or not _CURRENCY_RE.match(raw_currency.strip()):
+                errors.append("salary_currency must be a 3-letter currency code")
+            else:
+                salary_currency = raw_currency.strip().upper()
+        if salary_currency is not None and salary_min is None:
+            errors.append("salary_currency requires salary_min")
+        employment_type = _parse_string_list(
+            data,
+            "employment_type",
+            errors,
+            allowed=EMPLOYMENT_TYPE_VALUES,
+        )
+        exclude_companies = _parse_string_list(data, "exclude_companies", errors)
+        exclude_keywords = _parse_string_list(data, "exclude_keywords", errors)
+
     if errors:
         raise CriteriaError(errors)
 
@@ -235,6 +281,11 @@ def parse_criteria(data: Any) -> Criteria:
         exclude_sources=exclude_sources,
         exclude_agencies=exclude_agencies,
         limit=limit,
+        salary_min=salary_min,
+        salary_currency=salary_currency,
+        employment_type=employment_type,
+        exclude_companies=exclude_companies,
+        exclude_keywords=exclude_keywords,
     )
 
 
@@ -250,6 +301,21 @@ def load_criteria(path: str | Path) -> Criteria:
     except json.JSONDecodeError as exc:
         raise CriteriaError([f"criteria file is not valid JSON: {exc}"]) from exc
     return parse_criteria(data)
+
+
+def export_criteria_dict(criteria: Criteria) -> dict[str, Any]:
+    payload = criteria.to_dict()
+    payload["version"] = 2
+    if payload.get("salary_min") is None:
+        payload.pop("salary_min", None)
+    if payload.get("salary_currency") is None:
+        payload.pop("salary_currency", None)
+    if payload.get("max_age_days") is None:
+        payload.pop("max_age_days", None)
+    payload.setdefault("employment_type", [])
+    payload.setdefault("exclude_companies", [])
+    payload.setdefault("exclude_keywords", [])
+    return payload
 
 
 def criteria_warnings(criteria: Criteria) -> list[str]:

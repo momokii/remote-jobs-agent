@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ t('delivery.digests.title') }} — {{ profile.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ t('delivery.digests.title') }} · {{ profile.name }}</h1>
+    <p><a href="/profiles/{{ profile.id }}/inbox">{{ t('review.inbox.title') }}</a> · <a href="/profiles/{{ profile.id }}">{{ t('profiles.dossier.title') }}</a></p>
+  </div>
+</div>
+{% if digests %}
+<div class="table-wrap panel">
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t('common.created') }}</th>
+        <th>{{ t('scan.trigger') }}</th>
+        <th>{{ t('scan.run_detail') }}</th>
+        <th>{{ t('common.actions') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for digest in digests %}
+      <tr>
+        <td><time datetime="{{ digest.created_at }}" data-intl-datetime="medium">{{ digest.created_at }}</time></td>
+        <td>{{ t('scan.trigger.' ~ digest.trigger) }}</td>
+        <td class="mono">{{ digest.run_id }}</td>
+        <td><a class="btn btn-secondary btn-small" href="/profiles/{{ profile.id }}/digests/{{ digest.id }}">{{ t('common.open') }}</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "partials/pagination.html" %}
+{% else %}
+<div class="empty-state">
+  <h2>{{ t('delivery.digests.empty') }}</h2>
+  <form method="post" action="/profiles/{{ profile.id }}/scan" data-scan-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit">{{ t('scan.now') }}</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

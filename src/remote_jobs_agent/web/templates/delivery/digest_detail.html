@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ t('delivery.digest.title') }} — {{ profile.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ t('delivery.digest.title') }} · {{ profile.name }}</h1>
+    <p><a href="/profiles/{{ profile.id }}/digests">{{ t('delivery.digests.title') }}</a></p>
+  </div>
+</div>
+<pre class="draft-content">{{ digest.content_text }}</pre>
+{% endblock %}

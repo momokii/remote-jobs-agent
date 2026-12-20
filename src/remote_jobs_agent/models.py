@@ -37,6 +37,12 @@ class Flag(StrEnum):
     LOCATION_UNKNOWN = "location_unknown"
     CLOSED = "closed"
     LIMIT_EXCEEDED = "limit_exceeded"
+    SALARY_UNKNOWN = "salary_unknown"
+    SALARY_BELOW_MIN = "salary_below_min"
+    EMPLOYMENT_TYPE_MISMATCH = "employment_type_mismatch"
+    EMPLOYMENT_TYPE_UNKNOWN = "employment_type_unknown"
+    COMPANY_EXCLUDED = "company_excluded"
+    KEYWORD_EXCLUDED = "keyword_excluded"
 
 
 def stable_job_id(source: str, source_id: str) -> str:
@@ -65,6 +71,11 @@ class Criteria:
     exclude_sources: tuple[str, ...] = ()
     exclude_agencies: bool = False
     limit: int = 20
+    salary_min: int | None = None
+    salary_currency: str | None = None
+    employment_type: tuple[str, ...] = ()
+    exclude_companies: tuple[str, ...] = ()
+    exclude_keywords: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -83,6 +94,11 @@ class Criteria:
             "exclude_sources": list(self.exclude_sources),
             "exclude_agencies": self.exclude_agencies,
             "limit": self.limit,
+            "salary_min": self.salary_min,
+            "salary_currency": self.salary_currency,
+            "employment_type": list(self.employment_type),
+            "exclude_companies": list(self.exclude_companies),
+            "exclude_keywords": list(self.exclude_keywords),
         }
 
 
@@ -175,6 +191,7 @@ class FetchResult:
     meta: dict[str, Any] = field(default_factory=dict)
     rate_limit: dict[str, Any] = field(default_factory=dict)
     query: dict[str, Any] = field(default_factory=dict)
+    raw_body: str | None = None
 
 
 @dataclass

@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}{{ t('scan.run_detail') }} — {{ t('app.name') }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ t('scan.run_detail') }}</h1>
+    <p class="mono">{{ run.id }}</p>
+  </div>
+  <a class="btn btn-secondary" href="/">{{ t('error.back_home') }}</a>
+</div>
+<section class="panel">
+  <dl class="form-grid">
+    <div class="field"><dt class="label">{{ t('scan.status') }}</dt><dd><span class="tag">{{ t('scan.status.' ~ run.status) }}</span></dd></div>
+    <div class="field"><dt class="label">{{ t('scan.trigger') }}</dt><dd>{{ t('scan.trigger.' ~ run.trigger) }}</dd></div>
+    <div class="field"><dt class="label">{{ t('scan.started') }}</dt><dd><time datetime="{{ run.started_at }}" data-intl-datetime="medium">{{ run.started_at }}</time></dd></div>
+    <div class="field"><dt class="label">{{ t('scan.finished') }}</dt><dd>{% if run.finished_at %}<time datetime="{{ run.finished_at }}" data-intl-datetime="medium">{{ run.finished_at }}</time>{% else %}{{ t('common.unknown') }}{% endif %}</dd></div>
+  </dl>
+  {% if run.warnings %}
+  <h2>{{ t('scan.warnings') }}</h2>
+  <ul>{% for warning in run.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if run.error_code %}
+  <p class="warning-box">{{ t('scan.error') }}: <span class="mono">{{ run.error_code }}</span></p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>{{ t('scan.profile_stats') }}</h2>
+  {% if run.profiles %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t('profiles.name') }}</th>
+          <th>{{ t('common.status') }}</th>
+          <th>{{ t('scan.query_source') }}</th>
+          <th class="num">{{ t('scan.stat.total') }}</th>
+          <th class="num">{{ t('scan.stat.shortlisted') }}</th>
+          <th class="num">{{ t('scan.stat.excluded') }}</th>
+          <th class="num">{{ t('scan.stat.duplicates') }}</th>
+          <th>{{ t('scan.warnings') }}</th>
+          <th>{{ t('common.actions') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in run.profiles %}
+        <tr>
+          <td>{{ p.profile_name }}</td>
+          <td><span class="tag">{{ t('scan.status.' ~ p.status) if ('scan.status.' ~ p.status) else p.status }}</span></td>
+          <td>{{ p.query_source }}</td>
+          <td class="num">{{ p.stats.get('total', 0) }}</td>
+          <td class="num">{{ p.stats.get('shortlisted', 0) }}</td>
+          <td class="num">{{ p.stats.get('excluded', 0) }}</td>
+          <td class="num">{{ p.stats.get('duplicates', 0) }}</td>
+          <td>{{ p.warnings | join('; ') or t('common.none') }}</td>
+          <td><a class="btn btn-secondary btn-small" href="/profiles/{{ p.profile_id }}/inbox">{{ t('review.open_inbox') }}</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t('scan.empty') }}</p>
+  {% endif %}
+  {% if run.warnings and 'llm_fallback' in run.warnings %}
+  <p class="warning-box">{{ t('scan.llm_fallback') }}</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>{{ t('scan.fetches') }}</h2>
+  {% if run.fetches %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t('common.source') }}</th>
+          <th>{{ t('scan.status') }}</th>
+          <th>HTTP</th>
+          <th>{{ t('scan.rate_limit') }}</th>
+          <th>{{ t('scan.warnings') }}</th>
+          <th>{{ t('scan.error') }}</th>
+          <th>{{ t('scan.started') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in run.fetches %}
+        <tr>
+          <td>{{ f.source }}</td>
+          <td><span class="tag">{{ f.status }}</span></td>
+          <td class="num">{{ f.http_status if f.http_status is not none else '—' }}</td>
+          <td class="mono">{{ f.rate_limit | tojson }}</td>
+          <td>{{ f.warnings | join('; ') or t('common.none') }}</td>
+          <td>{{ f.error_code or t('common.none') }}</td>
+          <td><time datetime="{{ f.fetched_at }}" data-intl-datetime="short">{{ f.fetched_at }}</time></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t('common.none') }}</p>
+  {% endif %}
+</section>
+{% endblock %}

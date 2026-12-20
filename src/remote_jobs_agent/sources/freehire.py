@@ -106,6 +106,16 @@ def build_search_params(criteria: Criteria, limit: int) -> dict[str, str]:
         params["skills"] = ",".join(criteria.skills_any)
     if criteria.exclude_agencies:
         params["company_type_exclude"] = "agency,outstaff"
+    if criteria.salary_min is not None and (criteria.salary_currency or "").upper() in {
+        "USD",
+        "EUR",
+        "GBP",
+        "RUB",
+    }:
+        params["salary_min"] = str(criteria.salary_min)
+        params["salary_currency"] = (criteria.salary_currency or "").upper()
+    if criteria.employment_type:
+        params["employment_type"] = ",".join(criteria.employment_type)
     params["limit"] = str(limit)
     return params
 
@@ -188,9 +198,7 @@ def _extract_provenance(row: Mapping[str, Any]) -> dict[str, Any]:
     enrichment = row.get("enrichment")
     if isinstance(enrichment, dict):
         selected = {
-            key: copy.deepcopy(enrichment[key])
-            for key in _ENRICHMENT_KEYS
-            if key in enrichment
+            key: copy.deepcopy(enrichment[key]) for key in _ENRICHMENT_KEYS if key in enrichment
         }
         if selected:
             provenance["enrichment"] = selected
@@ -375,8 +383,7 @@ def parse_search_http(
             jobs.append(job)
     if skipped:
         warnings.append(
-            f"freehire response skipped {len(skipped)} malformed job row(s): "
-            + "; ".join(skipped)
+            f"freehire response skipped {len(skipped)} malformed job row(s): " + "; ".join(skipped)
         )
 
     return FetchResult(
@@ -387,6 +394,7 @@ def parse_search_http(
         meta=meta,
         rate_limit=rate_limit,
         query=query_meta,
+        raw_body=body,
     )
 
 
@@ -414,6 +422,9 @@ class FreehireSource:
 
     def fetch(self, criteria: Criteria, limit: int) -> FetchResult:
         params = build_search_params(criteria, limit)
+        return self.fetch_params(params)
+
+    def fetch_params(self, params: dict[str, str]) -> FetchResult:
         if self.fixture_path is not None:
             query = {
                 "mode": "fixture",

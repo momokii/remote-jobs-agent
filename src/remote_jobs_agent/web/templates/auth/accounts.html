@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}{{ t('auth.accounts.title') }} — {{ t('app.name') }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>{{ t('auth.accounts.title') }}</h1>
+</div>
+{% if errors %}
+<div class="danger-box" role="alert">
+  <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% if invite_url %}
+<section class="panel mb-4">
+  <h2>{{ t('auth.form.invite_link') }}</h2>
+  <p class="code-block" translate="no">{{ invite_url }}</p>
+  <p class="muted">{{ invite_email }} — {{ t('auth.role.' ~ invite_role) }}</p>
+</section>
+{% endif %}
+<div class="stack">
+  <section class="panel">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ t('common.email') }}</th>
+            <th>{{ t('auth.form.display_name') }}</th>
+            <th>{{ t('auth.form.invite_role') }}</th>
+            <th>{{ t('auth.form.locale') }}</th>
+            <th>{{ t('common.status') }}</th>
+            <th>{{ t('common.actions') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in accounts %}
+          <tr>
+            <td>{{ item.email }}</td>
+            <td>{{ item.display_name }}</td>
+            <td>{{ t('auth.role.' ~ item.role) }}</td>
+            <td>{{ item.locale }}</td>
+            <td>{% if item.disabled_at %}{{ t('common.no') }}{% else %}{{ t('common.yes') }}{% endif %}</td>
+            <td>
+              {% if item.id != account.id and not item.disabled_at %}
+              <form class="inline-form" method="post" action="/accounts/{{ item.id }}/disable" data-confirm="{{ t('auth.form.disable') }}?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn-danger btn-small">{{ t('auth.form.disable') }}</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="panel narrow-md">
+    <h2>{{ t('auth.form.create_invite') }}</h2>
+    <form method="post" action="/accounts/invites" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field">
+        <label for="invite_email">{{ t('auth.form.invite_email') }}</label>
+        <input id="invite_email" name="email" type="email" required autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="invite_role">{{ t('auth.form.invite_role') }}</label>
+        <select id="invite_role" name="role">
+          <option value="member">{{ t('auth.form.role_member') }}</option>
+          <option value="owner">{{ t('auth.form.role_owner') }}</option>
+        </select>
+      </div>
+      <div class="form-actions">
+        <button type="submit">{{ t('auth.form.create_invite') }}</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

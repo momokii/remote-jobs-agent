@@ -48,7 +48,7 @@ PROFILE_FIELD_LABELS: dict[str, str] = {
     "work_authorization": "Work authorization",
     "salary_expectation": "Salary expectation",
     "earliest_start_date": "Earliest start date",
-    "portfolio_url": "Portfolio/LinkedIn URL",
+    "links": "Links / portfolio URLs",
     "standard_answers": "Standard application answers",
 }
 _UNIVERSAL_MISSING = (
@@ -300,9 +300,7 @@ def _format_profile_value(value: Any) -> str:
 def _missing_profile_labels(profile: Mapping[str, Any] | None) -> list[str]:
     profile_dict = profile if isinstance(profile, Mapping) else {}
     return [
-        label
-        for key, label in PROFILE_FIELD_LABELS.items()
-        if _is_missing(profile_dict.get(key))
+        label for key, label in PROFILE_FIELD_LABELS.items() if _is_missing(profile_dict.get(key))
     ]
 
 
@@ -407,9 +405,7 @@ def render_draft_packet(
     for key, label in PROFILE_FIELD_LABELS.items():
         value = profile_dict.get(key) if profile_dict is not None else None
         if _is_missing(value):
-            lines.append(
-                f"| {_escape_md_cell(label)} | MISSING | MISSING — user input required |"
-            )
+            lines.append(f"| {_escape_md_cell(label)} | MISSING | MISSING — user input required |")
         else:
             lines.append(
                 f"| {_escape_md_cell(label)} | provided | "

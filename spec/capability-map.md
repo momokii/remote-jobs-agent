@@ -1,6 +1,7 @@
 # Capability Map: remote-jobs-agent Web App (multi-account, multi-profile)
 
-**Status:** Approved by user (2026-12-19). Module specs (`spec/SPEC-<module-id>.md`) drafted for human review; no implementation starts until module specs are approved.
+**Status:** Approved and implemented (Web App v1 local-first dry-run; see module specs
+`spec/SPEC-*.md`, `README.md`, and `tasks/plan.md`). No submission/V2 paths exist.
 **Basis:** user decisions 2026-12-19 (`docs/plans/web-app-design-engineering-plan-2026-12-19.md` §0), V0 dry-run core (`spec/SPEC-v0.md`, implemented T2–T7), research (`docs/research/remote-jobs-web-app-e2e-2026-12-19.md`).
 **Scope:** web app local-first, multi-account (`Account → banyak Profile`), bilingual ID/EN, scan manual/terjadwal dari sumber gratis, LLM agent dengan OpenCode Go model `deepseek-v4.1-flash`, review-only (tanpa submit/akun ATS/CAPTCHA bypass/paid API).
 

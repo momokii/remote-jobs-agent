@@ -37,13 +37,25 @@ def http_get(
     *,
     headers: Mapping[str, str],
     timeout: float,
+    max_bytes: int | None = None,
 ) -> HttpResponse:
     """GET a URL without following redirects; HTTP errors are returned as responses."""
     request = urllib.request.Request(url, headers=dict(headers), method="GET")
     opener = urllib.request.build_opener(_NoRedirectHandler)
     try:
         with opener.open(request, timeout=timeout) as response:
-            body = response.read().decode("utf-8", errors="replace")
+            if max_bytes is not None:
+                raw = response.read(max_bytes + 1)
+                if len(raw) > max_bytes:
+                    return HttpResponse(
+                        status=413,
+                        headers=normalize_headers(response.headers.items()),
+                        body="",
+                        url=response.geturl(),
+                    )
+            else:
+                raw = response.read()
+            body = raw.decode("utf-8", errors="replace")
             return HttpResponse(
                 status=int(response.status),
                 headers=normalize_headers(response.headers.items()),

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ t('review.draft.title') }} — {{ profile.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ t('review.draft.title') }}</h1>
+    <p><a href="/profiles/{{ profile.id }}/inbox{% if item %}?job={{ item.job.id }}{% endif %}">{{ profile.name }}</a></p>
+  </div>
+  <a class="btn btn-secondary" href="/profiles/{{ profile.id }}/drafts/{{ draft.draft_id }}/download">{{ t('review.action.download') }}</a>
+</div>
+<section class="panel warning-box">
+  <strong>{{ t('review.draft.banner') }}</strong>
+  {% if draft.generated_by == 'llm' %}<p>{{ t('review.draft.ai_banner') }}</p>{% endif %}
+</section>
+{% if draft.missing_inputs %}
+<section class="panel">
+  <h2>{{ t('review.draft.missing') }}</h2>
+  <ul>{% for field in draft.missing_inputs %}<li>{{ field }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+<pre class="draft-content">{{ draft.content_markdown }}</pre>
+{% endblock %}

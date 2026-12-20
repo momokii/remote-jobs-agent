@@ -294,6 +294,60 @@ def _annotate_and_filter(job: Job, criteria: Criteria, as_of: datetime) -> bool:
             add_flag(job, Flag.SENIORITY_MISMATCH)
             reasons.append(Flag.SENIORITY_MISMATCH.value)
 
+    if criteria.salary_min is not None:
+        salary = job.salary
+        wanted_currency = (criteria.salary_currency or "").upper()
+        if salary is None:
+            add_flag(job, Flag.SALARY_UNKNOWN)
+        else:
+            job_currency = (salary.currency or "").upper()
+            if wanted_currency and job_currency != wanted_currency:
+                add_flag(job, Flag.SALARY_UNKNOWN)
+            elif salary.max is not None:
+                if salary.max < criteria.salary_min:
+                    add_flag(job, Flag.SALARY_BELOW_MIN)
+                    reasons.append(Flag.SALARY_BELOW_MIN.value)
+            elif salary.min is not None:
+                if salary.min < criteria.salary_min:
+                    add_flag(job, Flag.SALARY_BELOW_MIN)
+                    reasons.append(Flag.SALARY_BELOW_MIN.value)
+            else:
+                add_flag(job, Flag.SALARY_UNKNOWN)
+
+    if criteria.employment_type:
+        provenance = job.provenance if isinstance(job.provenance, dict) else {}
+        enrichment = provenance.get("enrichment")
+        raw_type = None
+        if isinstance(enrichment, dict):
+            raw_type = enrichment.get("employment_type")
+        if raw_type is None:
+            raw_type = provenance.get("employment_type")
+        job_type = normalize_text(raw_type) if isinstance(raw_type, str) else ""
+        if not job_type:
+            add_flag(job, Flag.EMPLOYMENT_TYPE_UNKNOWN)
+        elif job_type not in criteria.employment_type:
+            add_flag(job, Flag.EMPLOYMENT_TYPE_MISMATCH)
+            reasons.append(Flag.EMPLOYMENT_TYPE_MISMATCH.value)
+
+    if criteria.exclude_companies:
+        company = normalize_text(job.company)
+        if any(company_name in company for company_name in criteria.exclude_companies):
+            add_flag(job, Flag.COMPANY_EXCLUDED)
+            reasons.append(Flag.COMPANY_EXCLUDED.value)
+
+    if criteria.exclude_keywords:
+        haystack = " ".join(
+            [
+                normalize_text(job.title),
+                normalize_text(job.company),
+                normalize_text(job.location),
+                " ".join(normalize_text(skill) for skill in job.skills),
+            ]
+        )
+        if any(keyword in haystack for keyword in criteria.exclude_keywords):
+            add_flag(job, Flag.KEYWORD_EXCLUDED)
+            reasons.append(Flag.KEYWORD_EXCLUDED.value)
+
     return not reasons
 
 

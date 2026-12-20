@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="{{ locale }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#EDF2F0">
+  <title>{% block title %}{{ t('app.name') }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/tokens.css">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">{{ t('nav.skip') }}</a>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="{{ '/' if account else '/login' }}">{{ t('app.name') }}</a>
+      {% if account %}
+      <nav class="site-nav" aria-label="{{ t('nav.dashboard') }}">
+        <a href="/" {% if current_path == '/' %}aria-current="page"{% endif %}>{{ t('nav.dashboard') }}</a>
+        <a href="/profiles" {% if current_path.startswith('/profiles') %}aria-current="page"{% endif %}>{{ t('nav.profiles') }}</a>
+        <a href="/settings/delivery" {% if current_path.startswith('/settings/delivery') %}aria-current="page"{% endif %}>{{ t('nav.delivery') }}</a>
+        <a href="/settings/data-privacy" {% if current_path.startswith('/settings/data-privacy') %}aria-current="page"{% endif %}>{{ t('nav.data_privacy') }}</a>
+        {% if account.role == 'owner' %}
+        <a href="/accounts" {% if current_path.startswith('/accounts') %}aria-current="page"{% endif %}>{{ t('nav.accounts') }}</a>
+        {% endif %}
+        <a href="/account" {% if current_path == '/account' %}aria-current="page"{% endif %}>{{ t('nav.account') }}</a>
+      </nav>
+      <div class="account-menu">
+        <span class="muted">{{ account.display_name }} ({{ t('auth.role.' ~ account.role) }})</span>
+        <form class="inline-form" action="/logout" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn-secondary btn-small">{{ t('nav.logout') }}</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    {% if notice %}
+    <div class="notice" role="status" aria-live="polite">{{ t(notice) }}</div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

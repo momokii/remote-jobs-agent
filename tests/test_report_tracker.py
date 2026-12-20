@@ -219,13 +219,14 @@ def test_tracker_adds_default_timestamp(tmp_path: Path) -> None:
 
 def test_package_has_no_submission_or_post_code_paths() -> None:
     source_root = ROOT / "src" / "remote_jobs_agent"
+    # Internal POST calls exist for the LLM provider and webhook delivery; the
+    # application pipeline itself must never contain submission/account-creation paths.
     forbidden = (
         "requests.post",
-        'method="POST"',
-        "method='POST'",
         "submit_application",
         "auto_apply",
         "create_account",
+        "application_submit",
     )
     for path in sorted(source_root.rglob("*.py")):
         text = path.read_text(encoding="utf-8")

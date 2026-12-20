@@ -1,0 +1,157 @@
+"""Data inventory, consent, export, deletion, and retention routes."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import HTMLResponse, Response
+
+from remote_jobs_agent.errors import ConflictError, ForbiddenError, NotFoundError, ValidationError
+from remote_jobs_agent.services.accounts import Account
+from remote_jobs_agent.services.privacy import (
+    CONSENT_TYPES,
+    DEFAULT_RETENTION,
+    get_data_inventory,
+)
+from remote_jobs_agent.web.auth_routes import (
+    _error_list,
+    get_current_account,
+    validate_session_csrf,
+)
+from remote_jobs_agent.web.templating import redirect, redirect_with_notice, render_template
+
+router = APIRouter()
+_export_last: dict[str, float] = {}
+
+
+def _privacy_context(
+    request: Request,
+    account: Account,
+    *,
+    errors: list[str] | None = None,
+    status_code: int = 200,
+) -> HTMLResponse:
+    services = request.app.state.services
+    import datetime
+
+    context = {
+        "inventory": get_data_inventory(),
+        "consent_status": services.consent.status(account.id),
+        "consent_types": [
+            item for item in CONSENT_TYPES if item not in {"terms", "profile_storage"}
+        ],
+        "retention": services.retention.get_settings(account.id).values,
+        "retention_keys": list(DEFAULT_RETENTION.keys()),
+        "profiles": services.profiles.list_profiles(account.id),
+        "errors": errors or [],
+        "now_year": datetime.datetime.now(datetime.UTC).year,
+    }
+    return render_template(request, "privacy/data_privacy.html", context, status_code=status_code)
+
+
+@router.get("/settings/data-privacy", response_class=HTMLResponse)
+def data_privacy_page(
+    request: Request,
+    account: Account = Depends(get_current_account),
+) -> HTMLResponse:
+    return _privacy_context(request, account)
+
+
+@router.post("/settings/retention", response_class=HTMLResponse)
+async def retention_update_async(
+    request: Request,
+    csrf_token: str = Form(""),
+    account: Account = Depends(get_current_account),
+) -> Response:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    form = await request.form()
+    try:
+        raw: dict[str, int] = {}
+        for key in DEFAULT_RETENTION:
+            value = str(form.get(key, "")).strip()
+            if not value:
+                raise ValidationError(f"{key} is required")
+            try:
+                raw[key] = int(value)
+            except ValueError as exc:
+                raise ValidationError(f"{key} must be an integer") from exc
+        services.retention.update_settings(account.id, raw)
+    except ValidationError as exc:
+        return _privacy_context(request, account, errors=_error_list(exc), status_code=400)
+    return redirect(redirect_with_notice("/settings/data-privacy", "privacy.retention.saved"))
+
+
+@router.post("/settings/data/export")
+def export_data(
+    request: Request,
+    csrf_token: str = Form(""),
+    current_password: str = Form(""),
+    account: Account = Depends(get_current_account),
+) -> Response:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    if not services.accounts.verify_account_password(account.id, current_password):
+        return _privacy_context(request, account, errors=["password is incorrect"], status_code=403)
+    import time
+
+    now_ts = time.monotonic()
+    last = _export_last.get(account.id)
+    if last is not None and now_ts - last < 10:
+        return _privacy_context(
+            request,
+            account,
+            errors=["export rate limit reached — try again shortly"],
+            status_code=429,
+        )
+    _export_last[account.id] = now_ts
+    archive = services.export.export_account(account.id)
+    return Response(
+        content=archive.content_bytes,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{archive.filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.post("/settings/data/delete-account")
+def delete_account(
+    request: Request,
+    csrf_token: str = Form(""),
+    current_password: str = Form(""),
+    confirm_text: str = Form(""),
+    account: Account = Depends(get_current_account),
+) -> Response:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    if not services.accounts.verify_account_password(account.id, current_password):
+        return _privacy_context(request, account, errors=["password is incorrect"], status_code=403)
+    if confirm_text.strip() != "DELETE":
+        return _privacy_context(
+            request, account, errors=["confirmation text does not match"], status_code=400
+        )
+    try:
+        services.delete.delete_account(account.id)
+    except ConflictError as exc:
+        return _privacy_context(request, account, errors=_error_list(exc), status_code=409)
+    response = redirect(redirect_with_notice("/login", "auth.login.title"))
+    response.delete_cookie("rja_session", path="/")
+    return response
+
+
+@router.post("/settings/data/consent/withdraw")
+def withdraw_consent(
+    request: Request,
+    consent_type: str = Form(""),
+    profile_id: str = Form(""),
+    csrf_token: str = Form(""),
+    account: Account = Depends(get_current_account),
+) -> Response:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    try:
+        services.consent.withdraw(account.id, consent_type, profile_id=profile_id.strip() or None)
+    except (ValidationError, NotFoundError, ForbiddenError) as exc:
+        return _privacy_context(request, account, errors=_error_list(exc), status_code=400)
+    return redirect(redirect_with_notice("/settings/data-privacy", "privacy.consent.withdrawn"))

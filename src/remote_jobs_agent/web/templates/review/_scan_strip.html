@@ -1,0 +1,12 @@
+{% if latest_run %}
+<div class="scan-strip">
+  <span><strong>{{ t('review.scan_strip') }}:</strong> {{ t('scan.status.' ~ latest_run.status) }}</span>
+  <span><time datetime="{{ latest_run.started_at }}" data-intl-datetime="short">{{ latest_run.started_at }}</time></span>
+  {% if latest_run.warnings %}<span class="tag tag-warning">{{ latest_run.warnings | join('; ') }}</span>{% endif %}
+  <a href="/runs/{{ latest_run.id }}">{{ t('scan.run_detail') }}</a>
+</div>
+{% else %}
+<div class="scan-strip">
+  <span>{{ t('scan.empty') }}</span>
+</div>
+{% endif %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ t('review.dashboard.title') }} — {{ t('app.name') }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ t('review.dashboard.title') }}</h1>
+    <p>{{ t('app.tagline') }}</p>
+  </div>
+  <div class="cluster">
+    <a class="btn btn-secondary" href="/profiles/new">{{ t('profiles.new') }}</a>
+    {% if lanes %}
+    <form class="inline-form" method="post" action="/profiles/scan-all" data-scan-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit">{{ t('scan.all') }}</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% if not lanes %}
+<div class="empty-state">
+  <h2>{{ t('review.dashboard.no_profiles') }}</h2>
+  <a class="btn" href="/profiles/new">{{ t('profiles.new') }}</a>
+</div>
+{% else %}
+<div class="board-lanes">
+  {% for lane in lanes %}
+  <section class="panel">
+    <div class="page-header">
+      <div>
+        <h2><a href="/profiles/{{ lane.profile.id }}/inbox">{{ lane.profile.name }}</a></h2>
+        <p>{{ lane.profile.criteria.titles_any | join(', ') or t('common.none') }}</p>
+      </div>
+      {% if lane.unread > 0 %}<span class="tag tag-warning">{{ lane.unread }} {{ t('review.unread') }}</span>{% endif %}
+    </div>
+    <div class="cluster">
+      {% for phrase in lane.profile.criteria.titles_any[:3] %}<span class="tag">{{ phrase }}</span>{% endfor %}
+      {% if lane.profile.criteria.remote.countries %}<span class="tag">{{ lane.profile.criteria.remote.countries | join(', ') }}</span>{% endif %}
+    </div>
+    {% set latest_run = lane.latest_run %}
+    {% include "review/_scan_strip.html" %}
+    <div class="cluster">
+      <a class="btn btn-secondary btn-small" href="/profiles/{{ lane.profile.id }}/inbox">{{ t('review.open_inbox') }}</a>
+      <form class="inline-form" method="post" action="/profiles/{{ lane.profile.id }}/scan" data-scan-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn-small">{{ t('scan.now') }}</button>
+      </form>
+    </div>
+    {% if lane.matches %}
+    <ul class="match-list">
+      {% for match in lane.matches %}
+      <li class="match-row">
+        <div class="min-w-0">
+          <div class="match-title"><a href="/profiles/{{ lane.profile.id }}/inbox?job={{ match.job.id }}">{{ match.job.title }}</a></div>
+          <div class="match-meta">
+            <span>{{ match.job.company }}</span>
+            <span>{{ match.job.location or t('common.unknown') }}</span>
+            {% if match.flags %}<span class="tag tag-warning">{{ match.flags[0] }}</span>{% endif %}
+          </div>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">{{ t('scan.start_cta') }}</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% if total_profiles > 6 %}
+<p><a href="/profiles">{{ t('nav.profiles') }}</a></p>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,56 @@
+"""Manual scan trigger and run detail routes."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+
+from remote_jobs_agent.errors import ValidationError
+from remote_jobs_agent.services.accounts import Account
+from remote_jobs_agent.web.auth_routes import get_current_account, validate_session_csrf
+from remote_jobs_agent.web.templating import redirect, redirect_with_notice, render_template
+
+router = APIRouter()
+
+
+@router.post("/profiles/{profile_id}/scan", response_class=HTMLResponse)
+def scan_profile(
+    request: Request,
+    profile_id: str,
+    csrf_token: str = Form(""),
+    account: Account = Depends(get_current_account),
+) -> RedirectResponse:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    services.profiles.get_profile(account.id, profile_id)
+    result = services.scan.start_scan(account.id, profile_ids=[profile_id], trigger="manual")
+    services.delivery.on_scan_finished(account.id, profile_id, result.run_id, trigger="manual")
+    return redirect(redirect_with_notice(f"/runs/{result.run_id}", "scan.run_detail"))
+
+
+@router.post("/profiles/scan-all", response_class=HTMLResponse)
+def scan_all_profiles(
+    request: Request,
+    csrf_token: str = Form(""),
+    account: Account = Depends(get_current_account),
+) -> RedirectResponse:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    try:
+        result = services.scan.start_scan(account.id, profile_ids=None, trigger="manual")
+    except ValidationError as exc:
+        raise ValidationError(exc.message) from exc
+    for profile_id in result.profile_stats:
+        services.delivery.on_scan_finished(account.id, profile_id, result.run_id, trigger="manual")
+    return redirect(redirect_with_notice(f"/runs/{result.run_id}", "scan.run_detail"))
+
+
+@router.get("/runs/{run_id}", response_class=HTMLResponse)
+def run_detail(
+    request: Request,
+    run_id: str,
+    account: Account = Depends(get_current_account),
+) -> HTMLResponse:
+    services = request.app.state.services
+    detail = services.scan.get_run(account.id, run_id)
+    return render_template(request, "scan/run_detail.html", {"run": detail})

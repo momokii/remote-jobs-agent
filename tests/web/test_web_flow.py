@@ -1,0 +1,391 @@
+"""End-to-end web flow tests using fixture adapters (no network)."""
+
+from __future__ import annotations
+
+import io
+import re
+import zipfile
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from remote_jobs_agent.sources.freehire import FreehireSource
+from remote_jobs_agent.sources.zeroghostjobs import ZeroghostjobsSource
+
+from .conftest import csrf_from
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+
+
+def test_full_web_flow_from_profile_to_draft_and_privacy(logged_in) -> None:
+    env = logged_in
+    client = env.client
+
+    # Create profile.
+    page = client.get("/profiles/new")
+    token = csrf_from(page.text)
+    created = client.post(
+        "/profiles",
+        data={
+            "name": "Backend",
+            "criteria_json": "",
+            "consent": "1",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert created.status_code == 303
+    profile_id = created.headers["location"].split("/")[-1].split("?")[0]
+    dossier = client.get(f"/profiles/{profile_id}")
+    assert dossier.status_code == 200
+    assert "Profile Dossier" in dossier.text
+    assert 'id="identity"' in dossier.text and 'id="criteria"' in dossier.text
+
+    token = csrf_from(dossier.text)
+    criteria_response = client.post(
+        f"/profiles/{profile_id}/criteria",
+        data={
+            "titles_any": "backend, go, software engineer, platform engineer",
+            "skills_any": "go, python, kubernetes",
+            "seniority": "mid, senior",
+            "countries": "ID",
+            "regions": "apac",
+            "max_age_days": "7",
+            "limit": "10",
+            "exclude_agencies": "1",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert criteria_response.status_code == 303
+
+    token = csrf_from(client.get(f"/profiles/{profile_id}").text)
+    identity_response = client.post(
+        f"/profiles/{profile_id}/identity",
+        data={
+            "full_name": "Example Candidate",
+            "email": "example@example.invalid",
+            "phone": "",
+            "location": "Example City",
+            "timezone": "UTC",
+            "links": "",
+            "work_authorization": "",
+            "salary_expectation": "",
+            "earliest_start_date": "",
+            "standard_answers": "{}",
+            "notes": "",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert identity_response.status_code == 303
+
+    token = csrf_from(client.get(f"/profiles/{profile_id}").text)
+    llm_response = client.post(
+        f"/profiles/{profile_id}/llm",
+        data={
+            "enabled": "1",
+            "allow_profile_data": "1",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert llm_response.status_code == 303
+    token = csrf_from(client.get(f"/profiles/{profile_id}").text)
+    schedule_response = client.post(
+        f"/profiles/{profile_id}/schedule",
+        data={
+            "mode": "interval",
+            "interval_minutes": "30",
+            "timezone": "UTC",
+            "enabled": "1",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert schedule_response.status_code == 303
+    token = csrf_from(client.get(f"/profiles/{profile_id}").text)
+    delivery_response = client.post(
+        f"/profiles/{profile_id}/delivery",
+        data={"email_enabled": "1", "webhook_enabled": "1", "csrf_token": token},
+        follow_redirects=False,
+    )
+    assert delivery_response.status_code == 303
+    token = csrf_from(client.get(f"/profiles/{profile_id}").text)
+    resume_response = client.post(
+        f"/profiles/{profile_id}/resume",
+        data={"csrf_token": token},
+        files={"resume": ("resume.pdf", b"%PDF-1.4\nExample resume", "application/pdf")},
+        follow_redirects=False,
+    )
+    assert resume_response.status_code == 303
+    assert "application/pdf" in client.get(f"/profiles/{profile_id}").text
+    assert client.get(f"/profiles/{profile_id}/resume").status_code == 200
+
+    # Import/export criteria JSON.
+    export = client.get(f"/profiles/{profile_id}/criteria/export")
+    assert export.status_code == 200
+    assert "application/json" in export.headers["content-type"]
+
+    # Scan with fixture adapters.
+    env.services.scan.adapters = {
+        "freehire": FreehireSource(fixture_path=FIXTURES / "freehire_search_ok.json"),
+        "zeroghostjobs": ZeroghostjobsSource(fixture_path=FIXTURES / "zeroghostjobs_jobs.json"),
+    }
+    token = csrf_from(client.get(f"/profiles/{profile_id}").text)
+    scan = client.post(
+        f"/profiles/{profile_id}/scan",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert scan.status_code == 303
+    run_url = scan.headers["location"].split("?")[0]
+    run_page = client.get(run_url)
+    assert run_page.status_code == 200
+    assert "Scan Run" in run_page.text
+    assert "Senior Go Engineer" not in run_page.text or "Backend" in run_page.text
+
+    dashboard = client.get("/")
+    assert dashboard.status_code == 200
+    assert "Backend" in dashboard.text
+
+    inbox = client.get(f"/profiles/{profile_id}/inbox")
+    assert inbox.status_code == 200
+    assert "Senior Go Engineer" in inbox.text
+    assert "aggregator_redirect" in inbox.text
+    match = re.search(rf"/profiles/{profile_id}/inbox\?job=([a-f0-9]+)", inbox.text)
+    assert match is not None
+    job_id = match.group(1)
+
+    job_page = client.get(f"/profiles/{profile_id}/inbox?job={job_id}")
+    assert job_page.status_code == 200
+    assert "Verify before applying" in job_page.text
+    assert "Aggregator redirect" in job_page.text
+    assert "freehire redirect" in job_page.text.lower()
+    job_detail = client.get(f"/profiles/{profile_id}/jobs/{job_id}")
+    assert job_detail.status_code == 200
+    assert "Senior Go Engineer" in job_detail.text
+
+    # Status transition to saved.
+    token = csrf_from(job_page.text)
+    status_response = client.post(
+        f"/profiles/{profile_id}/jobs/{job_id}/status",
+        data={
+            "action": "save",
+            "next": f"/profiles/{profile_id}/inbox?job={job_id}",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert status_response.status_code == 303
+    assert "Saved" in client.get(f"/profiles/{profile_id}/jobs/{job_id}").text
+
+    # Draft preview with use_llm falls back to deterministic when no provider configured.
+    token = csrf_from(client.get(f"/profiles/{profile_id}/jobs/{job_id}").text)
+    draft_response = client.post(
+        f"/profiles/{profile_id}/jobs/{job_id}/draft",
+        data={"use_llm": "1", "csrf_token": token},
+        follow_redirects=False,
+    )
+    assert draft_response.status_code == 303
+    draft_url = draft_response.headers["location"].split("?")[0]
+    draft_page = client.get(draft_url)
+    assert draft_page.status_code == 200
+    assert "DRAFT FOR USER REVIEW ONLY" in draft_page.text
+    assert "MISSING" in draft_page.text
+    draft_id = draft_url.rsplit("/", 1)[-1]
+    download = client.get(f"/profiles/{profile_id}/drafts/{draft_id}/download")
+    assert download.status_code == 200
+    assert "attachment" in download.headers["content-disposition"]
+    assert "DRAFT FOR USER REVIEW ONLY" in download.text
+
+    tracker = client.get(f"/profiles/{profile_id}/tracker")
+    assert tracker.status_code == 200
+    assert "status_changed" in tracker.text
+    assert "draft_preview" in tracker.text
+
+    digests = client.get(f"/profiles/{profile_id}/digests")
+    assert digests.status_code == 200
+    assert "Senior Go Engineer" in digests.text or "Digest" in digests.text
+    digest_match = re.search(rf"/profiles/{profile_id}/digests/([a-f0-9-]+)", digests.text)
+    if digest_match:
+        assert client.get(digest_match.group(0)).status_code == 200
+
+    # Delivery settings configure + test with fake transport.
+    env.services.delivery._email_transport = lambda *args: None
+    env.services.delivery._webhook_transport = lambda *args: None
+    delivery_page = client.get("/settings/delivery")
+    assert delivery_page.status_code == 200
+    token = csrf_from(delivery_page.text)
+    email_config = client.post(
+        "/settings/delivery/email",
+        data={
+            "host": "smtp.example.test",
+            "port": "587",
+            "security": "starttls",
+            "username": "user",
+            "password": "supersecretpassword",
+            "from_address": "sender@example.test",
+            "to_address": "user@example.test",
+            "enabled": "1",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert email_config.status_code == 303
+    config_page = client.get("/settings/delivery")
+    assert "Configured" in config_page.text
+    assert "supersecretpassword" not in config_page.text
+    token = csrf_from(config_page.text)
+    test_send = client.post(
+        "/settings/delivery/email/test",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert test_send.status_code == 303
+    token = csrf_from(client.get("/settings/delivery").text)
+    webhook_config = client.post(
+        "/settings/delivery/webhook",
+        data={
+            "url": "https://hooks.example.test/digest",
+            "secret": "webhook-secret-123456",
+            "enabled": "1",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert webhook_config.status_code == 303
+    token = csrf_from(client.get("/settings/delivery").text)
+    toggle = client.post(
+        "/settings/delivery/webhook/toggle",
+        data={"enabled": "0", "csrf_token": token},
+        follow_redirects=False,
+    )
+    assert toggle.status_code == 303
+    assert env.services.delivery.get_channel_status(env.owner.id, "webhook").enabled is False
+
+    # Privacy: inventory page, wrong password 403, export ZIP, retention, consent withdraw.
+    privacy_page = client.get("/settings/data-privacy")
+    assert privacy_page.status_code == 200
+    assert "What is stored" in privacy_page.text
+    assert "consent_records" in privacy_page.text
+    token = csrf_from(privacy_page.text)
+    wrong = client.post(
+        "/settings/data/export",
+        data={"current_password": "wrongpassword", "csrf_token": token},
+    )
+    assert wrong.status_code == 403
+    export_response = client.post(
+        "/settings/data/export",
+        data={"current_password": "longpassword123", "csrf_token": token},
+    )
+    assert export_response.status_code == 200
+    assert export_response.headers["content-type"] == "application/zip"
+    with zipfile.ZipFile(io.BytesIO(export_response.content)) as zf:
+        assert "manifest.json" in zf.namelist()
+    token = csrf_from(client.get("/settings/data-privacy").text)
+    retention = client.post(
+        "/settings/retention",
+        data={
+            "job_cache_days": "30",
+            "llm_cache_days": "7",
+            "digest_days": "30",
+            "delivery_outbox_days": "30",
+            "llm_usage_days": "90",
+            "security_log_days": "90",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert retention.status_code == 303
+    token = csrf_from(client.get("/settings/data-privacy").text)
+    withdraw = client.post(
+        "/settings/data/consent/withdraw",
+        data={
+            "consent_type": "email_delivery",
+            "profile_id": profile_id,
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert withdraw.status_code == 303
+    assert (
+        env.services.profiles.get_profile(env.owner.id, profile_id).delivery["email_enabled"]
+        is False
+    )
+
+    # Delete profile through UI.
+    token = csrf_from(client.get(f"/profiles/{profile_id}").text)
+    deleted = client.post(
+        f"/profiles/{profile_id}/delete",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert deleted.status_code == 303
+    assert client.get(f"/profiles/{profile_id}").status_code == 404
+
+
+def test_profile_pagination_and_inbox_page_bounds(logged_in) -> None:
+    env = logged_in
+    client = env.client
+    for index in range(26):
+        env.services.profiles.create_profile(env.owner.id, name=f"Profile {index:02d}")
+    response = client.get("/profiles?per_page=20&page=1")
+    assert response.status_code == 200
+    assert "Profile 00" in response.text
+    page2 = client.get("/profiles?per_page=20&page=2")
+    assert page2.status_code == 200
+    assert "Profile 25" in page2.text
+    out_of_range = client.get("/profiles?per_page=20&page=99", follow_redirects=False)
+    assert out_of_range.status_code == 303
+    assert "page=2" in out_of_range.headers["location"]
+    bad = client.get("/profiles?per_page=30")
+    assert bad.status_code == 400
+
+
+def test_member_self_delete_account_route(app_env) -> None:
+    env = app_env
+    services = env.services
+    owner = services.accounts.setup_owner(
+        email="owner@example.invalid",
+        display_name="Owner",
+        password="longpassword123",
+        consent_accepted=True,
+    )
+    invite = services.accounts.create_invite(
+        actor=owner, email="member@example.invalid", role="member"
+    )
+    services.accounts.accept_invite(
+        token=invite.token,
+        display_name="Member",
+        password="memberpassword123",
+        consent_accepted=True,
+    )
+    with TestClient(env.app) as member_client:
+        login_page = member_client.get("/login")
+        token = csrf_from(login_page.text)
+        logged = member_client.post(
+            "/login",
+            data={
+                "email": "member@example.invalid",
+                "password": "memberpassword123",
+                "csrf_token": token,
+            },
+            follow_redirects=False,
+        )
+        assert logged.status_code == 303
+        privacy = member_client.get("/settings/data-privacy")
+        token = csrf_from(privacy.text)
+        deleted = member_client.post(
+            "/settings/data/delete-account",
+            data={
+                "current_password": "memberpassword123",
+                "confirm_text": "DELETE",
+                "csrf_token": token,
+            },
+            follow_redirects=False,
+        )
+        assert deleted.status_code == 303
+        assert deleted.headers["location"].startswith("/login")
+        assert not member_client.cookies.get("rja_session")
+        assert member_client.get("/", follow_redirects=False).status_code == 303

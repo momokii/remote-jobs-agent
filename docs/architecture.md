@@ -1,8 +1,8 @@
 # Architecture — remote-jobs-agent (V0 dry-run)
 
-**Implementation status:** V0 dry-run/read-only pipeline implemented (T2–T7); no submission
-path exists. Tests are offline with fixtures; live read-only smoke is manual/opt-in only
-(`docs/live-smoke.md`).
+**Implementation status:** V0 dry-run CLI (T2–T7) and Web App v1 (multi-account local-first
+web workbench, specs `spec/SPEC-*.md`) implemented; no submission path exists. Tests are offline
+with fixtures/fakes; live read-only smoke is manual/opt-in only (`docs/live-smoke.md`).
 
 ```text
 criteria.json ──► criteria.py (validate/normalize)

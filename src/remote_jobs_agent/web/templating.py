@@ -1,0 +1,107 @@
+"""Jinja rendering helpers with locale, CSRF, pagination, and safe defaults."""
+
+from __future__ import annotations
+
+from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+from fastapi import Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+
+from remote_jobs_agent.web.i18n import resolve_locale
+from remote_jobs_agent.web.pagination import page_window
+
+TEMPLATES_DIR = __import__("pathlib").Path(__file__).parent / "templates"
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+
+
+def update_query(
+    request: Request, *, path: str | None = None, drop: tuple[str, ...] = (), **changes: Any
+) -> str:
+    params = [
+        (key, value)
+        for key, value in request.query_params.multi_items()
+        if key not in drop and key not in changes
+    ]
+    for key, value in changes.items():
+        if value is not None:
+            params.append((key, str(value)))
+    target_path = path if path is not None else request.url.path
+    query = urlencode(params)
+    return f"{target_path}?{query}" if query else target_path
+
+
+def redirect_with_notice(url: str, notice: str) -> str:
+    parts = urlsplit(url)
+    params = parse_qsl(parts.query, keep_blank_values=True)
+    params = [(key, value) for key, value in params if key != "notice"]
+    params.append(("notice", notice))
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(params), parts.fragment))
+
+
+def safe_next(next_url: str | None) -> str:
+    if not next_url:
+        return "/"
+    if not next_url.startswith("/") or next_url.startswith("//"):
+        return "/"
+    if next_url.startswith("/login") or next_url.startswith("/logout"):
+        return "/"
+    return next_url
+
+
+def render_template(
+    request: Request,
+    name: str,
+    context: dict[str, Any] | None = None,
+    *,
+    status_code: int = 200,
+    headers: dict[str, str] | None = None,
+) -> HTMLResponse:
+    services = request.app.state.services
+    translator = services.translator
+    account = getattr(request.state, "account", None)
+    cookie_locale = request.cookies.get("rja_locale")
+    locale = getattr(request.state, "locale", None) or resolve_locale(
+        account_locale=getattr(account, "locale", None),
+        cookie_locale=cookie_locale,
+        accept_language=request.headers.get("accept-language"),
+    )
+    request.state.locale = locale
+    csrf_token = getattr(request.state, "csrf_token", "")
+
+    def page_url(page: int) -> str:
+        return update_query(request, page=page)
+
+    base_context: dict[str, Any] = {
+        "locale": locale,
+        "locale_tag": locale,
+        "t": translator.bind(locale),
+        "translator": translator,
+        "account": account,
+        "csrf_token": csrf_token,
+        "current_path": request.url.path,
+        "notice": request.query_params.get("notice"),
+        "page_url": page_url,
+        "page_items": page_window(
+            int(context.get("pagination").page) if context and context.get("pagination") else 1,
+            int(context.get("pagination").pages) if context and context.get("pagination") else 1,
+        ),
+        "request": request,
+    }
+    if context:
+        base_context.update(context)
+    if context and "pagination" in context:
+        pagination = context["pagination"]
+        base_context["page_items"] = page_window(pagination.page, pagination.pages)
+    return templates.TemplateResponse(
+        request=request,
+        name=name,
+        context=base_context,
+        status_code=status_code,
+        headers=headers,
+    )
+
+
+def redirect(url: str, *, status_code: int = 303) -> RedirectResponse:
+    return RedirectResponse(url=url, status_code=status_code)

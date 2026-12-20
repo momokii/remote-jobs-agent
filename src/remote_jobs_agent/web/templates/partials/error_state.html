@@ -1,0 +1,7 @@
+<div class="danger-box" role="alert">
+  <h2>{{ title }}</h2>
+  <p>{{ message }}</p>
+  {% if retry_url %}
+  <a class="btn btn-secondary" href="{{ retry_url }}">{{ t('error.try_again') }}</a>
+  {% endif %}
+</div>

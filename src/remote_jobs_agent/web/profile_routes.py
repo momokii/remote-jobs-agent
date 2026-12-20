@@ -1,0 +1,525 @@
+"""Profile dossier and criteria routes."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from fastapi.responses import HTMLResponse, Response
+
+from remote_jobs_agent.criteria import CriteriaError, parse_criteria
+from remote_jobs_agent.errors import ValidationError
+from remote_jobs_agent.models import Criteria
+from remote_jobs_agent.services.accounts import Account
+from remote_jobs_agent.services.profiles import (
+    ALLOWED_RESUME_TYPES,
+    MAX_RESUME_BYTES,
+    Profile,
+)
+from remote_jobs_agent.web.auth_routes import (
+    _error_list,
+    get_current_account,
+    validate_session_csrf,
+)
+from remote_jobs_agent.web.pagination import PageQuery, build_page
+from remote_jobs_agent.web.templating import (
+    redirect,
+    redirect_with_notice,
+    render_template,
+    update_query,
+)
+
+router = APIRouter()
+
+
+def _csv(value: str) -> list[str]:
+    return [item.strip() for item in value.split(",") if item.strip()]
+
+
+def _criteria_form_values(criteria: Criteria) -> dict[str, Any]:
+    return {
+        "titles_any": ", ".join(criteria.titles_any),
+        "titles_exclude": ", ".join(criteria.titles_exclude),
+        "skills_any": ", ".join(criteria.skills_any),
+        "skills_all": ", ".join(criteria.skills_all),
+        "seniority": ", ".join(criteria.seniority),
+        "exclude_sources": ", ".join(criteria.exclude_sources),
+        "countries": ", ".join(criteria.remote.countries),
+        "regions": ", ".join(criteria.remote.regions),
+        "worldwide_only": criteria.remote.worldwide_only,
+        "max_age_days": "" if criteria.max_age_days is None else criteria.max_age_days,
+        "limit": criteria.limit,
+        "exclude_agencies": criteria.exclude_agencies,
+        "salary_min": "" if criteria.salary_min is None else criteria.salary_min,
+        "salary_currency": criteria.salary_currency or "",
+        "employment_type": ", ".join(criteria.employment_type),
+        "exclude_companies": ", ".join(criteria.exclude_companies),
+        "exclude_keywords": ", ".join(criteria.exclude_keywords),
+    }
+
+
+def _parse_int(raw: str, field: str, *, optional: bool = True) -> int | None:
+    value = (raw or "").strip()
+    if not value:
+        if optional:
+            return None
+        raise ValidationError(f"{field} is required")
+    try:
+        return int(value)
+    except ValueError as exc:
+        raise ValidationError(f"{field} must be an integer") from exc
+
+
+def _build_criteria_from_form(form: Any) -> Criteria:
+    payload: dict[str, Any] = {
+        "version": 2,
+        "titles_any": _csv(form.get("titles_any", "")),
+        "titles_exclude": _csv(form.get("titles_exclude", "")),
+        "skills_any": _csv(form.get("skills_any", "")),
+        "skills_all": _csv(form.get("skills_all", "")),
+        "seniority": _csv(form.get("seniority", "")),
+        "exclude_sources": _csv(form.get("exclude_sources", "")),
+        "remote": {
+            "worldwide_only": form.get("worldwide_only") is not None,
+            "countries": _csv(form.get("countries", "")),
+            "regions": _csv(form.get("regions", "")),
+        },
+        "max_age_days": _parse_int(form.get("max_age_days", ""), "max_age_days"),
+        "limit": _parse_int(form.get("limit", "20"), "limit", optional=False),
+        "exclude_agencies": form.get("exclude_agencies") is not None,
+        "employment_type": _csv(form.get("employment_type", "")),
+        "exclude_companies": _csv(form.get("exclude_companies", "")),
+        "exclude_keywords": _csv(form.get("exclude_keywords", "")),
+    }
+    salary_min = _parse_int(form.get("salary_min", ""), "salary_min")
+    currency = (form.get("salary_currency", "") or "").strip()
+    if salary_min is not None:
+        payload["salary_min"] = salary_min
+    if currency:
+        payload["salary_currency"] = currency
+    return parse_criteria(payload)
+
+
+def _parse_profile_data_from_form(form: Any) -> dict[str, Any]:
+    answers_raw = (form.get("standard_answers", "") or "").strip()
+    answers: dict[str, Any] = {}
+    if answers_raw:
+        try:
+            loaded = json.loads(answers_raw)
+        except json.JSONDecodeError as exc:
+            raise ValidationError("standard_answers must be valid JSON") from exc
+        if not isinstance(loaded, dict):
+            raise ValidationError("standard_answers must be a JSON object")
+        answers = loaded
+    return {
+        "full_name": form.get("full_name", ""),
+        "email": form.get("email", ""),
+        "phone": form.get("phone", ""),
+        "location": form.get("location", ""),
+        "timezone": form.get("timezone", ""),
+        "links": [
+            line.strip() for line in (form.get("links", "") or "").splitlines() if line.strip()
+        ],
+        "work_authorization": form.get("work_authorization", ""),
+        "salary_expectation": form.get("salary_expectation", ""),
+        "earliest_start_date": form.get("earliest_start_date", ""),
+        "standard_answers": answers,
+        "notes": form.get("notes", ""),
+    }
+
+
+def _profile_context(services: Any, profile: Profile, **extra: Any) -> dict[str, Any]:
+    resume = services.profiles.get_resume_info(profile.account_id, profile.id)
+    context = {
+        "profile": profile,
+        "profile_data": profile.profile_data,
+        "criteria_form": _criteria_form_values(profile.criteria),
+        "criteria_json": json.dumps(
+            services.profiles.export_criteria(profile.account_id, profile.id), indent=2
+        ),
+        "resume_info": resume,
+        "llm_settings": profile.llm_settings,
+        "schedule": profile.schedule,
+        "delivery": profile.delivery,
+        "errors": [],
+    }
+    context.update(extra)
+    return context
+
+
+def _render_dossier(
+    request: Request,
+    account: Account,
+    profile: Profile,
+    *,
+    errors: list[str] | None = None,
+    status_code: int = 200,
+) -> HTMLResponse:
+    services = request.app.state.services
+    profile = services.profiles.get_profile(account.id, profile.id)
+    return render_template(
+        request,
+        "profiles/dossier.html",
+        _profile_context(services, profile, errors=errors or []),
+        status_code=status_code,
+    )
+
+
+@router.get("/profiles", response_class=HTMLResponse)
+def profiles_list(
+    request: Request,
+    page: str = "1",
+    per_page: str = "25",
+    archived: str = "0",
+    account: Account = Depends(get_current_account),
+) -> Response:
+    services = request.app.state.services
+    try:
+        page_query = PageQuery.parse({"page": page, "per_page": per_page})
+    except ValidationError as exc:
+        return render_template(
+            request,
+            "profiles/list.html",
+            {"profiles": [], "pagination": build_page([], 0, PageQuery()), "errors": [exc.message]},
+            status_code=400,
+        )
+    include_archived = archived == "1"
+    profiles = services.profiles.list_profiles(account.id, include_archived=include_archived)
+    provisional = build_page([], len(profiles), page_query)
+    start = (provisional.page - 1) * page_query.per_page
+    page_obj = build_page(profiles[start : start + page_query.per_page], len(profiles), page_query)
+    if page_query.page != page_obj.page:
+        return redirect(update_query(request, page=page_obj.page))
+    return render_template(
+        request,
+        "profiles/list.html",
+        {
+            "profiles": page_obj.items,
+            "pagination": page_obj,
+            "include_archived": include_archived,
+            "errors": [],
+        },
+    )
+
+
+@router.get("/profiles/new", response_class=HTMLResponse)
+def profile_new_page(
+    request: Request,
+    account: Account = Depends(get_current_account),
+) -> HTMLResponse:
+    return render_template(
+        request,
+        "profiles/new.html",
+        {"form": {"name": "", "criteria_json": ""}, "errors": []},
+    )
+
+
+@router.post("/profiles", response_class=HTMLResponse)
+def profile_create(
+    request: Request,
+    name: str = Form(""),
+    criteria_json: str = Form(""),
+    consent: str | None = Form(None),
+    csrf_token: str = Form(""),
+    account: Account = Depends(get_current_account),
+) -> Response:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    try:
+        if consent is None:
+            raise ValidationError("consent is required")
+        criteria = None
+        if criteria_json.strip():
+            try:
+                criteria = parse_criteria(json.loads(criteria_json))
+            except json.JSONDecodeError as exc:
+                raise ValidationError("criteria JSON is invalid") from exc
+        profile = services.profiles.create_profile(account.id, name=name, criteria=criteria)
+    except ValidationError as exc:
+        return render_template(
+            request,
+            "profiles/new.html",
+            {
+                "form": {"name": name, "criteria_json": criteria_json},
+                "errors": _error_list(exc),
+            },
+            status_code=400,
+        )
+    return redirect(redirect_with_notice(f"/profiles/{profile.id}", "profiles.created"))
+
+
+@router.get("/profiles/{profile_id}", response_class=HTMLResponse)
+def profile_dossier(
+    request: Request,
+    profile_id: str,
+    account: Account = Depends(get_current_account),
+) -> HTMLResponse:
+    services = request.app.state.services
+    profile = services.profiles.get_profile(account.id, profile_id)
+    return _render_dossier(request, account, profile)
+
+
+@router.post("/profiles/{profile_id}/identity", response_class=HTMLResponse)
+async def profile_identity_update(
+    request: Request,
+    profile_id: str,
+    csrf_token: str = Form(""),
+    account: Account = Depends(get_current_account),
+) -> Response:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    profile = services.profiles.get_profile(account.id, profile_id)
+    form = await request.form()
+    try:
+        data = _parse_profile_data_from_form(form)
+        services.profiles.set_profile_data(account.id, profile_id, data)
+    except ValidationError as exc:
+        return _render_dossier(request, account, profile, errors=_error_list(exc), status_code=400)
+    return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
+
+
+@router.post("/profiles/{profile_id}/criteria", response_class=HTMLResponse)
+async def profile_criteria_update(
+    request: Request,
+    profile_id: str,
+    csrf_token: str = Form(""),
+    account: Account = Depends(get_current_account),
+) -> Response:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    profile = services.profiles.get_profile(account.id, profile_id)
+    form = await request.form()
+    try:
+        criteria = _build_criteria_from_form(form)
+        services.profiles.import_criteria(account.id, profile_id, criteria.to_dict())
+    except (ValidationError, CriteriaError) as exc:
+        message = str(exc) if isinstance(exc, CriteriaError) else exc.message
+        return _render_dossier(request, account, profile, errors=[message], status_code=400)
+    return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
+
+
+@router.post("/profiles/{profile_id}/criteria/import", response_class=HTMLResponse)
+async def profile_criteria_import(
+    request: Request,
+    profile_id: str,
+    csrf_token: str = Form(""),
+    criteria_file: UploadFile | None = File(None),
+    account: Account = Depends(get_current_account),
+) -> Response:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    profile = services.profiles.get_profile(account.id, profile_id)
+    try:
+        if criteria_file is None:
+            raise ValidationError("criteria file is required")
+        data = await criteria_file.read(64 * 1024 + 1)
+        if len(data) > 64 * 1024:
+            raise ValidationError("criteria file is too large")
+        services.profiles.import_criteria(account.id, profile_id, data)
+    except ValidationError as exc:
+        return _render_dossier(request, account, profile, errors=_error_list(exc), status_code=400)
+    return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.criteria_imported"))
+
+
+@router.get("/profiles/{profile_id}/criteria/export")
+def profile_criteria_export(
+    request: Request,
+    profile_id: str,
+    account: Account = Depends(get_current_account),
+) -> Response:
+    services = request.app.state.services
+    payload = services.profiles.export_criteria(account.id, profile_id)
+    content = json.dumps(payload, indent=2, ensure_ascii=False)
+    return Response(
+        content=content,
+        media_type="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="criteria-{profile_id}.json"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.post("/profiles/{profile_id}/llm", response_class=HTMLResponse)
+async def profile_llm_update(
+    request: Request,
+    profile_id: str,
+    csrf_token: str = Form(""),
+    account: Account = Depends(get_current_account),
+) -> Response:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    profile = services.profiles.get_profile(account.id, profile_id)
+    form = await request.form()
+    try:
+        settings: dict[str, Any] = {
+            "enabled": form.get("enabled") is not None,
+            "allow_profile_data": form.get("allow_profile_data") is not None,
+            "ranking_enabled": form.get("ranking_enabled") is not None,
+        }
+        if form.get("max_calls_per_run"):
+            settings["max_calls_per_run"] = _parse_int(
+                str(form.get("max_calls_per_run")), "max_calls_per_run", optional=False
+            )
+        if form.get("max_tokens_per_run"):
+            settings["max_tokens_per_run"] = _parse_int(
+                str(form.get("max_tokens_per_run")), "max_tokens_per_run", optional=False
+            )
+        services.profiles.set_llm_settings(account.id, profile_id, settings)
+    except ValidationError as exc:
+        return _render_dossier(request, account, profile, errors=_error_list(exc), status_code=400)
+    return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
+
+
+@router.post("/profiles/{profile_id}/schedule", response_class=HTMLResponse)
+async def profile_schedule_update(
+    request: Request,
+    profile_id: str,
+    csrf_token: str = Form(""),
+    account: Account = Depends(get_current_account),
+) -> Response:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    profile = services.profiles.get_profile(account.id, profile_id)
+    form = await request.form()
+    try:
+        mode = str(form.get("mode", "manual"))
+        schedule: dict[str, Any] = {"mode": mode}
+        if mode != "manual":
+            schedule["enabled"] = form.get("enabled") is not None
+            schedule["timezone"] = str(form.get("timezone", "UTC")).strip() or "UTC"
+            if mode == "interval":
+                schedule["interval_minutes"] = _parse_int(
+                    str(form.get("interval_minutes", "")), "interval_minutes", optional=False
+                )
+            else:
+                schedule["time"] = str(form.get("time", "")).strip()
+                if mode == "weekly":
+                    schedule["weekday"] = _parse_int(
+                        str(form.get("weekday", "0")), "weekday", optional=False
+                    )
+        services.profiles.set_schedule(account.id, profile_id, schedule)
+        services.scheduler.ensure_schedule_state(account.id, profile_id)
+    except ValidationError as exc:
+        return _render_dossier(request, account, profile, errors=_error_list(exc), status_code=400)
+    return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
+
+
+@router.post("/profiles/{profile_id}/delivery", response_class=HTMLResponse)
+async def profile_delivery_update(
+    request: Request,
+    profile_id: str,
+    csrf_token: str = Form(""),
+    account: Account = Depends(get_current_account),
+) -> Response:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    profile = services.profiles.get_profile(account.id, profile_id)
+    form = await request.form()
+    try:
+        delivery = {
+            "in_app": True,
+            "email_enabled": form.get("email_enabled") is not None,
+            "webhook_enabled": form.get("webhook_enabled") is not None,
+        }
+        services.profiles.set_delivery(account.id, profile_id, delivery)
+    except ValidationError as exc:
+        return _render_dossier(request, account, profile, errors=_error_list(exc), status_code=400)
+    return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
+
+
+@router.post("/profiles/{profile_id}/resume", response_class=HTMLResponse)
+async def profile_resume_upload(
+    request: Request,
+    profile_id: str,
+    csrf_token: str = Form(""),
+    resume: UploadFile | None = File(None),
+    account: Account = Depends(get_current_account),
+) -> Response:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    profile = services.profiles.get_profile(account.id, profile_id)
+    try:
+        if resume is None:
+            raise ValidationError("resume file is required")
+        content_type = resume.content_type or ""
+        if content_type not in ALLOWED_RESUME_TYPES:
+            raise ValidationError("resume type is not allowed")
+        data = await resume.read(MAX_RESUME_BYTES + 1)
+        if len(data) > MAX_RESUME_BYTES:
+            raise ValidationError("resume must be at most 5 MB")
+        services.profiles.upload_resume(
+            account.id,
+            profile_id,
+            filename=resume.filename or "resume",
+            content_type=content_type,
+            data=data,
+        )
+    except ValidationError as exc:
+        return _render_dossier(request, account, profile, errors=_error_list(exc), status_code=400)
+    return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.resume_uploaded"))
+
+
+@router.post("/profiles/{profile_id}/resume/delete", response_class=HTMLResponse)
+def profile_resume_delete(
+    request: Request,
+    profile_id: str,
+    csrf_token: str = Form(""),
+    account: Account = Depends(get_current_account),
+) -> Response:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    services.profiles.get_profile(account.id, profile_id)
+    services.profiles.delete_resume(account.id, profile_id)
+    return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.resume_deleted"))
+
+
+@router.get("/profiles/{profile_id}/resume")
+def profile_resume_download(
+    request: Request,
+    profile_id: str,
+    account: Account = Depends(get_current_account),
+) -> Response:
+    services = request.app.state.services
+    services.profiles.get_profile(account.id, profile_id)
+    info = services.profiles.get_resume_info(account.id, profile_id)
+    if info is None:
+        raise ValidationError("resume not found")
+    data = services.profiles.get_resume_bytes(account.id, profile_id)
+    ext = {"application/pdf": "pdf", "text/plain": "txt"}.get(info.content_type, "docx")
+    return Response(
+        content=data,
+        media_type=info.content_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="resume-{profile_id}.{ext}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.post("/profiles/{profile_id}/archive", response_class=HTMLResponse)
+def profile_archive(
+    request: Request,
+    profile_id: str,
+    archived: str = Form("1"),
+    csrf_token: str = Form(""),
+    account: Account = Depends(get_current_account),
+) -> Response:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    services.profiles.archive_profile(account.id, profile_id, archived=archived != "0")
+    return redirect(redirect_with_notice("/profiles", "profiles.archived"))
+
+
+@router.post("/profiles/{profile_id}/delete", response_class=HTMLResponse)
+def profile_delete(
+    request: Request,
+    profile_id: str,
+    csrf_token: str = Form(""),
+    account: Account = Depends(get_current_account),
+) -> Response:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    services.delete.delete_profile(account.id, profile_id)
+    return redirect(redirect_with_notice("/profiles", "profiles.deleted"))

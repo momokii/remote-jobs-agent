@@ -43,6 +43,22 @@ uv run remote-jobs-agent search --criteria criteria.json --source zeroghostjobs 
 uv run remote-jobs-agent preview-draft --job-id <id> --out out/ --profile profiles/candidate_profile.json
 ```
 
+## Web app live read-only search (manual)
+
+The web app has the same source safeguards. Start it locally and use a fixture for demos/tests:
+
+```bash
+uv run remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/ --no-scheduler
+```
+
+Live search from the UI makes one bounded GET per unique profile query (freehire) plus one
+shared zeroghostjobs GET; default freehire limiter is 60 req/min (below the guest 300/60s cap),
+with 429 cooldown and response allowlist/SSRF/size checks. The LLM agent is optional and uses
+the OpenCode Go subscription only with model `deepseek-v4.1-flash` (configure
+`OPENCODE_GO_BASE_URL` and `OPENCODE_GO_API_KEY` locally, or store the key via the vault);
+invalid/unavailable outputs fall back to deterministic results. Never expose a non-loopback
+bind without TLS/reverse proxy and `RJA_COOKIE_SECURE=true`.
+
 ## Safety notes
 
 - **No submissions, accounts, CAPTCHA/OTP bypass, or emails.** Live mode only reads the two

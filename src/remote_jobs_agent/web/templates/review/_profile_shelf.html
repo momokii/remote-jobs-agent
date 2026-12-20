@@ -1,0 +1,10 @@
+{% if shelf_profiles and shelf_profiles | length > 1 %}
+<nav class="profile-shelf" aria-label="{{ t('profiles.title') }}">
+  {% for item in shelf_profiles %}
+  <a class="profile-chip" href="/profiles/{{ item.id }}/inbox" {% if item.id == profile.id %}aria-current="page"{% endif %}>
+    <strong>{{ item.name }}</strong>
+    <span class="muted">{{ item.criteria.titles_any | join(', ') or t('common.none') }}</span>
+  </a>
+  {% endfor %}
+</nav>
+{% endif %}

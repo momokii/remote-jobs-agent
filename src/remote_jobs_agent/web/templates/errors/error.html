@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ t(title_key) }} — {{ t('app.name') }}{% endblock %}
+{% block content %}
+<section class="error-page">
+  <h1>{{ t(title_key) }}</h1>
+  <div class="danger-box">
+    <p>{{ t(message_key) }}</p>
+    {% if detail %}
+    <p class="muted">{{ detail }}</p>
+    {% endif %}
+  </div>
+  <p><a class="btn btn-secondary" href="{{ '/' if account else '/login' }}">{{ t('error.back_home') }}</a></p>
+</section>
+{% endblock %}

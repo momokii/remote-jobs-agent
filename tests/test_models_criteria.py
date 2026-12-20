@@ -75,6 +75,11 @@ def test_parse_criteria_missing_optional_fields_uses_defaults_and_warns() -> Non
     assert criteria.exclude_sources == ()
     assert criteria.exclude_agencies is False
     assert criteria.limit == 20
+    assert criteria.salary_min is None
+    assert criteria.salary_currency is None
+    assert criteria.employment_type == ()
+    assert criteria.exclude_companies == ()
+    assert criteria.exclude_keywords == ()
     assert criteria_warnings(criteria) == [
         "criteria has no positive filters (titles/skills/seniority/remote); results may be broad"
     ]
@@ -89,7 +94,7 @@ def test_parse_criteria_positive_criteria_has_no_warning() -> None:
     "payload, expected_fragment",
     [
         ({}, "version"),
-        ({"version": 2}, "version"),
+        ({"version": 3}, "version"),
         ({"version": True}, "version"),
         ({"version": "1"}, "version"),
         ([], "JSON object"),

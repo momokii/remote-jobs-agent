@@ -1,0 +1,749 @@
+"""Digest creation and configurable email/webhook delivery."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import ipaddress
+import json
+import logging
+import re
+import smtplib
+import socket
+import ssl
+import urllib.error
+import urllib.request
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from email.message import EmailMessage
+from typing import Any
+from urllib.parse import urlsplit
+
+from remote_jobs_agent.errors import NotFoundError, ValidationError
+from remote_jobs_agent.services.profiles import ProfileService
+from remote_jobs_agent.services.scan import ScanService
+from remote_jobs_agent.storage.db import Database
+from remote_jobs_agent.vault import VaultService
+from remote_jobs_agent.web.pagination import Page, PageQuery, build_page, clamp_page
+
+logger = logging.getLogger(__name__)
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_BACKOFF_SECONDS = (60, 300)
+MAX_SEND_ATTEMPTS = 3
+TEST_RATE_SECONDS = 60
+
+
+class DeliveryError(Exception):
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
+@dataclass(frozen=True)
+class ChannelStatus:
+    kind: str
+    configured: bool
+    enabled: bool
+    updated_at: str | None
+
+
+@dataclass(frozen=True)
+class DigestResult:
+    digest_id: str
+    run_id: str
+    profile_id: str
+    enqueued: list[str]
+
+
+@dataclass(frozen=True)
+class DigestSummary:
+    id: str
+    profile_id: str
+    run_id: str
+    trigger: str
+    created_at: str
+
+
+@dataclass(frozen=True)
+class DigestDetail:
+    id: str
+    profile_id: str
+    run_id: str
+    trigger: str
+    created_at: str
+    content_text: str
+
+
+@dataclass(frozen=True)
+class OutboxTickResult:
+    processed: int
+    sent: int
+    failed: int
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _iso(value: datetime) -> str:
+    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+def _parse_iso(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
+
+
+def _default_resolver(host: str, port: int) -> list[tuple[object, ...]]:
+    return socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+
+
+def _assert_public_host(
+    host: str,
+    *,
+    port: int,
+    resolver: Callable[..., list[tuple[object, ...]]],
+    allow_private: bool,
+) -> None:
+    if allow_private:
+        return
+    try:
+        infos = resolver(host, port)
+    except OSError as exc:
+        raise DeliveryError("host_unresolvable") from exc
+    for info in infos or []:
+        sockaddr = info[4] if isinstance(info, tuple) and len(info) >= 5 else None
+        if not isinstance(sockaddr, tuple) or not sockaddr:
+            continue
+        try:
+            ip = ipaddress.ip_address(str(sockaddr[0]))
+        except ValueError as exc:
+            raise DeliveryError("invalid_host_address") from exc
+        if not ip.is_global:
+            raise DeliveryError("private_host_blocked")
+
+
+def _validate_email(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not _EMAIL_RE.fullmatch(value.strip()):
+        raise ValidationError(f"{field} must be a valid email")
+    return value.strip()
+
+
+def _validate_channel_config(kind: str, config: Any) -> dict[str, Any]:
+    if not isinstance(config, dict):
+        raise ValidationError("channel config must be an object")
+    if kind == "email":
+        allowed = {
+            "host",
+            "port",
+            "username",
+            "password",
+            "from_address",
+            "to_address",
+            "security",
+        }
+        if set(config) != allowed:
+            raise ValidationError("email channel config fields are invalid")
+        host = config.get("host")
+        if not isinstance(host, str) or not host.strip():
+            raise ValidationError("email host is required")
+        port = config.get("port")
+        if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+            raise ValidationError("email port is invalid")
+        security = config.get("security")
+        if security not in {"starttls", "ssl"}:
+            raise ValidationError("email security must be starttls or ssl")
+        password = config.get("password")
+        if not isinstance(password, str):
+            raise ValidationError("email password must be a string")
+        username = config.get("username", "")
+        if not isinstance(username, str):
+            raise ValidationError("email username must be a string")
+        return {
+            "host": host.strip(),
+            "port": port,
+            "username": username.strip(),
+            "password": password,
+            "from_address": _validate_email(config.get("from_address"), "from_address"),
+            "to_address": _validate_email(config.get("to_address"), "to_address"),
+            "security": security,
+        }
+    if kind == "webhook":
+        if set(config) != {"url", "secret"}:
+            raise ValidationError("webhook channel config fields are invalid")
+        url = config.get("url")
+        if not isinstance(url, str) or not url.strip().startswith("https://"):
+            raise ValidationError("webhook URL must be https")
+        parsed = urlsplit(url.strip())
+        if not parsed.netloc or parsed.hostname in {"localhost", "127.0.0.1", "::1"}:
+            raise ValidationError("webhook URL host is not allowed")
+        if parsed.username or parsed.password:
+            raise ValidationError("webhook URL must not include credentials")
+        secret = config.get("secret")
+        if not isinstance(secret, str) or len(secret) < 16:
+            raise ValidationError("webhook secret must be at least 16 characters")
+        return {"url": url.strip(), "secret": secret}
+    raise ValidationError("unsupported channel kind")
+
+
+class DeliveryService:
+    def __init__(
+        self,
+        db: Database,
+        vault: VaultService,
+        profiles: ProfileService,
+        scan: ScanService,
+        *,
+        email_transport: Callable[[dict[str, Any], str, str, str], None] | None = None,
+        webhook_transport: Callable[[dict[str, Any], bytes, dict[str, str], float], None]
+        | None = None,
+        clock: Callable[[], datetime] | None = None,
+        allow_private_hosts: bool = False,
+        resolver: Callable[..., list[tuple[object, ...]]] = _default_resolver,
+    ) -> None:
+        self.db = db
+        self.vault = vault
+        self.profiles = profiles
+        self.scan = scan
+        self.clock = clock or _now
+        self._email_transport = email_transport or self._default_email_transport
+        self._webhook_transport = webhook_transport or self._default_webhook_transport
+        self._allow_private_hosts = allow_private_hosts
+        self._resolver = resolver
+        self._last_test: dict[tuple[str, str], float] = {}
+
+    def _channel_record_id(self, account_id: str, kind: str) -> str:
+        return f"{account_id}:{kind}"
+
+    def _get_channel_config(self, account_id: str, kind: str) -> tuple[dict[str, Any], bool] | None:
+        with self.db.connect() as conn:
+            row = conn.execute(
+                "SELECT enabled, config_ciphertext FROM delivery_channels "
+                "WHERE account_id = ? AND kind = ?",
+                (account_id, kind),
+            ).fetchone()
+        if row is None:
+            return None
+        config = json.loads(
+            self.vault.decrypt_field(
+                account_id,
+                "delivery.channel",
+                self._channel_record_id(account_id, kind),
+                row["config_ciphertext"],
+            )
+        )
+        return config, bool(row["enabled"])
+
+    def get_channel_status(self, account_id: str, kind: str) -> ChannelStatus:
+        with self.db.connect() as conn:
+            row = conn.execute(
+                "SELECT enabled, config_ciphertext, updated_at FROM delivery_channels "
+                "WHERE account_id = ? AND kind = ?",
+                (account_id, kind),
+            ).fetchone()
+        if row is None:
+            return ChannelStatus(kind=kind, configured=False, enabled=False, updated_at=None)
+        return ChannelStatus(
+            kind=kind,
+            configured=bool(row["config_ciphertext"]),
+            enabled=bool(row["enabled"]),
+            updated_at=row["updated_at"],
+        )
+
+    def configure_channel(
+        self, account_id: str, kind: str, config: dict[str, Any], *, enabled: bool
+    ) -> None:
+        if not isinstance(enabled, bool):
+            raise ValidationError("enabled must be a boolean")
+        existing = self._get_channel_config(account_id, kind)
+        merged = dict(config)
+        if existing is not None:
+            old_config, _old_enabled = existing
+            if kind == "email" and not merged.get("password"):
+                merged["password"] = old_config.get("password", "")
+            if kind == "webhook" and not merged.get("secret"):
+                merged["secret"] = old_config.get("secret", "")
+        if kind == "email" and not merged.get("password"):
+            raise ValidationError("email password is required")
+        validated = _validate_channel_config(kind, merged)
+        ciphertext = self.vault.encrypt_field(
+            account_id,
+            "delivery.channel",
+            self._channel_record_id(account_id, kind),
+            json.dumps(validated, sort_keys=True),
+        )
+        with self.db.transaction(immediate=True) as conn:
+            conn.execute(
+                "INSERT INTO delivery_channels(account_id, kind, enabled, config_ciphertext, "
+                "updated_at) VALUES (?, ?, ?, ?, ?) "
+                "ON CONFLICT(account_id, kind) DO UPDATE SET enabled = excluded.enabled, "
+                "config_ciphertext = excluded.config_ciphertext, updated_at = excluded.updated_at",
+                (account_id, kind, 1 if enabled else 0, ciphertext, _iso(self.clock())),
+            )
+
+    def set_channel_enabled(self, account_id: str, kind: str, enabled: bool) -> None:
+        if kind not in {"email", "webhook"}:
+            raise ValidationError("unsupported channel kind")
+        if not isinstance(enabled, bool):
+            raise ValidationError("enabled must be a boolean")
+        with self.db.transaction(immediate=True) as conn:
+            row = conn.execute(
+                "SELECT 1 FROM delivery_channels WHERE account_id = ? AND kind = ?",
+                (account_id, kind),
+            ).fetchone()
+            if row is None:
+                raise NotFoundError("delivery channel not configured")
+            conn.execute(
+                "UPDATE delivery_channels SET enabled = ?, updated_at = ? "
+                "WHERE account_id = ? AND kind = ?",
+                (1 if enabled else 0, _iso(self.clock()), account_id, kind),
+            )
+
+    def _digest_content(
+        self, account_id: str, profile_id: str, run_id: str
+    ) -> tuple[str, dict[str, Any], list[dict[str, Any]]]:
+        with self.db.connect() as conn:
+            profile = conn.execute(
+                "SELECT name FROM profiles WHERE id = ? AND account_id = ?",
+                (profile_id, account_id),
+            ).fetchone()
+            if profile is None:
+                raise NotFoundError("profile not found")
+            run_profile = conn.execute(
+                "SELECT stats_json, warnings_json FROM scan_run_profiles "
+                "WHERE run_id = ? AND profile_id = ? AND account_id = ?",
+                (run_id, profile_id, account_id),
+            ).fetchone()
+            if run_profile is None:
+                raise NotFoundError("scan run profile not found")
+            rows = conn.execute(
+                "SELECT pm.rank, pm.flags_json, j.title, j.company, j.location, j.age_days, "
+                "j.link_kind FROM profile_matches pm JOIN jobs j ON j.job_id = pm.job_id "
+                "WHERE pm.run_id = ? AND pm.profile_id = ? AND pm.account_id = ? "
+                "ORDER BY pm.rank LIMIT 10",
+                (run_id, profile_id, account_id),
+            ).fetchall()
+            fetches = conn.execute(
+                "SELECT source, status, warnings_json, error_code FROM scan_fetches "
+                "WHERE run_id = ? AND account_id = ? ORDER BY source",
+                (run_id, account_id),
+            ).fetchall()
+        stats = json.loads(run_profile["stats_json"] or "{}")
+        warnings = json.loads(run_profile["warnings_json"] or "[]")
+        matches: list[dict[str, Any]] = []
+        lines = [
+            f"# Scan digest — {profile['name']}",
+            "",
+            f"Run: {run_id}",
+            "",
+            f"Shortlisted: {stats.get('shortlisted', 0)} · Excluded: {stats.get('excluded', 0)} "
+            f"· Duplicates: {stats.get('duplicates', 0)}",
+            "",
+        ]
+        if warnings:
+            lines.extend(["## Warnings", ""])
+            lines.extend(f"- {warning}" for warning in warnings)
+            lines.append("")
+        if rows:
+            lines.extend(["## Matches", ""])
+            for row in rows:
+                match = {
+                    "title": row["title"],
+                    "company": row["company"],
+                    "location": row["location"],
+                    "age_days": row["age_days"],
+                    "flags": json.loads(row["flags_json"] or "[]"),
+                    "link_kind": row["link_kind"],
+                }
+                matches.append(match)
+                age = (
+                    row["age_days"]
+                    if row["age_days"] is not None
+                    else "unknown"
+                )
+                lines.append(
+                    f"- {row['title']} @ {row['company']} "
+                    f"({row['location'] or 'unknown location'}, age {age}d) "
+                    f"[{row['link_kind']}]"
+                )
+            lines.append("")
+        else:
+            lines.extend(["No matches in this run.", ""])
+        if fetches:
+            lines.extend(["## Sources", ""])
+            for fetch in fetches:
+                warning_list = json.loads(fetch["warnings_json"] or "[]")
+                lines.append(
+                    f"- {fetch['source']}: {fetch['status']}"
+                    + (f" ({fetch['error_code']})" if fetch["error_code"] else "")
+                    + (f" — {'; '.join(warning_list)}" if warning_list else "")
+                )
+            lines.append("")
+        lines.extend(
+            [
+                "No application was submitted. Verify every listing at the ATS before applying.",
+                "",
+            ]
+        )
+        return "\n".join(lines), stats, matches
+
+    def on_scan_finished(
+        self,
+        account_id: str,
+        profile_id: str,
+        run_id: str,
+        *,
+        trigger: str,
+        now: datetime | None = None,
+    ) -> DigestResult:
+        if trigger not in {"manual", "schedule"}:
+            raise ValidationError("invalid trigger")
+        current = now or self.clock()
+        profile = self.profiles.get_profile(account_id, profile_id)
+        with self.db.connect() as conn:
+            existing = conn.execute(
+                "SELECT id FROM digests WHERE profile_id = ? AND run_id = ?",
+                (profile_id, run_id),
+            ).fetchone()
+            existing_enqueued = (
+                [
+                    row["channel_kind"]
+                    for row in conn.execute(
+                        "SELECT channel_kind FROM delivery_outbox "
+                        "WHERE profile_id = ? AND run_id = ?",
+                        (profile_id, run_id),
+                    ).fetchall()
+                ]
+                if existing is not None
+                else []
+            )
+        if existing is not None:
+            return DigestResult(
+                digest_id=existing["id"],
+                run_id=run_id,
+                profile_id=profile_id,
+                enqueued=existing_enqueued,
+            )
+        content, stats, matches = self._digest_content(account_id, profile_id, run_id)
+        digest_id = str(uuid.uuid4())
+        created_at = _iso(current)
+        enqueued: list[str] = []
+        with self.db.transaction(immediate=True) as conn:
+            conn.execute(
+                "INSERT INTO digests(id, account_id, profile_id, run_id, trigger, content_text, "
+                "created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (digest_id, account_id, profile_id, run_id, trigger, content, created_at),
+            )
+        if trigger == "schedule":
+            channels: list[str] = []
+            if profile.delivery.get("email_enabled"):
+                channels.append("email")
+            if profile.delivery.get("webhook_enabled"):
+                channels.append("webhook")
+            for kind in channels:
+                channel = self._get_channel_config(account_id, kind)
+                if channel is None or not channel[1]:
+                    continue
+                config, _enabled = channel
+                if kind == "email":
+                    payload: dict[str, Any] = {
+                        "subject": f"Job scan digest — {profile.name}",
+                        "body": content,
+                        "to_address": config["to_address"],
+                    }
+                else:
+                    payload = {
+                        "body": {
+                            "event": "digest.created",
+                            "digest_id": digest_id,
+                            "profile_id": profile_id,
+                            "run_id": run_id,
+                            "generated_at": created_at,
+                            "stats": stats,
+                            "matches": matches,
+                        }
+                    }
+                payload_ciphertext = self.vault.encrypt_field(
+                    account_id,
+                    "delivery.payload",
+                    digest_id + ":" + kind,
+                    json.dumps(payload, ensure_ascii=False),
+                )
+                outbox_id = str(uuid.uuid4())
+                with self.db.transaction(immediate=True) as conn:
+                    inserted = conn.execute(
+                        "INSERT OR IGNORE INTO delivery_outbox(id, account_id, profile_id, run_id, "
+                        "digest_id, channel_kind, payload_ciphertext, status, attempts, "
+                        "next_attempt_at, last_error_code, created_at, sent_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?, NULL, ?, NULL)",
+                        (
+                            outbox_id,
+                            account_id,
+                            profile_id,
+                            run_id,
+                            digest_id,
+                            kind,
+                            payload_ciphertext,
+                            created_at,
+                            created_at,
+                        ),
+                    ).rowcount
+                if inserted:
+                    enqueued.append(kind)
+        return DigestResult(
+            digest_id=digest_id, run_id=run_id, profile_id=profile_id, enqueued=enqueued
+        )
+
+    def list_digests(
+        self, account_id: str, profile_id: str, *, page: PageQuery
+    ) -> Page[DigestSummary]:
+        self.profiles.get_profile(account_id, profile_id)
+        with self.db.connect() as conn:
+            total = conn.execute(
+                "SELECT COUNT(*) AS count FROM digests WHERE account_id = ? AND profile_id = ?",
+                (account_id, profile_id),
+            ).fetchone()["count"]
+            effective, _ = clamp_page(page, total)
+            rows = conn.execute(
+                "SELECT id, profile_id, run_id, trigger, created_at FROM digests "
+                "WHERE account_id = ? AND profile_id = ? "
+                "ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+                (
+                    account_id,
+                    profile_id,
+                    effective.per_page,
+                    (effective.page - 1) * effective.per_page,
+                ),
+            ).fetchall()
+        items = [
+            DigestSummary(
+                id=row["id"],
+                profile_id=row["profile_id"],
+                run_id=row["run_id"],
+                trigger=row["trigger"],
+                created_at=row["created_at"],
+            )
+            for row in rows
+        ]
+        return build_page(items, total, page)
+
+    def get_digest(self, account_id: str, profile_id: str, digest_id: str) -> DigestDetail:
+        self.profiles.get_profile(account_id, profile_id)
+        with self.db.connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM digests WHERE id = ? AND account_id = ? AND profile_id = ?",
+                (digest_id, account_id, profile_id),
+            ).fetchone()
+        if row is None:
+            raise NotFoundError("digest not found")
+        return DigestDetail(
+            id=row["id"],
+            profile_id=row["profile_id"],
+            run_id=row["run_id"],
+            trigger=row["trigger"],
+            created_at=row["created_at"],
+            content_text=row["content_text"],
+        )
+
+    def send_test(self, account_id: str, kind: str) -> None:
+        channel = self._get_channel_config(account_id, kind)
+        if channel is None:
+            raise ValidationError("channel is not configured")
+        config, _enabled = channel
+        now_ts = self.clock().timestamp()
+        key = (account_id, kind)
+        last = self._last_test.get(key)
+        if last is not None and now_ts - last < TEST_RATE_SECONDS:
+            raise ValidationError("test rate limit reached")
+        self._last_test[key] = now_ts
+        try:
+            if kind == "email":
+                self._email_transport(
+                    config,
+                    "remote-jobs-agent test message",
+                    "This is a test digest from your local remote-jobs-agent app.",
+                    config["to_address"],
+                )
+            else:
+                body = {"event": "digest.test", "test": True}
+                body_bytes = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+                headers = self._webhook_headers(config, body_bytes, "test")
+                self._webhook_transport(config, body_bytes, headers, 10.0)
+        except DeliveryError:
+            raise
+        except Exception as exc:
+            raise DeliveryError("test_send_failed") from exc
+
+    @staticmethod
+    def _webhook_headers(
+        config: dict[str, Any], body_bytes: bytes, idempotency_key: str
+    ) -> dict[str, str]:
+        signature = hmac.new(config["secret"].encode(), body_bytes, hashlib.sha256).hexdigest()
+        return {
+            "Content-Type": "application/json",
+            "X-RJA-Event": "digest.created" if idempotency_key != "test" else "digest.test",
+            "X-RJA-Signature": f"sha256={signature}",
+            "X-RJA-Idempotency-Key": idempotency_key,
+        }
+
+    def _default_email_transport(
+        self, config: dict[str, Any], subject: str, body: str, to_address: str
+    ) -> None:
+        _assert_public_host(
+            config["host"],
+            port=config["port"],
+            resolver=self._resolver,
+            allow_private=self._allow_private_hosts,
+        )
+        message = EmailMessage()
+        message["Subject"] = subject
+        message["From"] = config["from_address"]
+        message["To"] = to_address
+        message.set_content(body)
+        context = ssl.create_default_context()
+        if config["security"] == "ssl":
+            with smtplib.SMTP_SSL(
+                config["host"], config["port"], timeout=10, context=context
+            ) as client:
+                if config["username"]:
+                    client.login(config["username"], config["password"])
+                client.send_message(message)
+        else:
+            with smtplib.SMTP(config["host"], config["port"], timeout=10) as client:
+                client.ehlo()
+                client.starttls(context=context)
+                client.ehlo()
+                if config["username"]:
+                    client.login(config["username"], config["password"])
+                client.send_message(message)
+
+    def _default_webhook_transport(
+        self, config: dict[str, Any], body_bytes: bytes, headers: dict[str, str], timeout: float
+    ) -> None:
+        parsed = urlsplit(config["url"])
+        if parsed.scheme != "https" or not parsed.hostname:
+            raise DeliveryError("invalid_webhook_url")
+        _assert_public_host(
+            parsed.hostname,
+            port=parsed.port or 443,
+            resolver=self._resolver,
+            allow_private=self._allow_private_hosts,
+        )
+        request = urllib.request.Request(
+            config["url"], data=body_bytes, headers=headers, method="POST"
+        )
+        opener = urllib.request.build_opener(_NoRedirectOpener())
+        try:
+            with opener.open(request, timeout=timeout) as response:
+                if not 200 <= int(response.status) < 300:
+                    raise DeliveryError("webhook_http_error")
+        except urllib.error.HTTPError as exc:
+            raise DeliveryError(f"webhook_http_{exc.code}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise DeliveryError("webhook_network_error") from exc
+
+    def process_outbox(self, *, now: datetime | None = None, limit: int = 20) -> OutboxTickResult:
+        current = now or self.clock()
+        with self.db.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM delivery_outbox WHERE status = 'pending' "
+                "AND (next_attempt_at IS NULL OR next_attempt_at <= ?) "
+                "ORDER BY created_at, id LIMIT ?",
+                (_iso(current), max(1, limit)),
+            ).fetchall()
+        processed = 0
+        sent = 0
+        failed = 0
+        for row in rows:
+            outbox_id = row["id"]
+            with self.db.transaction(immediate=True) as conn:
+                fresh = conn.execute(
+                    "SELECT * FROM delivery_outbox WHERE id = ? AND status = 'pending'",
+                    (outbox_id,),
+                ).fetchone()
+                if fresh is None:
+                    continue
+                due = _parse_iso(fresh["next_attempt_at"])
+                if due is not None and due > current:
+                    continue
+                attempts = int(fresh["attempts"]) + 1
+                conn.execute(
+                    "UPDATE delivery_outbox SET attempts = ?, next_attempt_at = ? WHERE id = ?",
+                    (attempts, _iso(current + timedelta(minutes=10)), outbox_id),
+                )
+                attempt_number = attempts
+                channel_kind = fresh["channel_kind"]
+                account_id = fresh["account_id"]
+                run_id = fresh["run_id"]
+                payload_ciphertext = fresh["payload_ciphertext"]
+            processed += 1
+            try:
+                channel = self._get_channel_config(account_id, channel_kind)
+                if channel is None or not channel[1]:
+                    raise DeliveryError("channel_unavailable")
+                config, _enabled = channel
+                payload = json.loads(
+                    self.vault.decrypt_field(
+                        account_id,
+                        "delivery.payload",
+                        f"{row['digest_id']}:{channel_kind}",
+                        payload_ciphertext,
+                    )
+                )
+                if channel_kind == "email":
+                    if not payload.get("to_address"):
+                        payload["to_address"] = config["to_address"]
+                    self._email_transport(
+                        config,
+                        str(payload.get("subject", "Job scan digest")),
+                        str(payload.get("body", "")),
+                        str(payload["to_address"]),
+                    )
+                else:
+                    body_bytes = json.dumps(
+                        payload.get("body", {}), sort_keys=True, separators=(",", ":")
+                    ).encode()
+                    headers = self._webhook_headers(config, body_bytes, f"{run_id}:{channel_kind}")
+                    self._webhook_transport(config, body_bytes, headers, 10.0)
+            except Exception as exc:
+                code = getattr(exc, "code", None) or "send_failed"
+                failed += 1
+                with self.db.transaction(immediate=True) as conn:
+                    if attempt_number >= MAX_SEND_ATTEMPTS:
+                        conn.execute(
+                            "UPDATE delivery_outbox SET status = 'failed', "
+                            "next_attempt_at = NULL, last_error_code = ? WHERE id = ?",
+                            (str(code)[:80], outbox_id),
+                        )
+                    else:
+                        backoff = _BACKOFF_SECONDS[
+                            min(attempt_number - 1, len(_BACKOFF_SECONDS) - 1)
+                        ]
+                        conn.execute(
+                            "UPDATE delivery_outbox SET status = 'pending', "
+                            "next_attempt_at = ?, last_error_code = ? WHERE id = ?",
+                            (_iso(current + timedelta(seconds=backoff)), str(code)[:80], outbox_id),
+                        )
+                continue
+            sent += 1
+            with self.db.transaction(immediate=True) as conn:
+                conn.execute(
+                    "UPDATE delivery_outbox SET status = 'sent', sent_at = ?, "
+                    "next_attempt_at = NULL, last_error_code = NULL WHERE id = ?",
+                    (_iso(current), outbox_id),
+                )
+        return OutboxTickResult(processed=processed, sent=sent, failed=failed)
+
+
+class _NoRedirectOpener(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        return None

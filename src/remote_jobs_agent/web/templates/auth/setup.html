@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ t('auth.setup.title') }} — {{ t('app.name') }}{% endblock %}
+{% block content %}
+<section class="panel narrow">
+  <h1>{{ t('auth.setup.title') }}</h1>
+  <p>{{ t('auth.setup.lead') }}</p>
+  {% if errors %}
+  <div class="danger-box" role="alert">
+    <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  <form method="post" action="/setup" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="field">
+      <label for="email">{{ t('auth.form.email') }}</label>
+      <input id="email" name="email" type="email" required autocomplete="email" value="{{ form.email or '' }}" {% if errors %}data-focus-error{% endif %}>
+    </div>
+    <div class="field">
+      <label for="display_name">{{ t('auth.form.display_name') }}</label>
+      <input id="display_name" name="display_name" type="text" required autocomplete="name" value="{{ form.display_name or '' }}">
+    </div>
+    <div class="field">
+      <label for="password">{{ t('auth.form.password') }}</label>
+      <input id="password" name="password" type="password" required autocomplete="new-password" minlength="12">
+      <span class="help">{{ t('auth.form.password_help') }}</span>
+    </div>
+    <div class="field">
+      <label for="password_confirm">{{ t('auth.form.password_confirm') }}</label>
+      <input id="password_confirm" name="password_confirm" type="password" required autocomplete="new-password" minlength="12">
+    </div>
+    <div class="checkbox-field">
+      <input id="consent" name="consent" type="checkbox" value="1" required>
+      <label for="consent">{{ t('auth.form.consent') }}</label>
+    </div>
+    <div class="form-actions">
+      <button type="submit">{{ t('auth.setup.submit') }}</button>
+      <a href="/login">{{ t('nav.login') }}</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

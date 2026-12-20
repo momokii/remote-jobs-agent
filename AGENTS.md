@@ -52,8 +52,12 @@ uv run ruff check .
 
 ## Current phase
 
-- V0 dry-run: implemented (T2–T7). Real application submission (T8) remains blocked until
-  user criteria/profile/consent are supplied and a human-in-the-loop workflow is approved.
-  See `tasks/plan.md` and `docs/live-smoke.md`.
+- V0 dry-run CLI + **local web app v1** (multi-account → many profiles, encrypted profiles/CV,
+  free-source scan, optional OpenCode Go `deepseek-v4.1-flash` agent, inbox/evidence/draft,
+  scheduler/delivery, Data & Privacy inventory/export/delete, bilingual UI) are implemented.
+  Real application submission (V2/T8) remains blocked until user criteria/profile/consent are
+  supplied and a human-in-the-loop workflow is approved. See `tasks/plan.md`, `spec/SPEC-*.md`,
+  `README.md`, and `docs/live-smoke.md`.
 - Explicitly deferred until user supplies criteria/profile and approves design: browser form
-  automation, actual application submission, paid freehire/native ATS integration.
+  automation, actual application submission, paid freehire/native ATS integration, hosted
+  public deployment (V1 is local-first loopback).

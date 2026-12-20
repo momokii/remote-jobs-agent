@@ -1,0 +1,325 @@
+"""Foundation, i18n, pagination, and auth/isolation route tests."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from remote_jobs_agent.errors import ValidationError
+from remote_jobs_agent.web.i18n import get_translator
+from remote_jobs_agent.web.pagination import (
+    PageQuery,
+    build_page,
+    clamp_page,
+    page_window,
+)
+from remote_jobs_agent.web.templating import update_query
+
+from .conftest import csrf_from
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_health_headers_and_static_assets(app_env) -> None:
+    client = app_env.client
+    response = client.get("/healthz")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "version": "0.1.0", "db": "ok"}
+    assert "default-src 'self'" in response.headers["content-security-policy"]
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "same-origin"
+    css = client.get("/static/css/tokens.css")
+    assert css.status_code == 200
+    assert "--color-petrol: #1F5C63" in css.text
+    assert "--font-display" in css.text
+    js = client.get("/static/js/app.js")
+    assert js.status_code == 200
+    assert "Intl.DateTimeFormat" in js.text
+
+
+def test_i18n_catalogs_parity_and_locale_resolution(app_env) -> None:
+    translator = get_translator()
+    english = translator.catalog("en")
+    indonesian = translator.catalog("id")
+    assert set(english) == set(indonesian)
+    assert translator.t("id", "privacy.title") == "Data & Privasi"
+    assert translator.t("id", "missing.key") == "missing.key"
+    assert translator.t("en", "pagination.showing", start=1, end=25, total=60) == (
+        "Showing 1–25 of 60"
+    )
+    page = app_env.client.get("/setup", headers={"Accept-Language": "id-ID,id;q=0.9,en;q=0.5"})
+    assert page.status_code == 200
+    assert '<html lang="id">' in page.text
+    assert "Buat akun owner" in page.text
+    assert 'class="skip-link"' in page.text
+    assert 'id="main"' in page.text
+
+
+def test_templates_have_no_inline_style_or_script() -> None:
+    templates = ROOT / "src" / "remote_jobs_agent" / "web" / "templates"
+    for path in templates.rglob("*.html"):
+        text = path.read_text(encoding="utf-8")
+        assert "style=" not in text, path
+        assert "<style" not in text.lower(), path
+        assert "<script>" not in text, path
+        assert "onclick=" not in text.lower(), path
+
+
+def test_pagination_math_and_queries() -> None:
+    query = PageQuery.parse({"page": "2", "per_page": "20"})
+    assert query.page == 2 and query.per_page == 20
+    page = build_page([1, 2], total=22, query=query)
+    assert page.pages == 2 and page.page == 2
+    assert page.start_index == 21 and page.end_index == 22
+    assert page.has_prev and not page.has_next
+    clamped, changed = clamp_page(PageQuery(page=99, per_page=20), total=45)
+    assert clamped.page == 3 and changed is True
+    assert build_page([], total=0, query=PageQuery(page=5)).page == 1
+    assert page_window(1, 10) == [1, 2, None, 10]
+    assert page_window(5, 5) == [1, 2, 3, 4, 5]
+    with pytest.raises(ValidationError):
+        PageQuery.parse({"page": "0"})
+    with pytest.raises(ValidationError):
+        PageQuery.parse({"per_page": "30"})
+    assert page_window(2, 3) == [1, 2, 3]
+
+
+def test_update_query_preserves_filters() -> None:
+    from types import SimpleNamespace
+
+    request = SimpleNamespace(
+        url=SimpleNamespace(path="/profiles/x/inbox"),
+        query_params=SimpleNamespace(multi_items=lambda: [("status", "saved"), ("q", "go")]),
+    )
+    assert update_query(request, page=2) == "/profiles/x/inbox?status=saved&q=go&page=2"
+    assert update_query(request, drop=("q",), page=2) == "/profiles/x/inbox?status=saved&page=2"
+
+
+def test_setup_login_logout_and_csrf_origin(app_env) -> None:
+    client = app_env.client
+    page = client.get("/setup")
+    assert page.status_code == 200
+    token = csrf_from(page.text)
+    assert "httponly" in page.headers.get("set-cookie", "").lower()
+
+    # Missing CSRF / wrong origin rejected.
+    no_csrf = client.post(
+        "/setup",
+        data={
+            "email": "owner@example.invalid",
+            "display_name": "Owner",
+            "password": "longpassword123",
+            "password_confirm": "longpassword123",
+            "consent": "1",
+        },
+    )
+    assert no_csrf.status_code == 403
+    bad_origin = client.post(
+        "/setup",
+        data={
+            "email": "owner@example.invalid",
+            "display_name": "Owner",
+            "password": "longpassword123",
+            "password_confirm": "longpassword123",
+            "consent": "1",
+            "csrf_token": token,
+        },
+        headers={"Origin": "https://evil.example"},
+    )
+    assert bad_origin.status_code == 403
+
+    mismatch = client.post(
+        "/setup",
+        data={
+            "email": "owner@example.invalid",
+            "display_name": "Owner",
+            "password": "longpassword123",
+            "password_confirm": "different12345",
+            "consent": "1",
+            "csrf_token": token,
+        },
+    )
+    assert mismatch.status_code == 400
+    assert "passwords do not match" in mismatch.text
+
+    ok = client.post(
+        "/setup",
+        data={
+            "email": "owner@example.invalid",
+            "display_name": "Owner",
+            "password": "longpassword123",
+            "password_confirm": "longpassword123",
+            "consent": "1",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert ok.status_code == 303
+    cookie = ok.headers.get("set-cookie", "")
+    assert "rja_session=" in cookie and "httponly" in cookie.lower()
+
+    # Setup redirects away when an account already exists / user is signed in.
+    again = client.get("/setup", follow_redirects=False)
+    assert again.status_code == 303
+    assert again.headers["location"] == "/"
+
+    dashboard = client.get("/")
+    assert dashboard.status_code == 200
+    assert "Dispatch Board" in dashboard.text
+    logout_token = csrf_from(dashboard.text)
+    logout = client.post("/logout", data={"csrf_token": logout_token}, follow_redirects=False)
+    assert logout.status_code == 303
+    protected = client.get("/", follow_redirects=False)
+    assert protected.status_code == 303
+    assert protected.headers["location"].startswith("/login?next=")
+
+
+def test_login_throttle_success_and_password_change(app_env) -> None:
+    services = app_env.services
+    owner = services.accounts.setup_owner(
+        email="owner@example.invalid",
+        display_name="Owner",
+        password="longpassword123",
+        consent_accepted=True,
+    )
+    client = app_env.client
+    page = client.get("/login")
+    token = csrf_from(page.text)
+    for _ in range(5):
+        response = client.post(
+            "/login",
+            data={
+                "email": "owner@example.invalid",
+                "password": "wrongpassword123",
+                "csrf_token": token,
+            },
+        )
+        assert response.status_code == 401
+    locked = client.post(
+        "/login",
+        data={
+            "email": "owner@example.invalid",
+            "password": "wrongpassword123",
+            "csrf_token": token,
+        },
+    )
+    assert locked.status_code == 429
+    assert "Retry-After" in locked.headers
+    assert "too many attempts" in locked.text.lower()
+
+    # Clear throttle for happy path (fake DB reset equivalent).
+    with services.db.transaction(immediate=True) as conn:
+        conn.execute("DELETE FROM auth_throttles")
+    success = client.post(
+        "/login",
+        data={
+            "email": "owner@example.invalid",
+            "password": "longpassword123",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert success.status_code == 303
+    account_page = client.get("/account")
+    assert account_page.status_code == 200
+    account_token = csrf_from(account_page.text)
+    changed = client.post(
+        "/account/password",
+        data={
+            "current_password": "longpassword123",
+            "new_password": "newlongpassword123",
+            "password_confirm": "newlongpassword123",
+            "csrf_token": account_token,
+        },
+        follow_redirects=False,
+    )
+    assert changed.status_code == 303
+    assert services.accounts.verify_account_password(owner.id, "newlongpassword123")
+    prefs = client.post(
+        "/account/profile",
+        data={
+            "display_name": "Owner Baru",
+            "locale": "id",
+            "csrf_token": csrf_from(client.get("/account").text),
+        },
+        follow_redirects=False,
+    )
+    assert prefs.status_code == 303
+    updated = client.get("/account")
+    assert "Owner Baru" in updated.text
+    assert '<html lang="id">' in updated.text
+
+
+def test_invite_roles_and_cross_account_isolation(logged_in) -> None:
+    env = logged_in
+    owner_client = env.client
+    owner = env.owner
+    accounts_page = owner_client.get("/accounts")
+    token = csrf_from(accounts_page.text)
+    invite_response = owner_client.post(
+        "/accounts/invites",
+        data={"email": "member@example.invalid", "role": "member", "csrf_token": token},
+    )
+    assert invite_response.status_code == 200
+    assert "/invite/" in invite_response.text
+    import re
+
+    invite_path = re.search(r"(/invite/[A-Za-z0-9_\-]+)", invite_response.text)
+    assert invite_path is not None
+
+    with TestClient(env.app) as member_client:
+        invite_page = member_client.get(invite_path.group(1))
+        assert invite_page.status_code == 200
+        invite_token = csrf_from(invite_page.text)
+        accepted = member_client.post(
+            invite_path.group(1),
+            data={
+                "display_name": "Member",
+                "password": "memberpassword123",
+                "password_confirm": "memberpassword123",
+                "consent": "1",
+                "csrf_token": invite_token,
+            },
+            follow_redirects=False,
+        )
+        assert accepted.status_code == 303
+        forbidden = member_client.get("/accounts")
+        assert forbidden.status_code == 403
+        member_home = member_client.get("/")
+        assert member_home.status_code == 200
+        assert "No profiles" in member_home.text or "Create a profile" in member_home.text
+
+        # Owner creates profile; member cannot read it.
+        owner_token = csrf_from(owner_client.get("/profiles/new").text)
+        created = owner_client.post(
+            "/profiles",
+            data={
+                "name": "Owner Profile",
+                "criteria_json": "",
+                "consent": "1",
+                "csrf_token": owner_token,
+            },
+            follow_redirects=False,
+        )
+        assert created.status_code == 303
+        location = created.headers["location"]
+        profile_id = location.split("/")[-1].split("?")[0]
+        assert owner_client.get(f"/profiles/{profile_id}").status_code == 200
+        assert member_client.get(f"/profiles/{profile_id}").status_code == 404
+        assert member_client.get(f"/profiles/{profile_id}/inbox").status_code == 404
+        # Owner cannot delete last owner while member exists.
+        privacy_token = csrf_from(owner_client.get("/settings/data-privacy").text)
+        owner_password = "longpassword123"
+        conflict = owner_client.post(
+            "/settings/data/delete-account",
+            data={
+                "current_password": owner_password,
+                "confirm_text": "DELETE",
+                "csrf_token": privacy_token,
+            },
+        )
+        assert conflict.status_code == 409
+        assert owner.id and "last owner" in conflict.text.lower()

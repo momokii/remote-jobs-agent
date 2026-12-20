@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ t('tracker.title') }} — {{ profile.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ t('tracker.title') }} · {{ profile.name }}</h1>
+    <p><a href="/profiles/{{ profile.id }}/inbox">{{ t('review.inbox.title') }}</a> · <a href="/profiles/{{ profile.id }}">{{ t('profiles.dossier.title') }}</a></p>
+  </div>
+</div>
+<form method="get" action="/profiles/{{ profile.id }}/tracker" class="panel cluster">
+  <label for="tracker_status">{{ t('review.filter.status') }}</label>
+  <select id="tracker_status" name="status">
+    {% for value in status_values %}
+    <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ t('review.status.' ~ value) if value != 'all' else t('review.status.all') }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="btn-secondary">{{ t('review.filter.apply') }}</button>
+</form>
+{% if events %}
+<div class="table-wrap panel">
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t('tracker.timestamp') }}</th>
+        <th>{{ t('tracker.event') }}</th>
+        <th>{{ t('tracker.status_before') }}</th>
+        <th>{{ t('tracker.status_after') }}</th>
+        <th>{{ t('common.title') }}</th>
+        <th>{{ t('common.company') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for event in events %}
+      <tr>
+        <td><time datetime="{{ event.created_at }}" data-intl-datetime="medium">{{ event.created_at }}</time></td>
+        <td><span class="tag">{{ event.event_type }}</span></td>
+        <td>{{ t('review.status.' ~ event.status_before) if event.status_before else '—' }}</td>
+        <td>{{ t('review.status.' ~ event.status_after) if event.status_after else '—' }}</td>
+        <td>{% if event.job_title %}{{ event.job_title }}{% else %}—{% endif %}</td>
+        <td>{{ event.job_company or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "partials/pagination.html" %}
+{% else %}
+<div class="empty-state"><h2>{{ t('tracker.empty') }}</h2></div>
+{% endif %}
+{% endblock %}

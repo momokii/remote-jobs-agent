@@ -1,9 +1,10 @@
 # Tasks / Implementation Plan — remote-jobs-agent V0
 
-**Status:** T1–T7 done (V0 dry-run/read-only implemented); T8 future/blocked.
-**Scope:** dry-run/read-only V0 only (see `spec/SPEC-v0.md`). No submissions.
-**Verified:** `uv sync --locked`, `uv run pytest` (offline fixtures; live smoke skipped by default),
-`uv run ruff check .`, and `uv run remote-jobs-agent --help`.
+**Status:** T1–T7 (V0 dry-run CLI) **and** Web App v1 (`spec/SPEC-foundation.md` …
+`spec/SPEC-privacy-data.md`) done; T8/V2 real application submission future/blocked.
+**Scope:** dry-run/read-only V0 + local-first multi-account web app; no submissions.
+**Verified:** `uv sync --locked`, `uv run pytest` (offline fixtures/fakes; live smoke skipped by
+default), `uv run ruff check .`, `uv run remote-jobs-agent --help`, and web route E2E tests.
 
 ## T1 — Repo scaffold (DONE in initial commit)
 
@@ -61,3 +62,29 @@
 - [ ] Browser-assisted draft/form preview only after approval; no CAPTCHA bypass
 - [ ] Decide if paid freehire plan/API original links are needed
 - Blocked on: user criteria/profile; approval design; ToS review
+
+## Web App v1 — Local multi-account web workbench (DONE)
+
+Specs: `spec/capability-map.md` + `spec/SPEC-foundation.md`, `SPEC-identity.md`, `SPEC-vault.md`,
+`SPEC-profiles.md`, `SPEC-llm-agent.md`, `SPEC-sources-scan.md`, `SPEC-review-tracker.md`,
+`SPEC-scheduler-delivery.md`, `SPEC-privacy-data.md`.
+
+- [x] Foundation: FastAPI/Jinja2 app factory, SQLite migrations, security headers, bilingual
+  `en`/`id` i18n, design tokens/CSS, pagination/partials, CLI `web` + `maintenance`
+- [x] Identity: owner setup, invite/member roles, Argon2id, server-side sessions, CSRF/Origin,
+  throttling, account isolation
+- [x] Vault: AES-256-GCM field/file encryption, wrapped per-account keys, encrypted secret store,
+  master-key rotation, tamper/wrong-context rejection
+- [x] Profiles: Account → many profiles, encrypted profile data/CV, criteria v1/v2,
+  schedule/delivery/LLM settings, synthetic `--demo` seed
+- [x] LLM agent: OpenCode Go provider pinned `deepseek-v4.1-flash`, structured query planner,
+  match insights, review-only draft suggestions, budget/cache/usage, schema/denylist guards
+- [x] Sources-scan: freehire + zeroghostjobs allowlist/SSRF guard, rate limit/cache/coalescing,
+  per-profile deterministic pipeline v2, run detail/routes
+- [x] Review-tracker: dashboard, paginated/filterable inbox, evidence sheet, link-kind honesty,
+  encrypted draft packets, append-only tracker, explicit applied-by-user status
+- [x] Scheduler-delivery: per-profile cadence/timezone/DST, DB lock, in-app digests, optional
+  SMTP/webhook outbox with HMAC/retries, settings routes
+- [x] Privacy-data: Data Inventory UI/completeness, consent status/withdraw, re-auth export ZIP
+  excluding secrets, cascading delete, retention cleanup, log redaction
+- [x] Offline tests with fixtures/fake transports; web flow E2E tests; verification commands pass

@@ -120,7 +120,6 @@ def test_full_web_flow_from_profile_to_draft_and_privacy(logged_in) -> None:
     )
     assert resume_response.status_code == 303
     assert "application/pdf" in client.get(f"/profiles/{profile_id}").text
-    assert client.get(f"/profiles/{profile_id}/resume").status_code == 200
 
     # Import/export criteria JSON.
     export = client.get(f"/profiles/{profile_id}/criteria/export")

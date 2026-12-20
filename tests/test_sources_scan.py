@@ -409,3 +409,38 @@ def test_scan_llm_query_plan_integration(env, owner) -> None:
     assert freehire.calls[0]["open_within_days"] == "5"
     detail = scan.get_run(owner.id, result.run_id)
     assert detail.profiles[0]["query_source"] == "llm"
+
+
+def test_scan_env_knobs_and_empty_success(env, owner, monkeypatch) -> None:
+    monkeypatch.setenv("RJA_SOURCE_CACHE_TTL_SECONDS", "42")
+    monkeypatch.setenv("RJA_MAX_SOURCE_REQUESTS_PER_RUN", "3")
+    monkeypatch.setenv("RJA_FREEHIRE_MAX_REQUESTS_PER_MINUTE", "120")
+    from remote_jobs_agent.sources.registry import get_rate_limit_per_minute
+
+    assert get_rate_limit_per_minute("freehire") == 120
+    scan = ScanService(
+        env.services.db,
+        env.services.profiles,
+        adapters={"freehire": _FixtureFreehire(), "zeroghostjobs": _FixtureZeroghost()},
+    )
+    assert scan.cache_ttl_seconds == 42
+    assert scan.max_source_requests_per_run == 3
+
+    class _EmptyFreehire:
+        def fetch_params(self, params):
+            return FetchResult(source="freehire", ok=True, jobs=[], query={"mode": "fixture"})
+
+    class _EmptyZero:
+        def fetch(self, criteria, limit):
+            return FetchResult(source="zeroghostjobs", ok=True, jobs=[], query={"mode": "fixture"})
+
+    profile = _profile(env, owner)
+    empty_scan = ScanService(
+        env.services.db,
+        env.services.profiles,
+        adapters={"freehire": _EmptyFreehire(), "zeroghostjobs": _EmptyZero()},
+        cache_ttl_seconds=0,
+    )
+    result = empty_scan.start_scan(owner.id, profile_ids=[profile.id], trigger="manual", now=AS_OF)
+    assert result.status == "succeeded"
+    assert result.profile_stats[profile.id]["status"] == "succeeded"

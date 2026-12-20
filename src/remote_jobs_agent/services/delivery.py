@@ -319,12 +319,14 @@ class DeliveryService:
             if profile is None:
                 raise NotFoundError("profile not found")
             run_profile = conn.execute(
-                "SELECT stats_json, warnings_json FROM scan_run_profiles "
+                "SELECT stats_json, warnings_json, status FROM scan_run_profiles "
                 "WHERE run_id = ? AND profile_id = ? AND account_id = ?",
                 (run_id, profile_id, account_id),
             ).fetchone()
             if run_profile is None:
                 raise NotFoundError("scan run profile not found")
+            if run_profile["status"] not in {"succeeded", "partial"}:
+                raise ValidationError("cannot create digest for an unsuccessful scan")
             rows = conn.execute(
                 "SELECT pm.rank, pm.flags_json, j.title, j.company, j.location, j.age_days, "
                 "j.link_kind FROM profile_matches pm JOIN jobs j ON j.job_id = pm.job_id "

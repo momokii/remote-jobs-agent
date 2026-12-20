@@ -108,18 +108,30 @@ class OpenCodeGoProvider:
             "Accept": "application/json",
             "User-Agent": "remote-jobs-agent/0.1 (web; read-only)",
         }
-        response = self._transport(url, headers, body, timeout_s)
-        if response.status in {429, 503}:
-            retry_after = 0.0
-            raw_retry = response.headers.get("retry-after") or response.headers.get("Retry-After")
-            if raw_retry:
-                try:
-                    retry_after = min(5.0, max(0.0, float(raw_retry)))
-                except ValueError:
-                    retry_after = 0.0
-            if retry_after:
-                time.sleep(retry_after)
-            response = self._transport(url, headers, body, timeout_s)
+        response = None
+        for attempt in range(2):
+            try:
+                response = self._transport(url, headers, body, timeout_s)
+            except LLMProviderError as exc:
+                if attempt == 0 and exc.retryable:
+                    continue
+                raise
+            if attempt == 0 and response.status in {429, 500, 502, 503, 504}:
+                retry_after = 0.0
+                raw_retry = response.headers.get("retry-after") or response.headers.get(
+                    "Retry-After"
+                )
+                if raw_retry:
+                    try:
+                        retry_after = min(5.0, max(0.0, float(raw_retry)))
+                    except ValueError:
+                        retry_after = 0.0
+                if retry_after:
+                    time.sleep(retry_after)
+                continue
+            break
+        if response is None:
+            raise LLMProviderError("no_response", retryable=True)
         if response.status != 200:
             code = f"http_{response.status}"
             raise LLMProviderError(code, retryable=response.status in {429, 500, 502, 503, 504})

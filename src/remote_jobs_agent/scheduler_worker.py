@@ -30,6 +30,10 @@ class SchedulerWorker:
                 self.service.run_due_scans()
             except Exception:
                 logger.exception("scheduler tick failed")
+            try:
+                self.service.delivery.process_outbox()
+            except Exception:
+                logger.exception("delivery outbox tick failed")
 
     def stop(self) -> None:
         self._stop_event.set()

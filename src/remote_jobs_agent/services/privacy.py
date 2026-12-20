@@ -596,6 +596,16 @@ class ExportService:
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                     "archived_at": row["archived_at"],
+                    "resumes": [
+                        {
+                            "id": resume["id"],
+                            "content_type": resume["content_type"],
+                            "size_bytes": resume["size_bytes"],
+                            "sha256": resume["sha256"],
+                            "created_at": resume["created_at"],
+                        }
+                        for resume in resumes_by_profile.get(row["id"], [])
+                    ],
                 }
                 base = f"profiles/{slug}"
                 archive.writestr(f"{base}/profile.json", json.dumps(profile_payload, indent=2))

@@ -37,8 +37,8 @@ REGIONS = {"global", "north_america", "latam", "eu", "uk", "mena", "africa", "ap
 SENIORITY = {"intern", "junior", "middle", "senior", "lead", "staff", "principal", "c_level"}
 EMPLOYMENT_TYPES = {"full_time", "part_time", "contract", "internship", "fellowship", "freelance"}
 _SENSITIVE_TOPIC_RE = re.compile(
-    r"\b(work authoriz\w*|authorized to work|salary expectation\w*|visa|sponsorship|"
-    r"legal attestation\w*|criminal|background|demographic|gender|race|veteran|disability|"
+    r"\b(work[_ ]authoriz\w*|authorized to work|salary[_ ]expectation\w*|visa|sponsorship|"
+    r"legal[_ ]attestation\w*|criminal|background|demographic|gender|race|veteran|disability|"
     r"consent|signature|ssn|national[_ ]id)\b",
     re.IGNORECASE,
 )

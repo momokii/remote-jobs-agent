@@ -353,8 +353,15 @@ class AgentService:
         if provider is None:
             return {}
         max_calls, max_tokens = self._budget(profile)
-        calls_used = 0
-        tokens_used = 0
+        with self.db.connect() as conn:
+            used_row = conn.execute(
+                "SELECT COUNT(*) AS calls, COALESCE(SUM(COALESCE(prompt_tokens, 0) + "
+                "COALESCE(completion_tokens, 0)), 0) AS tokens FROM llm_usage "
+                "WHERE account_id = ? AND profile_id = ? AND run_id = ? AND purpose = 'explain'",
+                (account_id, profile_id, run_id),
+            ).fetchone()
+        calls_used = int(used_row["calls"] or 0)
+        tokens_used = int(used_row["tokens"] or 0)
         results: dict[str, MatchInsight] = {}
         job_list = list(jobs)[:100]
         for start in range(0, len(job_list), 10):

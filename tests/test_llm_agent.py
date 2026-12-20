@@ -333,3 +333,50 @@ def test_budget_limit_and_provider_error_fallback(env, owner) -> None:
         ).fetchone()
     assert row["success"] == 0
     assert row["error_code"] == "network_error"
+
+
+def test_opencode_provider_retries_transient_network_once() -> None:
+    attempts = {"count": 0}
+
+    def transport(url, headers, body, timeout):
+        attempts["count"] += 1
+        if attempts["count"] == 1:
+            raise LLMProviderError("network_error", retryable=True)
+        return ProviderHTTPResponse(
+            200,
+            {},
+            json.dumps({"choices": [{"message": {"content": "{}"}}]}),
+        )
+
+    provider = OpenCodeGoProvider(
+        base_url="https://api.example.test/v1", api_key="k", transport=transport
+    )
+    result = provider.complete(
+        messages=[ChatMessage(role="user", content="hi")], model=PINNED_MODEL, max_tokens=10
+    )
+    assert result.content == "{}"
+    assert attempts["count"] == 2
+
+
+def test_draft_schema_rejects_sensitive_source_key() -> None:
+    from remote_jobs_agent.services.llm.schemas import LLMSchemaError, parse_draft_suggestion
+
+    payload = json.dumps(
+        {
+            "job_id": "job-1",
+            "cover_letter": None,
+            "professional_summary": None,
+            "answer_suggestions": [
+                {
+                    "question": "Any question",
+                    "suggestion": "Yes",
+                    "source_answer_key": "work_authorization",
+                }
+            ],
+            "missing_inputs": [],
+        }
+    )
+    with pytest.raises(LLMSchemaError):
+        parse_draft_suggestion(
+            payload, job_id="job-1", allowed_answer_keys={"work_authorization"}
+        )

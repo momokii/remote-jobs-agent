@@ -24,7 +24,9 @@ def scan_profile(
     services = request.app.state.services
     services.profiles.get_profile(account.id, profile_id)
     result = services.scan.start_scan(account.id, profile_ids=[profile_id], trigger="manual")
-    services.delivery.on_scan_finished(account.id, profile_id, result.run_id, trigger="manual")
+    profile_status = result.profile_stats.get(profile_id, {}).get("status")
+    if profile_status in {"succeeded", "partial"}:
+        services.delivery.on_scan_finished(account.id, profile_id, result.run_id, trigger="manual")
     return redirect(redirect_with_notice(f"/runs/{result.run_id}", "scan.run_detail"))
 
 
@@ -40,7 +42,9 @@ def scan_all_profiles(
         result = services.scan.start_scan(account.id, profile_ids=None, trigger="manual")
     except ValidationError as exc:
         raise ValidationError(exc.message) from exc
-    for profile_id in result.profile_stats:
+    for profile_id, stats in result.profile_stats.items():
+        if stats.get("status") not in {"succeeded", "partial"}:
+            continue
         services.delivery.on_scan_finished(account.id, profile_id, result.run_id, trigger="manual")
     return redirect(redirect_with_notice(f"/runs/{result.run_id}", "scan.run_detail"))
 

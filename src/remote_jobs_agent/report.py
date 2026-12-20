@@ -49,6 +49,7 @@ PROFILE_FIELD_LABELS: dict[str, str] = {
     "salary_expectation": "Salary expectation",
     "earliest_start_date": "Earliest start date",
     "links": "Links / portfolio URLs",
+    "portfolio_url": "Portfolio/LinkedIn URL",
     "standard_answers": "Standard application answers",
 }
 _UNIVERSAL_MISSING = (
@@ -404,6 +405,14 @@ def render_draft_packet(
     )
     for key, label in PROFILE_FIELD_LABELS.items():
         value = profile_dict.get(key) if profile_dict is not None else None
+        if key in {"links", "portfolio_url"} and _is_missing(value):
+            value = (
+                profile_dict.get("links")
+                if profile_dict is not None and key == "portfolio_url"
+                else profile_dict.get("portfolio_url")
+                if profile_dict is not None
+                else None
+            )
         if _is_missing(value):
             lines.append(f"| {_escape_md_cell(label)} | MISSING | MISSING — user input required |")
         else:

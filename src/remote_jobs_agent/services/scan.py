@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import uuid
 from collections.abc import Callable, Mapping
 from contextlib import suppress
@@ -34,10 +35,10 @@ from remote_jobs_agent.sources.freehire import (
 from remote_jobs_agent.sources.rate_limit import RateLimiter
 from remote_jobs_agent.sources.registry import (
     FREEHIRE_CAPABILITIES,
-    SOURCE_CAPABILITIES,
     ZEROGHOSTJOBS_CAPABILITIES,
     build_source_request,
     canonical_query,
+    get_rate_limit_per_minute,
     query_hash,
 )
 from remote_jobs_agent.sources.zeroghostjobs import (
@@ -99,6 +100,17 @@ class ScanRunSummary:
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def _env_int(name: str, default: int, low: int, high: int) -> int:
+    raw = os.environ.get(name)
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return max(low, min(high, value))
 
 
 def _iso(value: datetime) -> str:
@@ -164,8 +176,8 @@ class ScanService:
         adapters: Mapping[str, Any] | None = None,
         rate_limiter: RateLimiter | None = None,
         clock: Callable[[], datetime] | None = None,
-        cache_ttl_seconds: int = 300,
-        max_source_requests_per_run: int = 20,
+        cache_ttl_seconds: int | None = None,
+        max_source_requests_per_run: int | None = None,
     ) -> None:
         self.db = db
         self.profiles = profiles
@@ -175,6 +187,12 @@ class ScanService:
         )
         self.rate_limiter = rate_limiter or RateLimiter()
         self.clock = clock or _now
+        if cache_ttl_seconds is None:
+            cache_ttl_seconds = _env_int("RJA_SOURCE_CACHE_TTL_SECONDS", 300, 0, 86400)
+        if max_source_requests_per_run is None:
+            max_source_requests_per_run = _env_int(
+                "RJA_MAX_SOURCE_REQUESTS_PER_RUN", 20, 1, 60
+            )
         self.cache_ttl_seconds = max(0, cache_ttl_seconds)
         self.max_source_requests_per_run = max(1, min(60, max_source_requests_per_run))
 
@@ -292,7 +310,6 @@ class ScanService:
         profile: Profile,
         now: datetime,
     ) -> tuple[FetchResult, str, str | None]:
-        caps = SOURCE_CAPABILITIES[source]
         adapter = self.adapters.get(source)
         if adapter is None:
             return (
@@ -306,7 +323,7 @@ class ScanService:
                 None,
             )
         try:
-            self.rate_limiter.consume(source, caps.rate_limit_per_minute)
+            self.rate_limiter.consume(source, get_rate_limit_per_minute(source))
         except RateLimitError as exc:
             return (
                 FetchResult(
@@ -602,7 +619,17 @@ class ScanService:
             for job in profile_jobs:
                 unique_jobs.setdefault(job.id, job)
             if not unique_jobs:
-                profile_status = "failed"
+                succeeded_states = [
+                    state
+                    for state in source_states
+                    if state in {"succeeded", "skipped_cache"}
+                ]
+                if not succeeded_states:
+                    profile_status = "failed"
+                elif len(succeeded_states) == len(source_states):
+                    profile_status = "succeeded"
+                else:
+                    profile_status = "partial"
                 stats: dict[str, int] = {}
                 profile_warnings_json = list(dict.fromkeys(profile_warnings))
                 with self.db.transaction(immediate=True) as conn:

@@ -45,6 +45,10 @@ def _missing_inputs(profile_data: dict[str, Any], suggestion: DraftSuggestion | 
     missing: list[str] = []
     for key, label in PROFILE_FIELD_LABELS.items():
         value = profile_data.get(key)
+        if key in {"links", "portfolio_url"} and (
+            value is None or (isinstance(value, (str, list, dict)) and len(value) == 0)
+        ):
+            value = profile_data.get("links") or profile_data.get("portfolio_url")
         empty = value is None or (isinstance(value, str) and not value.strip())
         if isinstance(value, (list, dict)):
             empty = len(value) == 0

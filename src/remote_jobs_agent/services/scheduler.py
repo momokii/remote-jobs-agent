@@ -287,13 +287,14 @@ class SchedulerService:
                         now=current,
                     )
                     try:
-                        self.delivery.on_scan_finished(
-                            account_id,
-                            profile_id,
-                            result.run_id,
-                            trigger="schedule",
-                            now=current,
-                        )
+                        if result.status in {"succeeded", "partial"}:
+                            self.delivery.on_scan_finished(
+                                account_id,
+                                profile_id,
+                                result.run_id,
+                                trigger="schedule",
+                                now=current,
+                            )
                     except Exception:
                         logger.warning("delivery enqueue failed for profile %s", profile_id)
                     run_id: str | None = result.run_id

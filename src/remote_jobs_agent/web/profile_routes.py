@@ -475,29 +475,6 @@ def profile_resume_delete(
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.resume_deleted"))
 
 
-@router.get("/profiles/{profile_id}/resume")
-def profile_resume_download(
-    request: Request,
-    profile_id: str,
-    account: Account = Depends(get_current_account),
-) -> Response:
-    services = request.app.state.services
-    services.profiles.get_profile(account.id, profile_id)
-    info = services.profiles.get_resume_info(account.id, profile_id)
-    if info is None:
-        raise ValidationError("resume not found")
-    data = services.profiles.get_resume_bytes(account.id, profile_id)
-    ext = {"application/pdf": "pdf", "text/plain": "txt"}.get(info.content_type, "docx")
-    return Response(
-        content=data,
-        media_type=info.content_type,
-        headers={
-            "Content-Disposition": f'attachment; filename="resume-{profile_id}.{ext}"',
-            "Cache-Control": "no-store",
-        },
-    )
-
-
 @router.post("/profiles/{profile_id}/archive", response_class=HTMLResponse)
 def profile_archive(
     request: Request,

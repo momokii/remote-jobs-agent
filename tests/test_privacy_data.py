@@ -105,6 +105,8 @@ def test_export_zip_contains_user_data_and_excludes_secrets(env, owner, member) 
         assert manifest["counts"]["profiles"] == 1
         profile_payload = json.loads(zf.read(f"profiles/{profile.slug}/profile.json"))
         assert profile_payload["profile_data"]["full_name"] == "Example Candidate"
+        assert profile_payload["resumes"][0]["content_type"] == "application/pdf"
+        assert "storage_path" not in profile_payload["resumes"][0]
         assert zf.read(f"profiles/{profile.slug}/resume.pdf") == b"%PDF-1.4\nsecret resume bytes"
         all_text = "".join(
             zf.read(name).decode("utf-8", errors="ignore")

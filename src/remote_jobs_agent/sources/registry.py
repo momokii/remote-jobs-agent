@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from collections.abc import Mapping
 from urllib.parse import urlencode
 
@@ -51,6 +52,19 @@ SOURCE_CAPABILITIES: dict[str, SourceCapabilities] = {
     "freehire": FREEHIRE_CAPABILITIES,
     "zeroghostjobs": ZEROGHOSTJOBS_CAPABILITIES,
 }
+
+
+def get_rate_limit_per_minute(source: str) -> int:
+    caps = get_capabilities(source)
+    if source == "freehire":
+        raw = os.environ.get("RJA_FREEHIRE_MAX_REQUESTS_PER_MINUTE")
+        if raw:
+            try:
+                value = int(raw)
+            except ValueError:
+                value = caps.rate_limit_per_minute
+            return max(1, min(300, value))
+    return caps.rate_limit_per_minute
 
 FREEHIRE_URL = "https://freehire.me/api/v1/jobs/search"
 ZEROGHOSTJOBS_URL = (

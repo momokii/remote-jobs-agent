@@ -192,6 +192,10 @@ def test_full_web_flow_from_profile_to_draft_and_privacy(logged_in) -> None:
     assert draft_page.status_code == 200
     assert "DRAFT FOR USER REVIEW ONLY" in draft_page.text
     assert "MISSING" in draft_page.text
+    assert (
+        "Deterministic draft shown" in draft_page.text
+        or "deterministic draft shown" in draft_page.text
+    )
     draft_id = draft_url.rsplit("/", 1)[-1]
     download = client.get(f"/profiles/{profile_id}/drafts/{draft_id}/download")
     assert download.status_code == 200

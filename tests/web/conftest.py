@@ -22,6 +22,8 @@ def csrf_from(html: str) -> str:
 def app_env(tmp_path):
     settings = Settings(data_dir=tmp_path / "data", scheduler_enabled=False)
     services = build_services(settings)
+    # Test-only DNS resolver for deterministic example.test hosts.
+    services.delivery._resolver = lambda host, port: [(2, 1, 6, "", ("93.184.216.34", port))]
     app = create_app(settings, services=services)
     with TestClient(app) as client:
         yield SimpleNamespace(settings=settings, services=services, app=app, client=client)

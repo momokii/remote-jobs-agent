@@ -275,6 +275,29 @@ class DeliveryService:
         if kind == "email" and not merged.get("password"):
             raise ValidationError("email password is required")
         validated = _validate_channel_config(kind, merged)
+        try:
+            if kind == "email":
+                _assert_public_host(
+                    validated["host"],
+                    port=validated["port"],
+                    resolver=self._resolver,
+                    allow_private=self._allow_private_hosts,
+                )
+            else:
+                parsed = urlsplit(validated["url"])
+                _assert_public_host(
+                    parsed.hostname or "",
+                    port=parsed.port or 443,
+                    resolver=self._resolver,
+                    allow_private=self._allow_private_hosts,
+                )
+        except DeliveryError as exc:
+            message = {
+                "private_host_blocked": "private host is not allowed",
+                "host_unresolvable": "host cannot be resolved",
+                "invalid_host_address": "invalid host address",
+            }.get(exc.code, "invalid host")
+            raise ValidationError(message) from exc
         ciphertext = self.vault.encrypt_field(
             account_id,
             "delivery.channel",
@@ -371,7 +394,7 @@ class DeliveryService:
                 lines.append(
                     f"- {row['title']} @ {row['company']} "
                     f"({row['location'] or 'unknown location'}, age {age}d) "
-                    f"[{row['link_kind']}]"
+                    f"[{row['link_kind']}] flags: {', '.join(match['flags']) or 'none'}"
                 )
             lines.append("")
         else:

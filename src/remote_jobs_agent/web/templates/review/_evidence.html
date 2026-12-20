@@ -9,21 +9,24 @@
     <div><dt class="label">{{ t('common.remote') }}</dt><dd>{{ item.job.remote_confidence }} ({{ item.job.remote_flag if item.job.remote_flag is not none else t('common.unknown') }})</dd></div>
     <div><dt class="label">{{ t('common.link') }}</dt><dd>{{ t('review.link_kind.' ~ item.job.link_kind) }}</dd></div>
     <div><dt class="label">{{ t('common.flags') }}</dt><dd>{% if item.flags %}{% for flag in item.flags %}<span class="tag tag-warning">{{ flag }}</span>{% endfor %}{% else %}{{ t('common.none') }}{% endif %}</dd></div>
-    {% if item.matched_skills %}<div><dt class="label">Matched skills</dt><dd>{{ item.matched_skills | join(', ') }}</dd></div>{% endif %}
-    {% if item.matched_titles %}<div><dt class="label">Matched titles</dt><dd>{{ item.matched_titles | join(', ') }}</dd></div>{% endif %}
-    {% if item.llm_summary %}<div><dt class="label">AI explanation ({{ item.llm_fit or 'n/a' }}, {{ item.llm_relevance if item.llm_relevance is not none else 'n/a' }})</dt><dd>{{ item.llm_summary }}</dd></div>{% endif %}
-    {% if item.job.salary %}<div><dt class="label">Salary</dt><dd>{{ item.job.salary.min if item.job.salary.min is not none else '?' }}–{{ item.job.salary.max if item.job.salary.max is not none else '?' }} {{ item.job.salary.currency or '' }} / {{ item.job.salary.period or '' }}</dd></div>{% endif %}
+    {% if item.matched_skills %}<div><dt class="label">{{ t('review.evidence.matched_skills') }}</dt><dd>{{ item.matched_skills | join(', ') }}</dd></div>{% endif %}
+    {% if item.matched_titles %}<div><dt class="label">{{ t('review.evidence.matched_titles') }}</dt><dd>{{ item.matched_titles | join(', ') }}</dd></div>{% endif %}
+    {% if item.llm_summary %}<div><dt class="label">{{ t('review.evidence.ai_explanation') }} ({{ item.llm_fit or 'n/a' }}, {{ item.llm_relevance if item.llm_relevance is not none else 'n/a' }})</dt><dd>{{ item.llm_summary }}</dd></div>{% endif %}
+    {% if item.job.salary %}<div><dt class="label">{{ t('review.evidence.salary') }}</dt><dd>{{ item.job.salary.min if item.job.salary.min is not none else '?' }}–{{ item.job.salary.max if item.job.salary.max is not none else '?' }} {{ item.job.salary.currency or '' }} / {{ item.job.salary.period or '' }}</dd></div>{% endif %}
   </dl>
   {% if item.job.caveats %}
   <ul class="muted">{% for caveat in item.job.caveats %}<li>{{ caveat }}</li>{% endfor %}</ul>
   {% endif %}
-  {% set apply_url = item.job.apply_url or item.job.url %}
+  {% set raw_apply_url = item.job.apply_url or item.job.url %}
+  {% set apply_url = safe_external_url(raw_apply_url) %}
   <p>
     {% if apply_url %}
       {% if item.job.link_kind == 'aggregator_redirect' %}<span class="warning-box">{{ t('review.apply.redirect_note') }}</span>
       {% elif item.job.link_kind == 'direct_ats' %}<span class="muted">{{ t('review.apply.direct_note') }}</span>
       {% else %}<span class="warning-box">{{ t('review.apply.unknown_note') }}</span>{% endif %}
       <a class="btn btn-secondary" href="{{ apply_url }}" target="_blank" rel="noopener noreferrer">{{ t('review.action.open_apply') }}</a>
+    {% elif raw_apply_url %}
+      <span class="warning-box">{{ t('review.apply.unknown_note') }}</span>
     {% else %}
       <span class="muted">{{ t('common.not_provided') }}</span>
     {% endif %}

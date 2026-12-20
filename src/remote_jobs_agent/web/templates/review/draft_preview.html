@@ -11,6 +11,7 @@
 <section class="panel warning-box">
   <strong>{{ t('review.draft.banner') }}</strong>
   {% if draft.generated_by == 'llm' %}<p>{{ t('review.draft.ai_banner') }}</p>{% endif %}
+  {% if draft.warning %}<p>{{ t(draft.warning) }}</p>{% endif %}
 </section>
 {% if draft.missing_inputs %}
 <section class="panel">

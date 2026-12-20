@@ -156,9 +156,12 @@ def validate_query_params(
     if "salary_min" in normalized:
         _check_int_query("salary_min", normalized["salary_min"], 0, 100_000_000)
     if "salary_currency" in normalized:
-        currency = normalized["salary_currency"]
+        currency = normalized["salary_currency"].upper()
         if len(currency) != 3 or not currency.isalpha():
             raise SourceNetworkError("invalid salary_currency parameter")
+        if capabilities.name == "freehire" and currency not in {"USD", "EUR", "GBP", "RUB"}:
+            raise SourceNetworkError("unsupported salary_currency parameter")
+        normalized["salary_currency"] = currency
     return normalized
 
 

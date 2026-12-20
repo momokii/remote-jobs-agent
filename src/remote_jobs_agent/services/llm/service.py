@@ -162,9 +162,11 @@ class AgentService:
             )
 
     @staticmethod
-    def _cache_key(purpose: str, payload: Any) -> str:
+    def _cache_key(account_id: str, purpose: str, payload: Any) -> str:
         canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-        return hashlib.sha256(f"{PINNED_MODEL}|{purpose}|{canonical}".encode()).hexdigest()
+        return hashlib.sha256(
+            f"{account_id}|{PINNED_MODEL}|{purpose}|{canonical}".encode()
+        ).hexdigest()
 
     def _cache_get(self, account_id: str, cache_key: str) -> Any | None:
         now = self.clock()
@@ -247,7 +249,7 @@ class AgentService:
             return None
         source = "freehire" if source not in {"freehire", "zeroghostjobs"} else source
         input_payload = {"source": source, "criteria": self._criteria_payload(profile.criteria)}
-        cache_key = self._cache_key("plan", input_payload)
+        cache_key = self._cache_key(account_id, "plan", input_payload)
         cached = self._cache_get(account_id, cache_key)
         if cached is not None:
             try:
@@ -373,7 +375,7 @@ class AgentService:
                 "criteria": self._criteria_payload(criteria),
                 "jobs": [self._job_payload(job) for job in batch],
             }
-            cache_key = self._cache_key("explain", input_payload)
+            cache_key = self._cache_key(account_id, "explain", input_payload)
             cached = self._cache_get(account_id, cache_key)
             if cached is not None:
                 try:

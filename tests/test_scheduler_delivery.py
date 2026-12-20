@@ -123,6 +123,11 @@ def test_digest_in_app_idempotent_and_isolation(env, owner, member) -> None:
         delivery.get_digest(member.id, profile.id, first.digest_id)
 
 
+def _public_resolver(host: str, port: int):
+    del host
+    return [(2, 1, 6, "", ("93.184.216.34", port))]
+
+
 def test_channel_config_encrypted_and_validation(env, owner) -> None:
     delivery = env.services.delivery
     assert delivery.get_channel_status(owner.id, "email").configured is False
@@ -194,6 +199,7 @@ def test_scheduled_outbox_delivery_retry_and_signature(env, owner) -> None:
         email_transport=email_transport,
         webhook_transport=webhook_transport,
         clock=lambda: AS_OF,
+        resolver=_public_resolver,
     )
     delivery.configure_channel(
         owner.id,
@@ -259,6 +265,7 @@ def test_outbox_failure_retry_backoff_and_max_attempts(env, owner) -> None:
         env.services.scan,
         webhook_transport=lambda *args: (_ for _ in ()).throw(DeliveryError("boom")),
         clock=lambda: AS_OF,
+        resolver=_public_resolver,
     )
     delivery.configure_channel(
         owner.id,
@@ -297,6 +304,7 @@ def test_send_test_rate_limit_and_private_host_block(env, owner) -> None:
         env.services.scan,
         email_transport=lambda *args: calls.append("email"),
         clock=lambda: AS_OF,
+        resolver=_public_resolver,
     )
     delivery.configure_channel(
         owner.id,
@@ -317,12 +325,31 @@ def test_send_test_rate_limit_and_private_host_block(env, owner) -> None:
     with pytest.raises(ValidationError):
         delivery.send_test(owner.id, "email")
 
+    def private_resolver(host: str, port: int):
+        del host
+        return [(2, 1, 6, "", ("127.0.0.1", port))]
+
+    blocked_delivery = DeliveryService(
+        env.services.db,
+        env.services.vault,
+        env.services.profiles,
+        env.services.scan,
+        resolver=private_resolver,
+        clock=lambda: AS_OF,
+    )
+    with pytest.raises(ValidationError):
+        blocked_delivery.configure_channel(
+            owner.id,
+            "webhook",
+            {"url": "https://hooks.example.test/digest", "secret": "webhook-secret-123456"},
+            enabled=True,
+        )
     private_delivery = DeliveryService(
         env.services.db,
         env.services.vault,
         env.services.profiles,
         env.services.scan,
-        resolver=lambda host, port: [(2, 1, 6, "", ("127.0.0.1", port))],
+        resolver=_public_resolver,
         clock=lambda: AS_OF,
     )
     private_delivery.configure_channel(
@@ -331,6 +358,7 @@ def test_send_test_rate_limit_and_private_host_block(env, owner) -> None:
         {"url": "https://hooks.example.test/digest", "secret": "webhook-secret-123456"},
         enabled=True,
     )
+    private_delivery._resolver = private_resolver
     with pytest.raises(DeliveryError) as excinfo:
         private_delivery.send_test(owner.id, "webhook")
     assert excinfo.value.code == "private_host_blocked"

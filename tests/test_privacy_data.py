@@ -120,6 +120,14 @@ def test_export_zip_contains_user_data_and_excludes_secrets(env, owner, member) 
         raw = archive.content_bytes
         assert b"$argon2id$" not in raw
         assert b"llm-secret-value" not in raw
+    with env.services.db.connect() as conn:
+        event = conn.execute(
+            "SELECT event_type, metadata_json FROM security_events "
+            "WHERE account_id = ? AND event_type = 'export_generated'",
+            (owner.id,),
+        ).fetchone()
+        assert event is not None
+        assert event["metadata_json"] == "{}"
 
 
 def test_delete_profile_and_account_with_cascades(env, owner, member) -> None:

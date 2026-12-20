@@ -219,6 +219,7 @@ def test_draft_deterministic_llm_encrypted_and_events(env, owner, member) -> Non
     env.services.drafts.agent = _StubAgent()  # type: ignore[assignment]
     llm_draft = drafts.generate(owner.id, profile.id, job_id, use_llm=True)
     assert llm_draft.generated_by == "llm"
+    assert llm_draft.warning is None
     assert "AI-generated suggestions — review required" in llm_draft.content_markdown
     assert "Suggested cover letter." in llm_draft.content_markdown
     assert "work_authorization" in llm_draft.missing_inputs
@@ -230,6 +231,10 @@ def test_draft_deterministic_llm_encrypted_and_events(env, owner, member) -> Non
     env.services.drafts.agent = _BrokenAgent()  # type: ignore[assignment]
     fallback = drafts.generate(owner.id, profile.id, job_id, use_llm=True)
     assert fallback.generated_by == "deterministic"
+    assert fallback.warning == "review.draft.llm_unavailable"
+    assert drafts.get_draft(owner.id, profile.id, fallback.draft_id).warning == (
+        "review.draft.llm_unavailable"
+    )
     events = env.services.inbox.list_tracker_events(owner.id, profile.id, page_query=PageQuery())
     assert events.total >= 3
     assert any(event.event_type == "draft_preview" for event in events.items)

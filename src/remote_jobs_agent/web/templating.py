@@ -51,6 +51,18 @@ def safe_next(next_url: str | None) -> str:
     return next_url
 
 
+def safe_external_url(url: object) -> str | None:
+    if not isinstance(url, str):
+        return None
+    candidate = url.strip()
+    if not candidate:
+        return None
+    parsed = urlsplit(candidate)
+    if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+        return None
+    return candidate
+
+
 def render_template(
     request: Request,
     name: str,
@@ -77,6 +89,7 @@ def render_template(
     base_context: dict[str, Any] = {
         "locale": locale,
         "locale_tag": locale_tag(locale),
+        "safe_external_url": safe_external_url,
         "t": translator.bind(locale),
         "translator": translator,
         "account": account,

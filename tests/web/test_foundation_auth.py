@@ -323,3 +323,14 @@ def test_invite_roles_and_cross_account_isolation(logged_in) -> None:
         )
         assert conflict.status_code == 409
         assert owner.id and "last owner" in conflict.text.lower()
+
+
+def test_safe_external_url_rejects_unsafe_schemes() -> None:
+    from remote_jobs_agent.web.templating import safe_external_url
+
+    assert safe_external_url("https://example.test/job") == "https://example.test/job"
+    assert safe_external_url("http://example.test/job") == "http://example.test/job"
+    assert safe_external_url("javascript:alert(1)") is None
+    assert safe_external_url("data:text/html,<script>") is None
+    assert safe_external_url("") is None
+    assert safe_external_url(None) is None

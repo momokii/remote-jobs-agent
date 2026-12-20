@@ -51,14 +51,14 @@
     </select>
   </div>
   <div class="field">
-    <label for="filter_order">{{ t('common.confirm') }}</label>
+    <label for="filter_order">{{ t('review.filter.order') }}</label>
     <select id="filter_order" name="order">
       <option value="asc" {% if query.order == 'asc' %}selected{% endif %}>↑</option>
       <option value="desc" {% if query.order == 'desc' %}selected{% endif %}>↓</option>
     </select>
   </div>
   <div class="field">
-    <label for="filter_per_page">per_page</label>
+    <label for="filter_per_page">{{ t('review.filter.per_page') }}</label>
     <select id="filter_per_page" name="per_page">
       {% for value in [20, 25, 50, 100] %}
       <option value="{{ value }}" {% if query.page_query.per_page == value %}selected{% endif %}>{{ value }}</option>

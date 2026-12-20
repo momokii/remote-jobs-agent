@@ -320,6 +320,11 @@ class ScanService:
                 "failed",
                 None,
             )
+        cached_body = self._cache_get(source, params, now)
+        if cached_body is not None:
+            result = self._cached_result(source, params, cached_body)
+            result.query["mode"] = "cache"
+            return result, "skipped_cache", None
         try:
             self.rate_limiter.consume(source, get_rate_limit_per_minute(source))
         except RateLimitError as exc:
@@ -334,11 +339,6 @@ class ScanService:
                 "rate_limited",
                 "rate_limited",
             )
-        cached_body = self._cache_get(source, params, now)
-        if cached_body is not None:
-            result = self._cached_result(source, params, cached_body)
-            result.query["mode"] = "cache"
-            return result, "skipped_cache", None
         try:
             if source == "freehire":
                 result = adapter.fetch_params(dict(params))
@@ -462,43 +462,23 @@ class ScanService:
                     ),
                 )
 
-    def start_scan(
+    def _fetch_sources(
         self,
+        run_id: str,
         account_id: str,
-        *,
-        profile_ids: list[str] | None = None,
-        trigger: str = "manual",
-        now: datetime | None = None,
-    ) -> ScanRunResult:
-        if trigger not in {"manual", "schedule"}:
-            raise ValidationError("invalid scan trigger")
-        current = now or self.clock()
-        profiles = self._select_profiles(account_id, profile_ids)
-        run_id = str(uuid.uuid4())
-        started_at = _iso(current)
-        with self.db.transaction(immediate=True) as conn:
-            conn.execute(
-                "INSERT INTO scan_runs(id, account_id, trigger, requested_profile_ids_json, "
-                "as_of, status, started_at, finished_at, warnings_json, error_code, created_at) "
-                "VALUES (?, ?, ?, ?, ?, 'running', ?, NULL, '[]', NULL, ?)",
-                (
-                    run_id,
-                    account_id,
-                    trigger,
-                    json.dumps([p.id for p in profiles]),
-                    started_at,
-                    started_at,
-                    started_at,
-                ),
-            )
-
+        profiles: list[Profile],
+        profile_queries: dict[str, tuple[dict[str, str], str]],
+        current: datetime,
+    ) -> tuple[
+        dict[str, FetchResult],
+        dict[str, tuple[FetchResult, str]],
+        set[str],
+        FetchResult | None,
+        bool,
+        str,
+        list[str],
+    ]:
         warnings: list[str] = []
-        profile_rows: dict[str, dict[str, Any]] = {}
-        profile_queries: dict[str, tuple[dict[str, str], str]] = {}
-        for profile in profiles:
-            params, query_source = self._freehire_query(account_id, profile)
-            profile_queries[profile.id] = (params, query_source)
-
         fetched_results: dict[str, FetchResult] = {}
         fetch_failed: set[str] = set()
         freehire_cache: dict[str, tuple[FetchResult, str]] = {}
@@ -557,8 +537,6 @@ class ScanService:
             if result.error:
                 warnings.append(result.error)
 
-        zero_result: FetchResult | None = None
-        zero_ok = False
         zero_params: dict[str, str] = {}
         zero_result, zero_status, zero_error = self._fetch(
             "zeroghostjobs", zero_params, profile=profiles[0], now=current
@@ -573,169 +551,290 @@ class ScanService:
             error_code=zero_error,
             now=current,
         )
-        if zero_result.ok:
-            zero_ok = True
-        else:
+        zero_ok = zero_result.ok
+        if not zero_ok:
             warnings.extend(zero_result.warnings)
             if zero_result.error:
                 warnings.append(zero_result.error)
+        return (
+            fetched_results,
+            freehire_cache,
+            freehire_budget_skipped,
+            zero_result,
+            zero_ok,
+            zero_status,
+            warnings,
+        )
 
+    @staticmethod
+    def _collect_profile_jobs(
+        key: str,
+        freehire_cache: dict[str, tuple[FetchResult, str]],
+        fetched_results: dict[str, FetchResult],
+        freehire_budget_skipped: set[str],
+        zero_result: FetchResult | None,
+        zero_ok: bool,
+        zero_status: str,
+    ) -> tuple[list[Job], list[str], list[str]]:
+        profile_warnings: list[str] = []
+        profile_jobs: list[Job] = []
+        source_states: list[str] = []
+        freehire_entry = freehire_cache.get(key)
+        if freehire_entry is not None:
+            result, fetch_status = freehire_entry
+            profile_jobs.extend(result.jobs)
+            profile_warnings.extend(result.warnings)
+            source_states.append(fetch_status)
+        else:
+            source_states.append("failed")
+            if key in freehire_budget_skipped:
+                profile_warnings.append("request_budget_exceeded")
+                profile_warnings.append("freehire request budget exceeded")
+            else:
+                failed = fetched_results.get(f"freehire:{key}")
+                profile_warnings.append(
+                    failed.error if failed and failed.error else "freehire fetch failed"
+                )
+        if zero_ok and zero_result is not None:
+            profile_jobs.extend(zero_result.jobs)
+            profile_warnings.extend(zero_result.warnings)
+            source_states.append(zero_status)
+        else:
+            source_states.append("failed")
+            profile_warnings.append(
+                zero_result.error
+                if zero_result and zero_result.error
+                else "zeroghostjobs fetch failed"
+            )
+        return profile_jobs, profile_warnings, source_states
+
+    def _record_empty_profile(
+        self,
+        account_id: str,
+        run_id: str,
+        profile: Profile,
+        query_source: str,
+        source_states: list[str],
+        profile_warnings: list[str],
+    ) -> dict[str, Any]:
+        succeeded_states = [
+            state for state in source_states if state in {"succeeded", "skipped_cache"}
+        ]
+        if not succeeded_states:
+            profile_status = "failed"
+        elif len(succeeded_states) == len(source_states):
+            profile_status = "succeeded"
+        else:
+            profile_status = "partial"
+        stats: dict[str, int] = {}
+        profile_warnings_json = list(dict.fromkeys(profile_warnings))
+        with self.db.transaction(immediate=True) as conn:
+            conn.execute(
+                "INSERT INTO scan_run_profiles(run_id, account_id, profile_id, "
+                "query_source, stats_json, warnings_json, status) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    run_id,
+                    account_id,
+                    profile.id,
+                    query_source,
+                    "{}",
+                    json.dumps(profile_warnings_json, ensure_ascii=False),
+                    profile_status,
+                ),
+            )
+        return {
+            "status": profile_status,
+            "stats": stats,
+            "warnings": profile_warnings_json,
+        }
+
+    def _explain_matches(
+        self,
+        account_id: str,
+        profile: Profile,
+        run_id: str,
+        jobs: list[Job],
+        profile_warnings: list[str],
+    ) -> dict[str, Any]:
+        insights: dict[str, Any] = {}
+        if self.agent is None or not profile.llm_settings.get("enabled") or not jobs:
+            return insights
+        try:
+            status = self.agent.is_available(account_id)
+            if not status.available:
+                profile_warnings.append("llm_fallback")
+            else:
+                insights = self.agent.explain_matches(
+                    account_id,
+                    profile.id,
+                    run_id=run_id,
+                    jobs=jobs,
+                    criteria=profile.criteria,
+                )
+        except Exception:
+            logger.warning("llm explanation failed for profile %s", profile.id)
+            insights = {}
+            profile_warnings.append("llm_fallback")
+        return insights
+
+    def _record_matched_profile(
+        self,
+        account_id: str,
+        run_id: str,
+        profile: Profile,
+        query_source: str,
+        unique_jobs: dict[str, Job],
+        source_states: list[str],
+        profile_warnings: list[str],
+        current: datetime,
+    ) -> dict[str, Any]:
+        self._upsert_jobs(list(unique_jobs.values()), current)
+        pipeline_result: PipelineResult = run_pipeline(
+            list(unique_jobs.values()), profile.criteria, as_of=current
+        )
+        insights = self._explain_matches(
+            account_id, profile, run_id, pipeline_result.jobs, profile_warnings
+        )
+        entries = list(enumerate(pipeline_result.jobs))
+        if profile.llm_settings.get("ranking_enabled") and insights:
+            entries.sort(
+                key=lambda item: (
+                    -(insights[item[1].id].relevance if item[1].id in insights else 0),
+                    item[0],
+                )
+            )
+        created_at = _iso(current)
+        with self.db.transaction(immediate=True) as conn:
+            for rank, (_index, job) in enumerate(entries, start=1):
+                matched_skills, matched_titles = _matched_fields(job, profile.criteria)
+                insight = insights.get(job.id)
+                conn.execute(
+                    "INSERT INTO profile_matches(run_id, profile_id, account_id, job_id, "
+                    "rank, flags_json, matched_skills_json, matched_titles_json, llm_fit, "
+                    "llm_relevance, llm_summary, created_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        run_id,
+                        profile.id,
+                        account_id,
+                        job.id,
+                        rank,
+                        json.dumps(job.flags, ensure_ascii=False),
+                        json.dumps(matched_skills, ensure_ascii=False),
+                        json.dumps(matched_titles, ensure_ascii=False),
+                        insight.fit if insight else None,
+                        insight.relevance if insight else None,
+                        insight.summary if insight else None,
+                        created_at,
+                    ),
+                )
+            if all(state in {"succeeded", "skipped_cache"} for state in source_states):
+                profile_status = "succeeded"
+            elif any(state in {"succeeded", "skipped_cache"} for state in source_states):
+                profile_status = "partial"
+            else:
+                profile_status = "failed"
+            stats = dict(pipeline_result.stats)
+            profile_warnings_json = list(dict.fromkeys(profile_warnings))
+            conn.execute(
+                "INSERT INTO scan_run_profiles(run_id, account_id, profile_id, query_source, "
+                "stats_json, warnings_json, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    run_id,
+                    account_id,
+                    profile.id,
+                    query_source,
+                    json.dumps(stats, ensure_ascii=False),
+                    json.dumps(profile_warnings_json, ensure_ascii=False),
+                    profile_status,
+                ),
+            )
+        return {
+            "status": profile_status,
+            "stats": stats,
+            "warnings": profile_warnings_json,
+        }
+
+    def start_scan(
+        self,
+        account_id: str,
+        *,
+        profile_ids: list[str] | None = None,
+        trigger: str = "manual",
+        now: datetime | None = None,
+    ) -> ScanRunResult:
+        if trigger not in {"manual", "schedule"}:
+            raise ValidationError("invalid scan trigger")
+        current = now or self.clock()
+        profiles = self._select_profiles(account_id, profile_ids)
+        run_id = str(uuid.uuid4())
+        started_at = _iso(current)
+        with self.db.transaction(immediate=True) as conn:
+            conn.execute(
+                "INSERT INTO scan_runs(id, account_id, trigger, requested_profile_ids_json, "
+                "as_of, status, started_at, finished_at, warnings_json, error_code, created_at) "
+                "VALUES (?, ?, ?, ?, ?, 'running', ?, NULL, '[]', NULL, ?)",
+                (
+                    run_id,
+                    account_id,
+                    trigger,
+                    json.dumps([p.id for p in profiles]),
+                    started_at,
+                    started_at,
+                    started_at,
+                ),
+            )
+
+        profile_queries = {
+            profile.id: self._freehire_query(account_id, profile) for profile in profiles
+        }
+        (
+            fetched_results,
+            freehire_cache,
+            freehire_budget_skipped,
+            zero_result,
+            zero_ok,
+            zero_status,
+            warnings,
+        ) = self._fetch_sources(run_id, account_id, profiles, profile_queries, current)
+
+        profile_rows: dict[str, dict[str, Any]] = {}
         for profile in profiles:
             params, query_source = profile_queries[profile.id]
             key = query_hash("freehire", params)
-            freehire_entry = freehire_cache.get(key)
-            profile_warnings: list[str] = []
-            profile_jobs: list[Job] = []
-            source_states: list[str] = []
-            if freehire_entry is not None:
-                result, fetch_status = freehire_entry
-                profile_jobs.extend(result.jobs)
-                profile_warnings.extend(result.warnings)
-                source_states.append(fetch_status)
-            else:
-                source_states.append("failed")
-                if key in freehire_budget_skipped:
-                    profile_warnings.append("request_budget_exceeded")
-                    profile_warnings.append("freehire request budget exceeded")
-                else:
-                    failed = fetched_results.get(f"freehire:{key}")
-                    profile_warnings.append(
-                        failed.error if failed and failed.error else "freehire fetch failed"
-                    )
-            if zero_ok and zero_result is not None:
-                profile_jobs.extend(zero_result.jobs)
-                profile_warnings.extend(zero_result.warnings)
-                source_states.append(zero_status)
-            else:
-                source_states.append("failed")
-                profile_warnings.append(
-                    zero_result.error
-                    if zero_result and zero_result.error
-                    else "zeroghostjobs fetch failed"
-                )
+            profile_jobs, profile_warnings, source_states = self._collect_profile_jobs(
+                key,
+                freehire_cache,
+                fetched_results,
+                freehire_budget_skipped,
+                zero_result,
+                zero_ok,
+                zero_status,
+            )
             unique_jobs: dict[str, Job] = {}
             for job in profile_jobs:
                 unique_jobs.setdefault(job.id, job)
             if not unique_jobs:
-                succeeded_states = [
-                    state for state in source_states if state in {"succeeded", "skipped_cache"}
-                ]
-                if not succeeded_states:
-                    profile_status = "failed"
-                elif len(succeeded_states) == len(source_states):
-                    profile_status = "succeeded"
-                else:
-                    profile_status = "partial"
-                stats: dict[str, int] = {}
-                profile_warnings_json = list(dict.fromkeys(profile_warnings))
-                with self.db.transaction(immediate=True) as conn:
-                    conn.execute(
-                        "INSERT INTO scan_run_profiles(run_id, account_id, profile_id, "
-                        "query_source, stats_json, warnings_json, status) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                        (
-                            run_id,
-                            account_id,
-                            profile.id,
-                            query_source,
-                            "{}",
-                            json.dumps(profile_warnings_json, ensure_ascii=False),
-                            profile_status,
-                        ),
-                    )
-                profile_rows[profile.id] = {
-                    "status": profile_status,
-                    "stats": stats,
-                    "warnings": profile_warnings_json,
-                }
+                profile_rows[profile.id] = self._record_empty_profile(
+                    account_id,
+                    run_id,
+                    profile,
+                    query_source,
+                    source_states,
+                    profile_warnings,
+                )
                 continue
-
-            self._upsert_jobs(list(unique_jobs.values()), current)
-            pipeline_result: PipelineResult = run_pipeline(
-                list(unique_jobs.values()), profile.criteria, as_of=current
+            profile_rows[profile.id] = self._record_matched_profile(
+                account_id,
+                run_id,
+                profile,
+                query_source,
+                unique_jobs,
+                source_states,
+                profile_warnings,
+                current,
             )
-            insights: dict[str, Any] = {}
-            if (
-                self.agent is not None
-                and profile.llm_settings.get("enabled")
-                and pipeline_result.jobs
-            ):
-                try:
-                    status = self.agent.is_available(account_id)
-                    if not status.available:
-                        profile_warnings.append("llm_fallback")
-                    else:
-                        insights = self.agent.explain_matches(
-                            account_id,
-                            profile.id,
-                            run_id=run_id,
-                            jobs=pipeline_result.jobs,
-                            criteria=profile.criteria,
-                        )
-                except Exception:
-                    logger.warning("llm explanation failed for profile %s", profile.id)
-                    insights = {}
-                    profile_warnings.append("llm_fallback")
-
-            entries = list(enumerate(pipeline_result.jobs))
-            if profile.llm_settings.get("ranking_enabled") and insights:
-                entries.sort(
-                    key=lambda item: (
-                        -(insights[item[1].id].relevance if item[1].id in insights else 0),
-                        item[0],
-                    )
-                )
-            created_at = _iso(current)
-            with self.db.transaction(immediate=True) as conn:
-                for rank, (_index, job) in enumerate(entries, start=1):
-                    matched_skills, matched_titles = _matched_fields(job, profile.criteria)
-                    insight = insights.get(job.id)
-                    conn.execute(
-                        "INSERT INTO profile_matches(run_id, profile_id, account_id, job_id, "
-                        "rank, flags_json, matched_skills_json, matched_titles_json, llm_fit, "
-                        "llm_relevance, llm_summary, created_at) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        (
-                            run_id,
-                            profile.id,
-                            account_id,
-                            job.id,
-                            rank,
-                            json.dumps(job.flags, ensure_ascii=False),
-                            json.dumps(matched_skills, ensure_ascii=False),
-                            json.dumps(matched_titles, ensure_ascii=False),
-                            insight.fit if insight else None,
-                            insight.relevance if insight else None,
-                            insight.summary if insight else None,
-                            created_at,
-                        ),
-                    )
-                if all(state in {"succeeded", "skipped_cache"} for state in source_states):
-                    profile_status = "succeeded"
-                elif any(state in {"succeeded", "skipped_cache"} for state in source_states):
-                    profile_status = "partial"
-                else:
-                    profile_status = "failed"
-                stats = dict(pipeline_result.stats)
-                profile_warnings_json = list(dict.fromkeys(profile_warnings))
-                conn.execute(
-                    "INSERT INTO scan_run_profiles(run_id, account_id, profile_id, query_source, "
-                    "stats_json, warnings_json, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (
-                        run_id,
-                        account_id,
-                        profile.id,
-                        query_source,
-                        json.dumps(stats, ensure_ascii=False),
-                        json.dumps(profile_warnings_json, ensure_ascii=False),
-                        profile_status,
-                    ),
-                )
-            profile_rows[profile.id] = {
-                "status": profile_status,
-                "stats": stats,
-                "warnings": profile_warnings_json,
-            }
 
         statuses = [row["status"] for row in profile_rows.values()]
         if statuses and all(status == "failed" for status in statuses):

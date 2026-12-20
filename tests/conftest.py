@@ -14,6 +14,8 @@ from remote_jobs_agent.web.config import Settings
 def env(tmp_path):
     settings = Settings(data_dir=tmp_path / "data", scheduler_enabled=False)
     services = build_services(settings)
+    # Test-only DNS resolver: deterministic public address for example.test hosts.
+    services.delivery._resolver = lambda host, port: [(2, 1, 6, "", ("93.184.216.34", port))]
     return SimpleNamespace(settings=settings, services=services, tmp_path=tmp_path)
 
 

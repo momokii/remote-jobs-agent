@@ -675,6 +675,12 @@ class ExportService:
         content = buffer.getvalue()
         if len(content) > MAX_EXPORT_BYTES:
             raise ValidationError("export exceeds 100 MiB limit")
+        with self.db.transaction(immediate=True) as conn:
+            conn.execute(
+                "INSERT INTO security_events(id, account_id, event_type, metadata_json, "
+                "created_at) VALUES (?, ?, 'export_generated', '{}', ?)",
+                (str(uuid.uuid4()), account_id, _iso(current)),
+            )
         filename = f"rja-export-{current.strftime('%Y%m%dT%H%M%SZ')}.zip"
         return ExportArchive(filename=filename, content_bytes=content, manifest=manifest)
 

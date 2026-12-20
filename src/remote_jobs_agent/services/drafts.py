@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from remote_jobs_agent.errors import NotFoundError
+from remote_jobs_agent.errors import NotFoundError, ValidationError
 from remote_jobs_agent.report import PROFILE_FIELD_LABELS, render_draft_packet
 from remote_jobs_agent.services.llm import AgentService
 from remote_jobs_agent.services.llm.schemas import DraftSuggestion
@@ -30,6 +30,7 @@ class DraftResult:
     review_required: bool
     content_markdown: str
     missing_inputs: list[str]
+    warning: str | None = None
 
 
 @dataclass(frozen=True)
@@ -130,19 +131,26 @@ class DraftService:
         )
         generated_by = "deterministic"
         suggestion: DraftSuggestion | None = None
-        if (
-            use_llm
-            and self.agent is not None
-            and profile.llm_settings.get("enabled")
-            and profile.llm_settings.get("allow_profile_data")
-        ):
-            try:
-                suggestion = self.agent.suggest_draft(account_id, profile_id, job=job)
-            except Exception:
-                suggestion = None
-            if suggestion is not None:
-                content = content + "\n" + _format_ai_section(suggestion)
-                generated_by = "llm"
+        warning: str | None = None
+        if use_llm:
+            if (
+                self.agent is None
+                or not profile.llm_settings.get("enabled")
+                or not profile.llm_settings.get("allow_profile_data")
+            ):
+                warning = "review.draft.no_llm"
+            else:
+                try:
+                    suggestion = self.agent.suggest_draft(account_id, profile_id, job=job)
+                except Exception:
+                    suggestion = None
+                if suggestion is not None:
+                    content = content + "\n" + _format_ai_section(suggestion)
+                    generated_by = "llm"
+                else:
+                    warning = "review.draft.llm_unavailable"
+        if len(content.encode("utf-8")) > 64 * 1024:
+            raise ValidationError("draft content is too large")
         missing = _missing_inputs(profile.profile_data, suggestion)
         draft_id = str(uuid.uuid4())
         ciphertext = self.vault.encrypt_field(account_id, "draft.content", draft_id, content)
@@ -150,8 +158,18 @@ class DraftService:
         with self.db.transaction(immediate=True) as conn:
             conn.execute(
                 "INSERT INTO draft_packets(id, account_id, profile_id, job_id, generated_by, "
-                "review_required, content_ciphertext, created_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?)",
-                (draft_id, account_id, profile_id, job_id, generated_by, ciphertext, created_at),
+                "review_required, content_ciphertext, warning_code, created_at) "
+                "VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)",
+                (
+                    draft_id,
+                    account_id,
+                    profile_id,
+                    job_id,
+                    generated_by,
+                    ciphertext,
+                    warning,
+                    created_at,
+                ),
             )
             state = conn.execute(
                 "SELECT status FROM profile_job_state WHERE profile_id = ? AND job_id = ?",
@@ -190,6 +208,7 @@ class DraftService:
             review_required=True,
             content_markdown=content,
             missing_inputs=missing,
+            warning=warning,
         )
 
     def get_draft(self, account_id: str, profile_id: str, draft_id: str) -> DraftResult:
@@ -212,6 +231,7 @@ class DraftService:
             review_required=bool(row["review_required"]),
             content_markdown=content,
             missing_inputs=_missing_inputs(profile.profile_data, None),
+            warning=row["warning_code"],
         )
 
     def list_drafts(

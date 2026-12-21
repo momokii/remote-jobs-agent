@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -54,6 +54,7 @@ from remote_jobs_agent.web.templating import render_template, safe_next
 
 logger = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).parent / "static"
+IMAGE_DIR = STATIC_DIR / "img"
 
 
 @dataclass
@@ -200,6 +201,22 @@ def create_app(settings: Settings | None = None, *, services: Services | None = 
     )
     if STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon_ico() -> FileResponse:
+        return FileResponse(IMAGE_DIR / "favicon.ico", media_type="image/x-icon")
+
+    @app.get("/favicon.svg", include_in_schema=False)
+    def favicon_svg() -> FileResponse:
+        return FileResponse(IMAGE_DIR / "favicon.svg", media_type="image/svg+xml")
+
+    @app.get("/favicon-32.png", include_in_schema=False)
+    def favicon_png() -> FileResponse:
+        return FileResponse(IMAGE_DIR / "favicon-32.png", media_type="image/png")
+
+    @app.get("/apple-touch-icon.png", include_in_schema=False)
+    def apple_touch_icon() -> FileResponse:
+        return FileResponse(IMAGE_DIR / "apple-touch-icon.png", media_type="image/png")
 
     @app.exception_handler(RedirectToLogin)
     async def redirect_login_handler(request: Request, exc: RedirectToLogin) -> RedirectResponse:

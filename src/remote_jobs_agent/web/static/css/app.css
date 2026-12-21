@@ -177,12 +177,34 @@ button:disabled,
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   font-family: var(--font-display);
   font-weight: 600;
   font-size: var(--text-lg);
   color: var(--color-ink);
   text-decoration: none;
   margin-right: auto;
+  line-height: 1;
+}
+
+.brand-mark {
+  display: block;
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+.brand-word {
+  letter-spacing: -0.01em;
+}
+
+@media (max-width: 420px) {
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+  }
 }
 
 .site-nav {

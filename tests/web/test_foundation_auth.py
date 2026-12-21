@@ -438,3 +438,62 @@ def test_static_error_messages_have_bilingual_catalog_entries() -> None:
         catalog = json.loads((package / "web" / "i18n" / f"{lang}.json").read_text())
         missing = sorted(message for message in messages if message not in catalog)
         assert missing == [], f"{lang}.json missing error messages: {missing}"
+
+
+def test_brand_logo_assets_favicon_and_header_lockup(app_env) -> None:
+    import struct
+    import xml.etree.ElementTree as ET
+
+    from remote_jobs_agent.web.templating import TEMPLATES_DIR
+
+    page = app_env.client.get("/setup")
+    assert page.status_code == 200
+    html = page.text
+    assert '<link rel="icon" href="/static/img/favicon.ico" sizes="any">' in html
+    assert '<link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">' in html
+    assert (
+        '<link rel="icon" href="/static/img/favicon-32.png" type="image/png" sizes="32x32">' in html
+    )
+    assert '<link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">' in html
+    assert (
+        'class="brand-mark" src="/static/img/logo-mark.svg" alt="" width="32" height="32"' in html
+    )
+
+    base = TEMPLATES_DIR.parent / "static" / "img"
+    for name in ("logo-mark.svg", "favicon.svg"):
+        tree = ET.parse(base / name)
+        root = tree.getroot()
+        assert root.tag.endswith("svg")
+        assert root.attrib["viewBox"] == "0 0 64 64"
+        raw = (base / name).read_text(encoding="utf-8")
+        assert "<script" not in raw and "href=" not in raw
+        assert "#17262A" in raw and "#EDF2F0" in raw and "#A76B2B" in raw
+
+    assert (
+        app_env.client.get("/static/img/logo-mark.svg")
+        .headers["content-type"]
+        .startswith("image/svg+xml")
+    )
+    ico = base / "favicon.ico"
+    assert ico.read_bytes()[:4] == b"\x00\x00\x01\x00"
+    png32 = (base / "favicon-32.png").read_bytes()
+    assert png32[:8] == b"\x89PNG\r\n\x1a\n"
+    width, height = struct.unpack(">II", png32[16:24])
+    assert (width, height) == (32, 32)
+    touch = (base / "apple-touch-icon.png").read_bytes()
+    assert touch[:8] == b"\x89PNG\r\n\x1a\n"
+    width, height = struct.unpack(">II", touch[16:24])
+    assert (width, height) == (180, 180)
+    for path, expected_type in (
+        ("/static/img/favicon.svg", "image/svg+xml"),
+        ("/static/img/favicon.ico", "image/"),
+        ("/static/img/favicon-32.png", "image/png"),
+        ("/static/img/apple-touch-icon.png", "image/png"),
+        ("/favicon.ico", "image/"),
+        ("/favicon.svg", "image/svg+xml"),
+        ("/favicon-32.png", "image/png"),
+        ("/apple-touch-icon.png", "image/png"),
+    ):
+        response = app_env.client.get(path)
+        assert response.status_code == 200, path
+        assert response.headers["content-type"].startswith(expected_type), path

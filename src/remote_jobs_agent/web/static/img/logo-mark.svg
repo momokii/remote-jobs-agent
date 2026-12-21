@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="rja-mark-title rja-mark-desc">
+  <title id="rja-mark-title">remote-jobs-agent route mark</title>
+  <desc id="rja-mark-desc">An ink tile with a cream route that bends upward to an ochre waypoint.</desc>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#17262A"/>
+  <path d="M17 45 H29 Q34 45 34 40 V30 Q34 25 39 25 H43" fill="none" stroke="#EDF2F0" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="17" cy="45" r="4.5" fill="#EDF2F0"/>
+  <circle cx="46" cy="25" r="6.5" fill="#A76B2B"/>
+  <circle cx="46" cy="25" r="2.4" fill="#FBFDFC"/>
+</svg>

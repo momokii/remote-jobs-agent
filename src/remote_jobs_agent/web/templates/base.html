@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ t('app.name') }}{% endblock %}</title>
+  <link rel="icon" href="/static/img/favicon.ico" sizes="any">
+  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/img/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
   <link rel="stylesheet" href="/static/css/tokens.css">
   <link rel="stylesheet" href="/static/css/app.css">
   <script src="/static/js/app.js" defer></script>
@@ -12,7 +16,10 @@
   <a class="skip-link" href="#main">{{ t('nav.skip') }}</a>
   <header class="site-header">
     <div class="site-header-inner">
-      <a class="brand" href="{{ '/' if account else '/login' }}">{{ t('app.name') }}</a>
+      <a class="brand" href="/">
+        <img class="brand-mark" src="/static/img/logo-mark.svg" alt="" width="32" height="32">
+        <span class="brand-word">{{ t('app.name') }}</span>
+      </a>
       {% if account %}
       <nav class="site-nav" aria-label="{{ t('nav.dashboard') }}">
         <a href="/" {% if current_path == '/' %}aria-current="page"{% endif %}>{{ t('nav.dashboard') }}</a>

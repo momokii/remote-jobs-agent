@@ -94,6 +94,9 @@ uv run remote-jobs-agent maintenance --once --data-dir data/  # run retention cl
   controls, consent status/withdrawal, password-confirmed export ZIP (excludes password hashes,
   session tokens, CSRF tokens, secrets, keys, caches, other accounts), and password-confirmed
   account deletion. Logs are filtered to redact secrets/PII; no telemetry/cloud sync default.
+- **Brand & logo:** original "Waypoint" route mark (`web/static/img/logo-mark.svg`) with a
+  header lockup and complete browser-tab assets (`favicon.svg`, multi-size `favicon.ico`,
+  `favicon-32.png`, `apple-touch-icon.png`), documented in [`docs/brand.md`](docs/brand.md).
 - **UI:** bilingual `en`/`id` with English fallback, design tokens/CSS, responsive local pages,
   clean fork of `web-design-guidelines` rules (semantic HTML, focus-visible, labels, pagination
   `aria-current`, reduced motion, no inline JS/CSS, no submit/apply controls). Static assets are

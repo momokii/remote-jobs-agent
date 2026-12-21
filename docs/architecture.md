@@ -43,6 +43,7 @@ criteria.json ──► criteria.py (validate/normalize)
 | `report.py` | Markdown/JSON shortlist and application review packet; `MISSING — user input required` placeholders | Hide caveats/sample limits, invent answers, submit |
 | `cli.py` | Commands: `validate-criteria`, `search`, `preview-draft`; fixture/offline options | Network in default tests; submit; create accounts |
 | `web/presentation.py` | User-facing flag dictionary (`FLAG_PRESENTATION`), ordered review route (`FLOW_STEPS`), page flag collection, dashboard next-action selection | Change pipeline/source semantics; hide raw flag codes/caveats |
+| `web/static/img/*` | Self-hosted Waypoint logo mark, SVG/ICO/PNG favicons, Apple touch icon; wired in `base.html` header lockup | Use CDN/external assets; inline styles/scripts; hardcode a second palette |
 | `web/templates/partials/flow_rail.html`, `flag_legend.html` | Render the ordered review route and page-level badge explanations | Require JS for basic flow clarity; add apply/submit controls |
 
 ## Data ownership and boundaries

@@ -172,6 +172,11 @@ def create_app(settings: Settings | None = None) -> FastAPI: ...
 > `partials/flow_rail.html` (ordered review route with `aria-current="step"`) and
 > `partials/flag_legend.html` (page-level badge dictionary) rendered using
 > `web/presentation.py`; see that delta for acceptance criteria.
+>
+> **Brand delta (implemented 2026-12-21):** `static/img/` carries the Waypoint
+> logo mark + favicon SVG/ICO/PNG/Apple touch icon; `base.html` links favicons
+> and renders the mark beside the wordmark (`alt=""`, wordmark supplies the
+> name); see `docs/brand.md` and `docs/research/logo-identity-2026-12-21.md`.
 
 - Token CSS persis dari plan §3.2: `--color-ink #17262A`, `--color-mist #EDF2F0`, `--color-surface #FBFDFC`, `--color-petrol #1F5C63`, `--color-ochre #A76B2B`, `--color-madder #8E3B46`, plus derived `--color-line #C5D3CE`, `--color-muted #5A6B6F`; tipografi `--font-display: "Bricolage Grotesque", ...`, `--font-body: "IBM Plex Sans", ...`, `--font-mono: "IBM Plex Mono", ...`; spacing scale 4/8/12/16/24/32/48/64; radius `2px` tag, `6px` kontrol, `10px` panel/overlay; focus ring `2px solid var(--color-petrol)` offset `2px`.
 - Tidak ada gradient dekoratif/shadow-heavy; tidak ada style inline di template; warna/ukuran memakai token.

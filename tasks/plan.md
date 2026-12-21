@@ -108,3 +108,14 @@ Spec: `spec/SPEC-ui-flow-clarity.md`; design plan:
   orientation, scan stats summary, tracker status guide, dashboard contextual next actions
 - [x] Bilingual `en`/`id` copy parity; docs check tests; UI-flow integration tests
 - [x] `uv run ruff check .` + `uv run pytest` green; no submission path or secrets added
+
+## Brand & logo — Waypoint mark + tab icon (DONE)
+
+Docs: `docs/brand.md`, research: `docs/research/logo-identity-2026-12-21.md`.
+
+- [x] Original Waypoint mark: ink tile + mist route + ochre waypoint; palette from tokens
+- [x] Header lockup beside wordmark (`alt=""`, accessible name from text)
+- [x] Browser-tab assets: `favicon.svg`, multi-size `favicon.ico`, `favicon-32.png`,
+  `apple-touch-icon.png`; wired in `base.html` with CSP-compatible self-hosted paths
+- [x] Tests for links/lockup/SVG validity/palette/raster signatures/dimensions/serving
+- [x] Docs updated (brand guide, README, architecture, foundation spec, this plan)

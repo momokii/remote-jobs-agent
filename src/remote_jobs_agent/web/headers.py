@@ -14,6 +14,7 @@ CSP_HEADER = (
     "form-action 'self'"
 )
 MAX_BODY_BYTES = 6 * 1024 * 1024
+PUBLIC_ICON_PATHS = {"/favicon.ico", "/favicon.svg", "/favicon-32.png", "/apple-touch-icon.png"}
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
@@ -55,7 +56,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
         )
         path = request.url.path
-        if not path.startswith("/static/"):
+        if not path.startswith("/static/") and path not in PUBLIC_ICON_PATHS:
             response.headers.setdefault("Cache-Control", "no-store")
         secure_request = (
             request.url.scheme == "https"

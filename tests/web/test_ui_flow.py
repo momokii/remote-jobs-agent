@@ -119,6 +119,7 @@ def test_dashboard_inbox_evidence_and_tracker_explain_flow_and_flags(logged_in) 
 
     dashboard = client.get("/")
     assert "Review " in dashboard.text and "matches" in dashboard.text
+    assert 'class="brand" href="/"' in dashboard.text
 
     inbox = client.get(f"/profiles/{profile_id}/inbox")
     assert inbox.status_code == 200

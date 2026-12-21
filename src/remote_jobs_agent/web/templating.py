@@ -15,6 +15,7 @@ from remote_jobs_agent.web.pagination import page_window
 from remote_jobs_agent.web.presentation import flag_info, present_flags
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
+ASSET_VERSION = "1"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 
@@ -99,6 +100,7 @@ def render_template(
         "safe_external_url": safe_external_url,
         "t": translator.bind(locale),
         "translator": translator,
+        "asset_version": ASSET_VERSION,
         "flag_info": flag_info,
         "present_flags": present_flags,
         "account": account,

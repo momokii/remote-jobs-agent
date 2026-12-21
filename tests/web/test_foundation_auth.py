@@ -441,6 +441,7 @@ def test_static_error_messages_have_bilingual_catalog_entries() -> None:
 
 
 def test_brand_logo_assets_favicon_and_header_lockup(app_env) -> None:
+    import re
     import struct
     import xml.etree.ElementTree as ET
 
@@ -449,17 +450,39 @@ def test_brand_logo_assets_favicon_and_header_lockup(app_env) -> None:
     page = app_env.client.get("/setup")
     assert page.status_code == 200
     html = page.text
-    assert '<link rel="icon" href="/static/img/favicon.ico" sizes="any">' in html
-    assert '<link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">' in html
     assert (
-        '<link rel="icon" href="/static/img/favicon-32.png" type="image/png" sizes="32x32">' in html
+        '<link rel="icon" href="/static/img/favicon.svg?v=1" type="image/svg+xml" sizes="any">'
+        in html
     )
-    assert '<link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">' in html
     assert (
-        'class="brand-mark" src="/static/img/logo-mark.svg" alt="" width="32" height="32"' in html
+        '<link rel="icon" href="/static/img/favicon.ico?v=1" sizes="16x16 32x32 48x48 64x64">'
+        in html
     )
+    assert (
+        '<link rel="icon" href="/static/img/favicon-32.png?v=1" type="image/png" sizes="32x32">'
+        in html
+    )
+    assert '<link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png?v=1">' in html
+    assert 'sizes="any">' not in html.replace('type="image/svg+xml" sizes="any">', "")
+    brand_match = re.search(
+        r'<a class="brand" href="([^"]+)">\s*<img class="brand-mark"[^>]*>\s*'
+        r'<span class="brand-word">([^<]+)</span>',
+        html,
+    )
+    assert brand_match is not None
+    assert brand_match.group(1) == "/login"  # logged-out contextual target
+    assert brand_match.group(2) == "remote-jobs-agent"
+    assert (
+        '<img class="brand-mark" src="/static/img/logo-mark.svg" alt="" width="32" height="32">'
+        in html
+    )
+    assert "aria-label" not in brand_match.group(0)
 
     base = TEMPLATES_DIR.parent / "static" / "img"
+    css = (TEMPLATES_DIR.parent / "static" / "css" / "app.css").read_text(encoding="utf-8")
+    brand_block = re.search(r"\.brand \{([^}]+)\}", css)
+    assert brand_block is not None and "min-height: 40px" in brand_block.group(1)
+
     for name in ("logo-mark.svg", "favicon.svg"):
         tree = ET.parse(base / name)
         root = tree.getroot()
@@ -469,13 +492,17 @@ def test_brand_logo_assets_favicon_and_header_lockup(app_env) -> None:
         assert "<script" not in raw and "href=" not in raw
         assert "#17262A" in raw and "#EDF2F0" in raw and "#A76B2B" in raw
 
-    assert (
-        app_env.client.get("/static/img/logo-mark.svg")
-        .headers["content-type"]
-        .startswith("image/svg+xml")
-    )
-    ico = base / "favicon.ico"
-    assert ico.read_bytes()[:4] == b"\x00\x00\x01\x00"
+    ico_bytes = (base / "favicon.ico").read_bytes()
+    assert ico_bytes[:4] == b"\x00\x00\x01\x00"
+    frame_count = struct.unpack("<H", ico_bytes[4:6])[0]
+    frames = set()
+    for index in range(frame_count):
+        entry = ico_bytes[6 + 16 * index : 22 + 16 * index]
+        width = entry[0] or 256
+        height = entry[1] or 256
+        frames.add((width, height))
+    assert {(16, 16), (32, 32), (48, 48), (64, 64)} <= frames
+
     png32 = (base / "favicon-32.png").read_bytes()
     assert png32[:8] == b"\x89PNG\r\n\x1a\n"
     width, height = struct.unpack(">II", png32[16:24])
@@ -484,11 +511,14 @@ def test_brand_logo_assets_favicon_and_header_lockup(app_env) -> None:
     assert touch[:8] == b"\x89PNG\r\n\x1a\n"
     width, height = struct.unpack(">II", touch[16:24])
     assert (width, height) == (180, 180)
+    assert touch[25] == 2  # RGB (no alpha): opaque full-bleed for iOS masking
+
     for path, expected_type in (
-        ("/static/img/favicon.svg", "image/svg+xml"),
-        ("/static/img/favicon.ico", "image/"),
-        ("/static/img/favicon-32.png", "image/png"),
-        ("/static/img/apple-touch-icon.png", "image/png"),
+        ("/static/img/logo-mark.svg", "image/svg+xml"),
+        ("/static/img/favicon.svg?v=1", "image/svg+xml"),
+        ("/static/img/favicon.ico?v=1", "image/"),
+        ("/static/img/favicon-32.png?v=1", "image/png"),
+        ("/static/img/apple-touch-icon.png?v=1", "image/png"),
         ("/favicon.ico", "image/"),
         ("/favicon.svg", "image/svg+xml"),
         ("/favicon-32.png", "image/png"),
@@ -497,3 +527,7 @@ def test_brand_logo_assets_favicon_and_header_lockup(app_env) -> None:
         response = app_env.client.get(path)
         assert response.status_code == 200, path
         assert response.headers["content-type"].startswith(expected_type), path
+        assert response.headers["x-content-type-options"] == "nosniff", path
+        assert "img-src 'self' data:" in response.headers["content-security-policy"], path
+    root_icon = app_env.client.get("/favicon.ico")
+    assert root_icon.headers.get("cache-control") != "no-store"

@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ t('app.name') }}{% endblock %}</title>
-  <link rel="icon" href="/static/img/favicon.ico" sizes="any">
-  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
-  <link rel="icon" href="/static/img/favicon-32.png" type="image/png" sizes="32x32">
-  <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
+  <link rel="icon" href="/static/img/favicon.svg?v={{ asset_version }}" type="image/svg+xml" sizes="any">
+  <link rel="icon" href="/static/img/favicon.ico?v={{ asset_version }}" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="/static/img/favicon-32.png?v={{ asset_version }}" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png?v={{ asset_version }}">
   <link rel="stylesheet" href="/static/css/tokens.css">
   <link rel="stylesheet" href="/static/css/app.css">
   <script src="/static/js/app.js" defer></script>
@@ -16,7 +16,7 @@
   <a class="skip-link" href="#main">{{ t('nav.skip') }}</a>
   <header class="site-header">
     <div class="site-header-inner">
-      <a class="brand" href="/">
+      <a class="brand" href="{{ '/' if account else '/login' }}">
         <img class="brand-mark" src="/static/img/logo-mark.svg" alt="" width="32" height="32">
         <span class="brand-word">{{ t('app.name') }}</span>
       </a>

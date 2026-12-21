@@ -11,11 +11,11 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="field">
       <label for="name">{{ t('profiles.name') }}</label>
-      <input id="name" name="name" type="text" required maxlength="80" value="{{ form.name or '' }}" {% if errors %}data-focus-error{% endif %}>
+      <input id="name" name="name" type="text" required maxlength="80" value="{{ form.name or '' }}" {% if errors and focus_field != 'criteria_json' %}data-focus-error aria-invalid="true"{% endif %}>
     </div>
     <div class="field">
       <label for="criteria_json">{{ t('profiles.import_criteria') }} ({{ t('common.optional') }})</label>
-      <textarea id="criteria_json" name="criteria_json" rows="6" spellcheck="false">{{ form.criteria_json or '' }}</textarea>
+      <textarea id="criteria_json" name="criteria_json" rows="6" spellcheck="false" {% if errors and focus_field == 'criteria_json' %}data-focus-error aria-invalid="true"{% endif %}>{{ form.criteria_json or '' }}</textarea>
       <span class="help">{{ t('profiles.criteria_json_help') }}</span>
     </div>
     <div class="checkbox-field">

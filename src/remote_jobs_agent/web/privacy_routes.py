@@ -17,6 +17,7 @@ from remote_jobs_agent.services.accounts import Account
 from remote_jobs_agent.services.privacy import (
     CONSENT_TYPES,
     DEFAULT_RETENTION,
+    RETENTION_BOUNDS,
     get_data_inventory,
 )
 from remote_jobs_agent.web.auth_routes import get_current_account, validate_session_csrf
@@ -41,6 +42,7 @@ def _privacy_context(
         ],
         "retention": services.retention.get_settings(account.id).values,
         "retention_keys": list(DEFAULT_RETENTION.keys()),
+        "retention_bounds": RETENTION_BOUNDS,
         "profiles": services.profiles.list_profiles(account.id),
         "errors": errors or [],
     }

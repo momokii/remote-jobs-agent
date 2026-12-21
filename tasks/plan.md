@@ -131,3 +131,15 @@ Research: `docs/research/remaining-gaps-2026-12-21.md`,
 - [x] Run detail summary/humanized status/warnings/rate-limit; tracker event labels
 - [x] Delivery clarity copy in settings/digests/digest detail/dossier; actions 44px
 - [x] Operations runbook (systemd/Tailscale TLS, backup-restore, logs, SMTP/webhook, updates)
+
+## E2E audit P1/P2 follow-ups (2026-12-21 DONE)
+
+Research: `docs/research/e2e-ui-ux-gap-audit-2026-12-21.md`.
+
+- [x] Preserve inbox filters/page/query across evidence/job-detail/status flows (N1)
+- [x] Preserve profile form input on validation errors + inline CriteriaError on create (N2)
+- [x] Dossier AI configured/not-configured + usage status; docs env-only key path (N3)
+- [x] Pending invite list, absolute URL, revoke + Active/Disabled account labels (N4)
+- [x] Fix operations restore secret placement + `.gitignore` env defense (N5)
+- [x] Scan busy live-region/button label feedback (N6); evidence salary/caveats/date/provenance residual (R1)
+- [x] Focus rules for filters/job detail, retention min bounds + translated validation keys (N10/N11/N14)

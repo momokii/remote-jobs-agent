@@ -103,10 +103,14 @@ def test_dashboard_inbox_evidence_and_tracker_explain_flow_and_flags(logged_in) 
     assert "Where &amp; freshness" in dossier.text
     assert "Max AI calls per run" in dossier.text
     assert "Max AI tokens per run" in dossier.text
+    assert "AI is not configured" in dossier.text or "AI provider configured" in dossier.text
 
     dashboard = client.get("/")
     assert "Your review route" in dashboard.text
     assert "Run your first scan" in dashboard.text
+    assert "data-scanning-label" in dashboard.text
+    assert 'id="scan-status"' in dashboard.text
+    assert 'role="status" aria-live="polite"' in dashboard.text
 
     env.services.scan.adapters = {
         "freehire": FreehireSource(fixture_path=FIXTURES / "freehire_search_ok.json"),
@@ -151,6 +155,10 @@ def test_dashboard_inbox_evidence_and_tracker_explain_flow_and_flags(logged_in) 
     assert '<details class="details-panel">' in evidence.text
     assert "Technical details" in evidence.text
     assert "What does this status mean?" in evidence.text
+    assert "Not provided" in evidence.text
+    assert "?–?" not in evidence.text
+    assert "Source caveats (raw)" in evidence.text or "Caveats" in evidence.text
+    assert "data-intl-date" in evidence.text
     assert any(
         label in evidence.text
         for label in (
@@ -266,3 +274,72 @@ def test_inbox_distinguishes_scan_no_matches_from_filtered_empty(logged_in) -> N
     assert filtered.status_code == 200
     assert "No jobs match these filters" in filtered.text
     assert "Clear" in filtered.text
+
+
+def test_inbox_preserves_filters_across_evidence_and_status(logged_in) -> None:
+    env = logged_in
+    client = env.client
+    criteria = {
+        "version": 2,
+        "titles_any": ["engineer"],
+        "skills_any": [],
+        "skills_all": [],
+        "seniority": [],
+        "remote": {"worldwide_only": False, "countries": [], "regions": []},
+        "max_age_days": 30,
+        "exclude_agencies": False,
+        "limit": 20,
+    }
+    page = client.get("/profiles/new")
+    token = csrf_from(page.text)
+    created = client.post(
+        "/profiles",
+        data={
+            "name": "Filter Test",
+            "criteria_json": json.dumps(criteria),
+            "consent": "1",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert created.status_code == 303
+    profile_id = created.headers["location"].split("/")[-1].split("?")[0]
+    env.services.scan.adapters = {
+        "freehire": FreehireSource(fixture_path=FIXTURES / "freehire_search_ok.json"),
+        "zeroghostjobs": ZeroghostjobsSource(fixture_path=FIXTURES / "zeroghostjobs_jobs.json"),
+    }
+    token = csrf_from(client.get(f"/profiles/{profile_id}").text)
+    scan = client.post(
+        f"/profiles/{profile_id}/scan",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert scan.status_code == 303
+    filtered = client.get(f"/profiles/{profile_id}/inbox?q=engineer&per_page=20&page=1")
+    assert filtered.status_code == 200
+    link_match = re.search(
+        rf'href="([^"]*?/profiles/{profile_id}/inbox\?[^"]*?job=[a-f0-9]+[^"]*)"',
+        filtered.text,
+    )
+    assert link_match is not None
+    selected_url = link_match.group(1).replace("&amp;", "&")
+    assert "q=engineer" in selected_url
+    assert "per_page=20" in selected_url
+    evidence = client.get(selected_url)
+    assert evidence.status_code == 200
+    assert "data-evidence-focus" in evidence.text
+    token = csrf_from(evidence.text)
+    job_id = re.search(r"job=([a-f0-9]+)", selected_url).group(1)
+    next_url = selected_url.split(f"/profiles/{profile_id}/inbox", 1)[1]
+    next_url = f"/profiles/{profile_id}/inbox{next_url}"
+    saved = client.post(
+        f"/profiles/{profile_id}/jobs/{job_id}/status",
+        data={"action": "save", "next": next_url, "csrf_token": token},
+        follow_redirects=False,
+    )
+    assert saved.status_code == 303
+    location = saved.headers["location"]
+    assert "q=engineer" in location
+    assert "per_page=20" in location
+    assert "page=1" in location
+    assert f"job={job_id}" in location

@@ -37,7 +37,7 @@
             <td>{{ item.display_name }}</td>
             <td>{{ t('auth.role.' ~ item.role) }}</td>
             <td>{{ item.locale }}</td>
-            <td>{% if item.disabled_at %}{{ t('common.no') }}{% else %}{{ t('common.yes') }}{% endif %}</td>
+            <td>{% if item.disabled_at %}<span class="tag">{{ t('auth.account.disabled') }}</span>{% else %}<span class="tag tag-primary">{{ t('auth.account.active') }}</span>{% endif %}</td>
             <td>
               {% if item.id != account.id and not item.disabled_at %}
               <form class="inline-form" method="post" action="/accounts/{{ item.id }}/disable" data-confirm="{{ t('auth.form.disable') }}?">
@@ -51,6 +51,40 @@
         </tbody>
       </table>
     </div>
+  </section>
+  <section class="panel">
+    <h2>{{ t('auth.pending_invites.title') }}</h2>
+    {% if pending_invites %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ t('common.email') }}</th>
+            <th>{{ t('auth.form.invite_role') }}</th>
+            <th>{{ t('auth.pending_invites.expires') }}</th>
+            <th>{{ t('common.actions') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for pending in pending_invites %}
+          <tr>
+            <td>{{ pending.email }}</td>
+            <td>{{ t('auth.role.' ~ pending.role) }}</td>
+            <td><time datetime="{{ pending.expires_at }}" data-intl-datetime="medium">{{ pending.expires_at }}</time></td>
+            <td>
+              <form class="inline-form" method="post" action="/accounts/invites/{{ pending.id }}/revoke" data-confirm="{{ t('auth.pending_invites.revoke') }}?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn-secondary btn-small">{{ t('auth.pending_invites.revoke') }}</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="muted">{{ t('auth.pending_invites.empty') }}</p>
+    {% endif %}
   </section>
   <section class="panel narrow-md">
     <h2>{{ t('auth.form.create_invite') }}</h2>

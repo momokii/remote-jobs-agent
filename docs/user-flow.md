@@ -34,6 +34,9 @@ preview, scan run detail, dan tracker. Langkah aktif ditandai
   display name, dan password (minimal 12 karakter) + consent.
 - Setelah owner ada: `/setup` terkunci (redirect `/login`), user login lewat
   `/login`. Tidak ada akun default.
+- Owner mengundang member di `/accounts`: tautan undangan ditampilkan sebagai
+  URL absolut; daftar undangan tertunda bisa dilihat dan dicabut (revoke) lalu
+  dibuat ulang tanpa menunggu 7 hari. Status akun ditampilkan Active/Disabled.
 
 ### 1) Set profile (`/profiles/new` → `/profiles/{id}`, Dossier)
 - Isi nama profil dan opsional import criteria JSON v1/v2.
@@ -189,13 +192,18 @@ redirect, bukan link employer langsung.
 ## 5. AI (OpenCode Go) — opt-in
 
 - Model terkunci `deepseek-v4.1-flash`; base URL terverifikasi
-  `https://opencode.ai/inference/go/openai/v1`; API key dari env/vault (tidak
-  pernah ditulis ke git/log/export).
+  `https://opencode.ai/inference/go/openai/v1`; API key dari environment service
+  (`OPENCODE_GO_API_KEY`, file `600` di luar git; belum ada UI vault; tidak
+  pernah ditulis ke git/log/export). Status configured/not-configured dan
+  pemakaian per profil tampil di Dossier.
 - Role: structured query planner (allowlist filter), penjelasan match
   (advisory; tidak mengubah flags/eligibility), saran draft (review-only;
   topik sensitif/legal hanya di `missing_inputs`).
 - Perlu `enabled` dan `allow_profile_data` di profil; tanpa itu semua tetap
   deterministik. Kegagalan/limit → fallback deterministik dengan warning.
+- Dossier menampilkan status **AI configured / not configured** (`OPENCODE_GO_BASE_URL`
+  + `OPENCODE_GO_API_KEY` di env service) dan ringkasan pemakaian per profil;
+  tanpa konfigurasi ini AI tetap off dan alur deterministik tetap jalan.
 
 ## 6. Scheduler & delivery
 

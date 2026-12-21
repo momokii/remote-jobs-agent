@@ -139,6 +139,8 @@ def _profile_context(services: Any, profile: Profile, **extra: Any) -> dict[str,
         ),
         "resume_info": resume,
         "llm_settings": profile.llm_settings,
+        "llm_status": services.agent.is_available(profile.account_id),
+        "llm_usage": services.agent.usage_summary(profile.account_id, profile.id),
         "llm_tokens_per_call_min": LLM_MAX_TOKENS_PER_CALL_MIN,
         "llm_tokens_per_call_max": LLM_MAX_TOKENS_PER_CALL_MAX,
         "schedule": profile.schedule,
@@ -151,6 +153,91 @@ def _profile_context(services: Any, profile: Profile, **extra: Any) -> dict[str,
     return context
 
 
+def _criteria_form_preview(form: Any) -> dict[str, Any]:
+    return {
+        "titles_any": form.get("titles_any", ""),
+        "titles_exclude": form.get("titles_exclude", ""),
+        "skills_any": form.get("skills_any", ""),
+        "skills_all": form.get("skills_all", ""),
+        "seniority": form.get("seniority", ""),
+        "exclude_sources": form.get("exclude_sources", ""),
+        "countries": form.get("countries", ""),
+        "regions": form.get("regions", ""),
+        "worldwide_only": form.get("worldwide_only") is not None,
+        "max_age_days": form.get("max_age_days", ""),
+        "limit": form.get("limit", "20"),
+        "exclude_agencies": form.get("exclude_agencies") is not None,
+        "salary_min": form.get("salary_min", ""),
+        "salary_currency": form.get("salary_currency", ""),
+        "employment_type": form.get("employment_type", ""),
+        "exclude_companies": form.get("exclude_companies", ""),
+        "exclude_keywords": form.get("exclude_keywords", ""),
+    }
+
+
+def _profile_data_preview(form: Any) -> dict[str, Any]:
+    answers_raw = (form.get("standard_answers", "") or "").strip()
+    answers: dict[str, Any] = {}
+    if answers_raw:
+        try:
+            loaded = json.loads(answers_raw)
+            if isinstance(loaded, dict):
+                answers = loaded
+        except json.JSONDecodeError:
+            answers = {}
+    return {
+        "full_name": form.get("full_name", ""),
+        "email": form.get("email", ""),
+        "phone": form.get("phone", ""),
+        "location": form.get("location", ""),
+        "timezone": form.get("timezone", ""),
+        "links": [
+            line.strip() for line in (form.get("links", "") or "").splitlines() if line.strip()
+        ],
+        "work_authorization": form.get("work_authorization", ""),
+        "salary_expectation": form.get("salary_expectation", ""),
+        "earliest_start_date": form.get("earliest_start_date", ""),
+        "standard_answers": answers,
+        "notes": form.get("notes", ""),
+    }
+
+
+def _llm_settings_preview(form: Any) -> dict[str, Any]:
+    return {
+        "enabled": form.get("enabled") is not None,
+        "allow_profile_data": form.get("allow_profile_data") is not None,
+        "ranking_enabled": form.get("ranking_enabled") is not None,
+        "max_calls_per_run": form.get("max_calls_per_run", ""),
+        "max_tokens_per_run": form.get("max_tokens_per_run", ""),
+        "max_tokens_per_call": form.get("max_tokens_per_call", ""),
+    }
+
+
+def _schedule_preview(form: Any) -> dict[str, Any]:
+    mode = str(form.get("mode", "manual"))
+    weekday_raw = str(form.get("weekday", "0"))
+    try:
+        weekday: Any = int(weekday_raw)
+    except ValueError:
+        weekday = weekday_raw
+    return {
+        "mode": mode,
+        "enabled": form.get("enabled") is not None,
+        "timezone": str(form.get("timezone", "UTC")).strip() or "UTC",
+        "interval_minutes": form.get("interval_minutes", ""),
+        "time": str(form.get("time", "")).strip(),
+        "weekday": weekday,
+    }
+
+
+def _delivery_preview(form: Any) -> dict[str, Any]:
+    return {
+        "in_app": True,
+        "email_enabled": form.get("email_enabled") is not None,
+        "webhook_enabled": form.get("webhook_enabled") is not None,
+    }
+
+
 def _render_dossier(
     request: Request,
     account: Account,
@@ -158,15 +245,13 @@ def _render_dossier(
     *,
     errors: list[str] | None = None,
     status_code: int = 200,
+    **overrides: Any,
 ) -> HTMLResponse:
     services = request.app.state.services
     profile = services.profiles.get_profile(account.id, profile.id)
-    return render_template(
-        request,
-        "profiles/dossier.html",
-        _profile_context(services, profile, errors=errors or []),
-        status_code=status_code,
-    )
+    context = _profile_context(services, profile, errors=errors or [])
+    context.update(overrides)
+    return render_template(request, "profiles/dossier.html", context, status_code=status_code)
 
 
 @router.get("/profiles", response_class=HTMLResponse)
@@ -243,13 +328,31 @@ def profile_create(
             except json.JSONDecodeError as exc:
                 raise ValidationError("criteria JSON is invalid") from exc
         profile = services.profiles.create_profile(account.id, name=name, criteria=criteria)
-    except ValidationError as exc:
+    except CriteriaError as exc:
         return render_template(
             request,
             "profiles/new.html",
             {
                 "form": {"name": name, "criteria_json": criteria_json},
-                "errors": error_messages(exc),
+                "errors": exc.errors,
+                "focus_field": "criteria_json",
+            },
+            status_code=400,
+        )
+    except ValidationError as exc:
+        messages = error_messages(exc)
+        focus_field = (
+            "criteria_json"
+            if any("criteria" in message.lower() for message in messages)
+            else "name"
+        )
+        return render_template(
+            request,
+            "profiles/new.html",
+            {
+                "form": {"name": name, "criteria_json": criteria_json},
+                "errors": messages,
+                "focus_field": focus_field,
             },
             status_code=400,
         )
@@ -283,7 +386,13 @@ async def profile_identity_update(
         services.profiles.set_profile_data(account.id, profile_id, data)
     except ValidationError as exc:
         return _render_dossier(
-            request, account, profile, errors=error_messages(exc), status_code=400
+            request,
+            account,
+            profile,
+            errors=error_messages(exc),
+            status_code=400,
+            profile_data=_profile_data_preview(form),
+            error_section="identity",
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 
@@ -302,9 +411,26 @@ async def profile_criteria_update(
     try:
         criteria = _build_criteria_from_form(form)
         services.profiles.import_criteria(account.id, profile_id, criteria.to_dict())
-    except (ValidationError, CriteriaError) as exc:
-        message = str(exc) if isinstance(exc, CriteriaError) else exc.message
-        return _render_dossier(request, account, profile, errors=[message], status_code=400)
+    except CriteriaError as exc:
+        return _render_dossier(
+            request,
+            account,
+            profile,
+            errors=exc.errors,
+            status_code=400,
+            criteria_form=_criteria_form_preview(form),
+            error_section="criteria",
+        )
+    except ValidationError as exc:
+        return _render_dossier(
+            request,
+            account,
+            profile,
+            errors=error_messages(exc),
+            status_code=400,
+            criteria_form=_criteria_form_preview(form),
+            error_section="criteria",
+        )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 
 
@@ -384,7 +510,13 @@ async def profile_llm_update(
         services.profiles.set_llm_settings(account.id, profile_id, settings)
     except ValidationError as exc:
         return _render_dossier(
-            request, account, profile, errors=error_messages(exc), status_code=400
+            request,
+            account,
+            profile,
+            errors=error_messages(exc),
+            status_code=400,
+            llm_settings=_llm_settings_preview(form),
+            error_section="llm",
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 
@@ -420,7 +552,13 @@ async def profile_schedule_update(
         services.scheduler.ensure_schedule_state(account.id, profile_id)
     except ValidationError as exc:
         return _render_dossier(
-            request, account, profile, errors=error_messages(exc), status_code=400
+            request,
+            account,
+            profile,
+            errors=error_messages(exc),
+            status_code=400,
+            schedule=_schedule_preview(form),
+            error_section="schedule",
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 
@@ -445,7 +583,13 @@ async def profile_delivery_update(
         services.profiles.set_delivery(account.id, profile_id, delivery)
     except ValidationError as exc:
         return _render_dossier(
-            request, account, profile, errors=error_messages(exc), status_code=400
+            request,
+            account,
+            profile,
+            errors=error_messages(exc),
+            status_code=400,
+            delivery=_delivery_preview(form),
+            error_section="delivery",
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 

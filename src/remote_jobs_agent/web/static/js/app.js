@@ -58,7 +58,13 @@
   }
 
   function restorePageFocus() {
-    if (!/[?&]page=/.test(window.location.search)) return;
+    if (
+      !/[?&](page|status|freshness|link_kind|q|sort|order|per_page)=/.test(
+        window.location.search
+      )
+    ) {
+      return;
+    }
     var target = document.querySelector("[data-page-focus]");
     if (target && typeof target.focus === "function") {
       target.focus();
@@ -66,11 +72,27 @@
   }
 
   function focusSelectedEvidence() {
-    if (!/[?&]job=/.test(window.location.search)) return;
+    var isJobDetail = /\/jobs\/[^/]+$/.test(window.location.pathname);
+    if (!isJobDetail && !/[?&]job=/.test(window.location.search)) return;
     var target = document.querySelector("[data-evidence-focus]");
     if (target && typeof target.focus === "function") {
       target.focus();
     }
+  }
+
+  function formatDates() {
+    if (typeof Intl === "undefined" || !Intl.DateTimeFormat) return;
+    document.querySelectorAll("[data-intl-date]").forEach(function (el) {
+      var raw = el.getAttribute("datetime") || el.textContent;
+      if (!raw) return;
+      var date = new Date(raw);
+      if (isNaN(date.getTime())) return;
+      try {
+        el.textContent = new Intl.DateTimeFormat(localeTag, { dateStyle: "medium" }).format(date);
+      } catch (err) {
+        /* keep fallback */
+      }
+    });
   }
 
   function enhanceScanForms() {
@@ -78,8 +100,13 @@
       form.addEventListener("submit", function () {
         var button = form.querySelector("button[type='submit']");
         if (!button) return;
+        var label = form.getAttribute("data-scanning-label") || "Scanning…";
         button.disabled = true;
         button.setAttribute("aria-busy", "true");
+        button.textContent = label;
+        form.setAttribute("aria-busy", "true");
+        var status = document.getElementById("scan-status");
+        if (status) status.textContent = label;
         var strip = document.querySelector(".scan-strip");
         if (strip) strip.classList.add("is-scanning");
       });
@@ -88,6 +115,7 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     formatDateTimes();
+    formatDates();
     formatNumbers();
     wireConfirmForms();
     focusFirstError();

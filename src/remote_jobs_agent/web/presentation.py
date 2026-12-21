@@ -279,3 +279,27 @@ def tracker_event_info(event_type: str) -> dict[str, str]:
 
 def missing_field_key(field: str) -> str:
     return MISSING_FIELD_TRANSLATIONS.get(field, "")
+
+
+PROVENANCE_LABELS: dict[str, str] = {
+    "company": "review.provenance.company",
+    "title": "review.provenance.title",
+    "location": "review.provenance.location",
+    "ats": "review.provenance.ats",
+    "age_days": "review.provenance.age_days",
+    "apply_url": "review.provenance.apply_url",
+    "work_mode": "review.provenance.work_mode",
+    "source": "review.provenance.source",
+    "source_type": "review.provenance.source_type",
+    "reality": "review.provenance.reality",
+    "countries": "review.provenance.countries",
+    "regions": "review.provenance.regions",
+    "enrichment": "review.provenance.enrichment",
+    "employment_type": "review.provenance.employment_type",
+    "company_type": "review.provenance.company_type",
+    "closed_at": "review.provenance.closed_at",
+}
+
+
+def provenance_label(key: str) -> str:
+    return PROVENANCE_LABELS.get(key, "")

@@ -1,6 +1,6 @@
 # Spec Delta: UI Flow Clarity & Flag Explanations — V1.1
 
-Status: implemented (2026-12-20; follow-ups 2026-12-21)
+Status: implemented (2026-12-20; follow-ups and E2E audit fixes 2026-12-21)
 Origin specs: `spec/SPEC-review-tracker.md`, `spec/SPEC-foundation.md`,
 `spec/SPEC-sources-scan.md`; design plan:
 `docs/plans/ui-flow-clarity-design-2026-12-20.md`; research:
@@ -122,6 +122,25 @@ source adapters, ranking, LLM behavior, delivery, or privacy behavior changes.
   email/webhook (never sent to employers).
 - Draft preview localizes known missing-input labels; `.btn-small` target is
   44px; operation runbook added at `docs/operations.md`.
+
+## E2E Audit Follow-ups (2026-12-21, `docs/research/e2e-ui-ux-gap-audit-2026-12-21.md`)
+
+- Inbox filter/page/query state is preserved when opening a match, opening job
+  detail, and returning from status actions (`update_query` links + `next`).
+- Profile create catches `CriteriaError` inline; identity/criteria/LLM/schedule/
+  delivery validation errors re-render with submitted values and focus/aria
+  markers on the relevant section.
+- Dossier shows AI availability (`AI configured` / `AI not configured`) and
+  per-profile usage; docs clarify env-only key support (no vault UI yet).
+- Accounts page shows pending invites, absolute invite URLs, revoke action, and
+  Active/Disabled status; setup no longer links to the bouncing login page.
+- Scan forms announce a visible/live "Scanning sources…" state and set
+  `aria-busy`; evidence salary has no `?` placeholders, caveats/provenance are
+  under details with readable labels, and posted dates format via Intl.
+- Focus moves on filter/search/sort and `/jobs/{id}`; retention inputs use
+  real per-key bounds and reachable validation messages are translated.
+- Operations restore runbook extracts env files into `~/.config/...` (not the
+  repo) and `.gitignore` blocks `*.env`, `opencode-go.env`, `service.env`.
 
 ## Success Criteria
 

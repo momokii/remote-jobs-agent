@@ -91,7 +91,7 @@
       {% for key in retention_keys %}
       <div class="field">
         <label for="retention_{{ key }}">{{ t('privacy.retention.' ~ key) }}</label>
-        <input id="retention_{{ key }}" name="{{ key }}" type="number" min="0" max="365" inputmode="numeric" value="{{ retention.get(key, '') }}" required>
+        <input id="retention_{{ key }}" name="{{ key }}" type="number" min="{{ retention_bounds[key][0] }}" max="{{ retention_bounds[key][1] }}" inputmode="numeric" value="{{ retention.get(key, '') }}" required>
       </div>
       {% endfor %}
       <div class="form-actions full"><button type="submit">{{ t('privacy.retention.save') }}</button></div>

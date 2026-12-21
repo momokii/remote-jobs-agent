@@ -477,6 +477,7 @@ def account_password_submit(
 
 
 def _accounts_context(
+    request: Request,
     services,
     actor: Account,
     *,
@@ -484,9 +485,13 @@ def _accounts_context(
     invite: InviteCreated | None = None,
 ) -> dict:
     accounts = services.accounts.list_accounts(actor=actor)
-    invite_url = f"/invite/{invite.token}" if invite is not None else None
+    pending = services.accounts.list_pending_invites(actor=actor)
+    invite_url = (
+        f"{str(request.base_url).rstrip('/')}/invite/{invite.token}" if invite is not None else None
+    )
     return {
         "accounts": accounts,
+        "pending_invites": pending,
         "errors": errors or [],
         "invite_url": invite_url,
         "invite_email": invite.email if invite is not None else "",
@@ -501,7 +506,9 @@ def accounts_page(
     account: Account = Depends(require_owner),
 ) -> HTMLResponse:
     services = request.app.state.services
-    return render_template(request, "auth/accounts.html", _accounts_context(services, account))
+    return render_template(
+        request, "auth/accounts.html", _accounts_context(request, services, account)
+    )
 
 
 @router.post("/accounts/invites", response_class=HTMLResponse)
@@ -520,14 +527,35 @@ def accounts_invite_submit(
         return render_template(
             request,
             "auth/accounts.html",
-            _accounts_context(services, account, errors=error_messages(exc)),
+            _accounts_context(request, services, account, errors=error_messages(exc)),
             status_code=400,
         )
     return render_template(
         request,
         "auth/accounts.html",
-        _accounts_context(services, account, invite=invite),
+        _accounts_context(request, services, account, invite=invite),
     )
+
+
+@router.post("/accounts/invites/{invite_id}/revoke", response_class=HTMLResponse)
+def accounts_invite_revoke(
+    request: Request,
+    invite_id: str,
+    csrf_token: str = Form(""),
+    account: Account = Depends(require_owner),
+) -> Response:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    try:
+        services.accounts.revoke_invite(actor=account, invite_id=invite_id)
+    except (ValidationError, ConflictError, ForbiddenError, NotFoundError) as exc:
+        return render_template(
+            request,
+            "auth/accounts.html",
+            _accounts_context(request, services, account, errors=error_messages(exc)),
+            status_code=404 if isinstance(exc, NotFoundError) else 400,
+        )
+    return redirect(redirect_with_notice("/accounts", "auth.invite.revoked"))
 
 
 @router.post("/accounts/{account_id}/disable", response_class=HTMLResponse)
@@ -547,7 +575,7 @@ def accounts_disable(
         return render_template(
             request,
             "auth/accounts.html",
-            _accounts_context(services, account, errors=error_messages(exc)),
+            _accounts_context(request, services, account, errors=error_messages(exc)),
             status_code=409 if isinstance(exc, ConflictError) else 400,
         )
     return redirect(redirect_with_notice("/accounts", "auth.account.saved"))

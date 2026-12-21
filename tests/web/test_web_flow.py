@@ -392,3 +392,94 @@ def test_member_self_delete_account_route(app_env) -> None:
         assert deleted.headers["location"].startswith("/login")
         assert not member_client.cookies.get("rja_session")
         assert member_client.get("/", follow_redirects=False).status_code == 303
+
+
+def test_profile_form_validation_preserves_values_and_handles_criteria_errors(logged_in) -> None:
+    env = logged_in
+    client = env.client
+    # Invalid criteria schema on create stays on the form with input preserved.
+    page = client.get("/profiles/new")
+    token = csrf_from(page.text)
+    created = client.post(
+        "/profiles",
+        data={
+            "name": "Schema Test",
+            "criteria_json": '{"version": 99, "titles_any": ["go"]}',
+            "consent": "1",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert created.status_code == 400
+    assert 'name="criteria_json"' in created.text
+    assert "version" in created.text
+    assert "Schema Test" in created.text
+
+    token = csrf_from(client.get("/profiles/new").text)
+    created = client.post(
+        "/profiles",
+        data={"name": "Form Test", "criteria_json": "", "consent": "1", "csrf_token": token},
+        follow_redirects=False,
+    )
+    assert created.status_code == 303
+    profile_id = created.headers["location"].split("/")[-1].split("?")[0]
+    dossier = client.get(f"/profiles/{profile_id}")
+    token = csrf_from(dossier.text)
+    identity = client.post(
+        f"/profiles/{profile_id}/identity",
+        data={
+            "full_name": "Keep Me",
+            "email": "not-an-email",
+            "phone": "123",
+            "location": "Jakarta",
+            "timezone": "UTC",
+            "links": "",
+            "work_authorization": "",
+            "salary_expectation": "",
+            "earliest_start_date": "",
+            "standard_answers": "{}",
+            "notes": "keep notes",
+            "csrf_token": token,
+        },
+    )
+    assert identity.status_code == 400
+    assert 'value="Keep Me"' in identity.text
+    assert 'value="not-an-email"' in identity.text
+    assert "data-focus-error" in identity.text
+
+    token = csrf_from(client.get(f"/profiles/{profile_id}").text)
+    criteria = client.post(
+        f"/profiles/{profile_id}/criteria",
+        data={
+            "titles_any": "go-role",
+            "countries": "USA",
+            "limit": "20",
+            "csrf_token": token,
+        },
+    )
+    assert criteria.status_code == 400
+    assert 'value="go-role"' in criteria.text
+    assert 'value="USA"' in criteria.text
+    assert "data-focus-error" in criteria.text
+
+    token = csrf_from(client.get(f"/profiles/{profile_id}").text)
+    llm = client.post(
+        f"/profiles/{profile_id}/llm",
+        data={"enabled": "1", "max_calls_per_run": "0", "csrf_token": token},
+    )
+    assert llm.status_code == 400
+    assert 'value="0"' in llm.text
+
+    token = csrf_from(client.get(f"/profiles/{profile_id}").text)
+    schedule = client.post(
+        f"/profiles/{profile_id}/schedule",
+        data={
+            "mode": "daily",
+            "time": "09:00",
+            "timezone": "Mars/Base",
+            "enabled": "1",
+            "csrf_token": token,
+        },
+    )
+    assert schedule.status_code == 400
+    assert 'value="Mars/Base"' in schedule.text

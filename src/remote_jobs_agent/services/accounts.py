@@ -49,6 +49,15 @@ class InviteCreated:
     expires_at: str
 
 
+@dataclass(frozen=True)
+class PendingInvite:
+    id: str
+    email: str
+    role: str
+    expires_at: str
+    created_at: str
+
+
 def validate_email(email: str) -> str:
     if not isinstance(email, str) or not _EMAIL_RE.fullmatch(email.strip()):
         raise ValidationError("email is invalid")
@@ -251,6 +260,41 @@ class AccountService:
             token=token,
             expires_at=to_iso(expires),
         )
+
+    def list_pending_invites(
+        self, *, actor: Account, now: datetime | None = None
+    ) -> list[PendingInvite]:
+        if actor.role != "owner":
+            raise ForbiddenError("owner role required")
+        current = now or utc_now()
+        with self.db.connect() as conn:
+            rows = conn.execute(
+                "SELECT id, email, role, expires_at, created_at FROM account_invites "
+                "WHERE used_at IS NULL AND expires_at > ? ORDER BY created_at, id",
+                (to_iso(current),),
+            ).fetchall()
+        return [
+            PendingInvite(
+                id=row["id"],
+                email=row["email"],
+                role=row["role"],
+                expires_at=row["expires_at"],
+                created_at=row["created_at"],
+            )
+            for row in rows
+        ]
+
+    def revoke_invite(self, *, actor: Account, invite_id: str, now: datetime | None = None) -> None:
+        if actor.role != "owner":
+            raise ForbiddenError("owner role required")
+        current = now or utc_now()
+        with self.db.transaction(immediate=True) as conn:
+            result = conn.execute(
+                "DELETE FROM account_invites WHERE id = ? AND used_at IS NULL", (invite_id,)
+            )
+            if result.rowcount == 0:
+                raise NotFoundError("invite not found")
+            _security_event(conn, actor.id, "invite_revoked", "{}", to_iso(current))
 
     def get_valid_invite(self, token: str, *, now: datetime | None = None) -> dict[str, str] | None:
         current = now or utc_now()

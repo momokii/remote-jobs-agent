@@ -40,10 +40,13 @@ commit backup, `.master.key`, atau file env ke git.
 Disarankan backup dalam keadaan service berhenti agar SQLite konsisten:
 
 ```bash
-# Backup (heati: service berhenti sebentar)
+# Backup (hentikan service sebentar agar SQLite konsisten)
 systemctl --user stop remote-jobs-agent.service
-tar -C <repo> -czf /path/aman/rja-backup-$(date +%Y%m%d-%H%M%S).tgz data \
-  -C ~/.config/remote-jobs-agent opencode-go.env service.env
+STAMP=$(date +%Y%m%d-%H%M%S)
+tar -C <repo> -czf /path/aman/rja-data-$STAMP.tgz data
+tar -C ~/.config/remote-jobs-agent -czf /path/aman/rja-config-$STAMP.tgz \
+  opencode-go.env service.env
+chmod 600 /path/aman/rja-data-$STAMP.tgz /path/aman/rja-config-$STAMP.tgz
 systemctl --user start remote-jobs-agent.service
 curl -fsS <base-url>/healthz
 ```
@@ -56,11 +59,20 @@ Restore:
 
 ```bash
 systemctl --user stop remote-jobs-agent.service
-# simpan data lama dulu bila perlu; lalu ekstrak arsip ke lokasi semula
-tar -C <repo> -xzf /path/aman/rja-backup-YYYYMMDD-HHMMSS.tgz
+# 1) data ke repo; 2) env files ke ~/.config/remote-jobs-agent (BUKAN ke repo)
+tar -C <repo> -xzf /path/aman/rja-data-YYYYMMDD-HHMMSS.tgz
+mkdir -p ~/.config/remote-jobs-agent
+tar -C ~/.config/remote-jobs-agent -xzf /path/aman/rja-config-YYYYMMDD-HHMMSS.tgz
+chmod 700 ~/.config/remote-jobs-agent
+chmod 600 ~/.config/remote-jobs-agent/opencode-go.env ~/.config/remote-jobs-agent/service.env
 systemctl --user start remote-jobs-agent.service
 curl -fsS <base-url>/healthz
+git -C <repo> status --short   # pastikan tidak ada file env/secret yang muncul di repo
 ```
+
+Jika ingin satu arsip, ekstrak bertahap: `tar -xzf arsip.tgz -C <repo> data` lalu
+`tar -xzf arsip.tgz -C ~/.config/remote-jobs-agent opencode-go.env service.env`. Jangan
+pernah mengekstrak seluruh arsip yang berisi env ke root repo.
 
 Peringatan: kehilangan `.master.key` (dan tidak punya `RJA_DATA_KEY`) membuat data terenkripsi
 (profil sensitif, resume, draft, cache, secret) tidak bisa dipulihkan. Backup `.master.key`
@@ -86,7 +98,7 @@ secara terpisah dan aman; jangan menaruhnya di folder yang sama dengan arsip yan
 ## 4. SMTP / webhook / LLM
 
 - **OpenCode Go:** `OPENCODE_GO_BASE_URL=https://opencode.ai/inference/go/openai/v1`,
-  `OPENCODE_GO_API_KEY` di env service (atau vault `llm.opencode_go_api_key`). Model terkunci
+  `OPENCODE_GO_API_KEY` di env service (mode `600`; belum ada UI/CLI vault secret). Model terkunci
   `deepseek-v4.1-flash`. Uji live: aktifkan AI di profil (`enabled` + `allow_profile_data`), scan,
   lalu cek `llm_usage`/hasil explanation; kegagalan selalu fallback deterministik. Rotasi key:
   perbarui file env `600`, restart service, verifikasi `healthz` dan satu scan; key lama tidak

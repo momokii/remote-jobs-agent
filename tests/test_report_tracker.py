@@ -238,6 +238,8 @@ def test_gitignore_blocks_local_personal_data() -> None:
     gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
     for entry in (
         ".env",
+        "opencode-go.env",
+        "service.env",
         "/profiles/",
         "/out/",
         "/data/",

@@ -11,9 +11,15 @@
     <div>
       <dt class="label">{{ t('review.evidence.salary') }}</dt>
       <dd>
-        {% if item.job.salary and (item.job.salary.min is not none or item.job.salary.max is not none) %}
-        {{ item.job.salary.min if item.job.salary.min is not none else '?' }}–{{ item.job.salary.max if item.job.salary.max is not none else '?' }} {{ item.job.salary.currency or '' }} / {{ item.job.salary.period or '' }}
+        {% if item.job.salary and item.job.salary.min is not none and item.job.salary.max is not none %}
+        {{ item.job.salary.min }}–{{ item.job.salary.max }}
+        {% elif item.job.salary and item.job.salary.min is not none %}
+        {{ t('review.evidence.salary_min', amount=item.job.salary.min) }}
+        {% elif item.job.salary and item.job.salary.max is not none %}
+        {{ t('review.evidence.salary_max', amount=item.job.salary.max) }}
         {% else %}{{ t('review.evidence.salary_missing') }}{% endif %}
+        {% if item.job.salary and (item.job.salary.min is not none or item.job.salary.max is not none) and item.job.salary.currency %} {{ item.job.salary.currency }}{% endif %}
+        {% if item.job.salary and (item.job.salary.min is not none or item.job.salary.max is not none) and item.job.salary.period %} / {{ item.job.salary.period }}{% endif %}
       </dd>
     </div>
     <div>
@@ -36,9 +42,6 @@
       </dd>
     </div>
   </dl>
-  {% if item.job.caveats %}
-  <ul class="muted">{% for caveat in item.job.caveats %}<li>{{ caveat }}</li>{% endfor %}</ul>
-  {% endif %}
   {% set raw_apply_url = item.job.apply_url or item.job.url %}
   {% set apply_url = safe_external_url(raw_apply_url) %}
   <p>
@@ -73,7 +76,8 @@
       {% if item.matched_skills %}<div><dt class="label">{{ t('review.evidence.matched_skills') }}</dt><dd>{{ item.matched_skills | join(', ') }}</dd></div>{% endif %}
       {% if item.matched_titles %}<div><dt class="label">{{ t('review.evidence.matched_titles') }}</dt><dd>{{ item.matched_titles | join(', ') }}</dd></div>{% endif %}
       {% if item.llm_summary %}<div><dt class="label">{{ t('review.evidence.ai_explanation') }} — {{ t('review.evidence.ai_fit') }}: {{ t('review.fit.' ~ (item.llm_fit or 'na')) }}{% if item.llm_relevance is not none %} ({{ item.llm_relevance }}/100){% endif %}</dt><dd>{{ item.llm_summary }}</dd></div>{% endif %}
-      {% if item.job.provenance %}<div><dt class="label">{{ t('review.evidence.provenance') }}</dt><dd><ul>{% for key, value in item.job.provenance.items() %}<li><span class="mono">{{ key }}</span>: {{ value }}</li>{% endfor %}</ul></dd></div>{% endif %}
+      {% if item.job.provenance %}<div><dt class="label">{{ t('review.evidence.provenance') }}</dt><dd><ul>{% for key, value in item.job.provenance.items() %}{% set pkey = provenance_label(key) %}<li><span class="mono">{{ t(pkey) if pkey else key }}</span>: {{ value }}</li>{% endfor %}</ul></dd></div>{% endif %}
+      {% if item.job.caveats %}<div><dt class="label">{{ t('review.evidence.caveats') }}</dt><dd><ul>{% for caveat in item.job.caveats %}<li>{{ caveat }}</li>{% endfor %}</ul></dd></div>{% endif %}
     </dl>
   </details>
   <details class="details-panel">

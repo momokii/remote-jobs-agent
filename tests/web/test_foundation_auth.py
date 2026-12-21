@@ -531,3 +531,39 @@ def test_brand_logo_assets_favicon_and_header_lockup(app_env) -> None:
         assert "img-src 'self' data:" in response.headers["content-security-policy"], path
     root_icon = app_env.client.get("/favicon.ico")
     assert root_icon.headers.get("cache-control") != "no-store"
+
+
+def test_invite_absolute_url_pending_list_and_revoke(logged_in) -> None:
+    import re
+
+    env = logged_in
+    client = env.client
+    page = client.get("/accounts")
+    token = csrf_from(page.text)
+    created = client.post(
+        "/accounts/invites",
+        data={"email": "invitee@example.invalid", "role": "member", "csrf_token": token},
+    )
+    assert created.status_code == 200
+    invite_url = re.search(r'class="code-block"[^>]*>([^<]+)</p>', created.text)
+    assert invite_url is not None
+    assert invite_url.group(1).startswith("http://testserver/invite/")
+    assert "invitee@example.invalid" in created.text
+    assert "Pending invites" in created.text
+    revoke = re.search(r'action="(/accounts/invites/[a-zA-Z0-9-]+/revoke)"', created.text)
+    assert revoke is not None
+    csrf = csrf_from(created.text)
+    response = client.post(revoke.group(1), data={"csrf_token": csrf}, follow_redirects=False)
+    assert response.status_code == 303
+    after = client.get(response.headers["location"])
+    assert "Invite revoked" in after.text
+    token_path = invite_url.group(1).replace("http://testserver", "")
+    assert client.get(token_path).status_code == 404
+    # Can invite the same email again because the pending invite was revoked.
+    token2 = csrf_from(after.text)
+    recreated = client.post(
+        "/accounts/invites",
+        data={"email": "invitee@example.invalid", "role": "member", "csrf_token": token2},
+    )
+    assert recreated.status_code == 200
+    assert "Pending invites" in recreated.text

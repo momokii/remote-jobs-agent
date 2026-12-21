@@ -6,7 +6,7 @@
     <h1>{{ t('review.inbox.title') }} · {{ profile.name }}</h1>
     <p><a href="/profiles/{{ profile.id }}">{{ t('profiles.dossier.title') }}</a> · <a href="/profiles/{{ profile.id }}/tracker">{{ t('tracker.title') }}</a> · <a href="/profiles/{{ profile.id }}/digests">{{ t('delivery.digests.title') }}</a></p>
   </div>
-  <form class="inline-form" method="post" action="/profiles/{{ profile.id }}/scan" data-scan-form>
+  <form class="inline-form" method="post" action="/profiles/{{ profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <button type="submit">{{ t('scan.now') }}</button>
   </form>
@@ -81,7 +81,7 @@
     <li>{{ t('flow.step.scan.hint') }}</li>
     <li>{{ t('flow.step.triage.hint') }}</li>
   </ol>
-  <form method="post" action="/profiles/{{ profile.id }}/scan" data-scan-form>
+  <form method="post" action="/profiles/{{ profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <button type="submit">{{ t('scan.now') }}</button>
   </form>
@@ -89,14 +89,14 @@
 {% elif not items %}
 <div class="empty-state">
   {% if has_active_filters %}
-  <h2>{{ t('review.filter.empty') }}</h2>
+  <h2 data-page-focus tabindex="-1">{{ t('review.filter.empty') }}</h2>
   <p><a class="btn btn-secondary" href="/profiles/{{ profile.id }}/inbox">{{ t('review.filter.clear') }}</a></p>
   {% else %}
-  <h2>{{ t('review.no_matches.title') }}</h2>
+  <h2 data-page-focus tabindex="-1">{{ t('review.no_matches.title') }}</h2>
   <p>{{ t('review.no_matches.body') }}</p>
   <div class="cluster">
     <a class="btn btn-secondary" href="/profiles/{{ profile.id }}#criteria">{{ t('review.no_matches.adjust') }}</a>
-    <form class="inline-form" method="post" action="/profiles/{{ profile.id }}/scan" data-scan-form>
+    <form class="inline-form" method="post" action="/profiles/{{ profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button type="submit">{{ t('scan.now') }}</button>
     </form>
@@ -111,7 +111,7 @@
       {% for item in items %}
       <li class="match-row">
         <div class="min-w-0">
-          <div class="match-title"><a href="/profiles/{{ profile.id }}/inbox?job={{ item.job.id }}" {% if selected_job and selected_job.job.id == item.job.id %}aria-current="true"{% endif %}>{{ item.job.title }}</a></div>
+          <div class="match-title"><a href="{{ update_query(request, job=item.job.id) }}" {% if selected_job and selected_job.job.id == item.job.id %}aria-current="true"{% endif %}>{{ item.job.title }}</a></div>
           <div class="match-meta">
             <span>{{ item.job.company }}</span>
             <span>{{ item.job.location or t('common.unknown') }}</span>
@@ -122,14 +122,14 @@
           </div>
         </div>
         <div class="cluster">
-          <a class="btn btn-secondary btn-small" href="/profiles/{{ profile.id }}/jobs/{{ item.job.id }}">{{ t('common.open') }}</a>
+          <a class="btn btn-secondary btn-small" href="{{ update_query(request, path='/profiles/' ~ profile.id ~ '/jobs/' ~ item.job.id, drop=('job',)) }}">{{ t('common.open') }}</a>
         </div>
       </li>
       {% endfor %}
     </ul>
     {% include "partials/pagination.html" %}
   </div>
-  {% set next_url = '/profiles/' ~ profile.id ~ '/inbox' ~ ('?job=' ~ selected_job.job.id if selected_job else '') %}
+  {% set next_url = update_query(request, job=selected_job.job.id) if selected_job else update_query(request) %}
   {% if selected_job %}
     {% set item = selected_job %}
     {% include "review/_evidence.html" %}
@@ -143,7 +143,7 @@
       <li>{{ t('review.evidence.empty_step_3') }}</li>
     </ol>
     {% if items %}
-    <a class="btn btn-secondary" href="/profiles/{{ profile.id }}/inbox?job={{ items[0].job.id }}">{{ t('review.evidence.open_first') }}</a>
+    <a class="btn btn-secondary" href="{{ update_query(request, job=items[0].job.id) }}">{{ t('review.evidence.open_first') }}</a>
     {% endif %}
     <p class="muted small-note">{{ t('review.evidence.next_hint') }}</p>
   </aside>

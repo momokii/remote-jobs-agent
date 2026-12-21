@@ -1,6 +1,6 @@
 # Spec Delta: UI Flow Clarity & Flag Explanations — V1.1
 
-Status: implemented (2026-12-20)
+Status: implemented (2026-12-20; follow-ups 2026-12-21)
 Origin specs: `spec/SPEC-review-tracker.md`, `spec/SPEC-foundation.md`,
 `spec/SPEC-sources-scan.md`; design plan:
 `docs/plans/ui-flow-clarity-design-2026-12-20.md`; research:
@@ -103,6 +103,25 @@ source adapters, ranking, LLM behavior, delivery, or privacy behavior changes.
   direction (palette, typography, layout, principles, self-critique).
 - README/architecture/tasks updated; tests assert documentation lists every
   flag and flow step.
+
+## Implemented Follow-ups (2026-12-21)
+
+- Evidence Sheet is now progressive: primary decision info stays visible and
+  source_id/URL/skills/matched fields/LLM/provenance live under **"Technical
+  details & provenance"**; current status is explained inline under **"What
+  does this status mean?"**; focus moves to the Evidence heading after `?job=`.
+- Dossier criteria grouped into four fieldsets (what/where/pay/exclusions) with
+  help text; LLM budget labels translated (`max_calls_per_run`,
+  `max_tokens_per_run`, `max_tokens_per_call`).
+- Inbox distinguishes zero-match scans from active-filter empties, shows an
+  unread marker on rows, and uses a focusable matches heading after pagination.
+- Run detail shows a run summary, localized query source/fetch status/warnings,
+  and human-readable rate limits (no raw JSON); tracker events show friendly
+  labels + raw code.
+- Delivery screens and Dossier explain local in-app digests vs optional
+  email/webhook (never sent to employers).
+- Draft preview localizes known missing-input labels; `.btn-small` target is
+  44px; operation runbook added at `docs/operations.md`.
 
 ## Success Criteria
 

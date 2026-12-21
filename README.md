@@ -147,6 +147,9 @@ All outputs/local data are gitignored: `out/`, `data/`, `profiles/`, `cv/`, `res
   and `.master.key` (mode `0600`). Back up the master key securely; losing it makes encrypted
   data unrecoverable. Use Data & Privacy → Export before deleting data.
 
+Operational runbook (systemd, Tailscale/TLS, backup/restore, logs, SMTP/webhook, update):
+[`docs/operations.md`](docs/operations.md).
+
 ## Source caveats & safety boundaries
 
 - **Freehire public API** (guest 300 req/60s) aggregates third-party listings and does not

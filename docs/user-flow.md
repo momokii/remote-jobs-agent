@@ -38,9 +38,11 @@ preview, scan run detail, dan tracker. Langkah aktif ditandai
 ### 1) Set profile (`/profiles/new` → `/profiles/{id}`, Dossier)
 - Isi nama profil dan opsional import criteria JSON v1/v2.
 - Di **Profile Dossier**: identitas & application data (terenkripsi), criteria
-  (titles/skills/seniority/remote/max age/salary/employment/exclusions),
-  resume (PDF/DOCX/TXT ≤ 5 MB, terenkripsi), **AI assistance** (opt-in; butuh
-  `enabled` + `allow_profile_data` untuk draft AI), schedule & delivery.
+  yang dikelompokkan menjadi **What to look for / Where & freshness / Pay &
+  type / Exclusions & shortlist** (titles/skills/seniority/remote/max age/
+  salary/employment/exclusions), resume (PDF/DOCX/TXT ≤ 5 MB, terenkripsi),
+  **AI assistance** (opt-in; butuh `enabled` + `allow_profile_data` untuk
+  draft AI; label budget diterjemahkan), schedule & delivery.
 - Kriteria menentukan filter lokal: title/skill/seniority/location/age/
   salary/employment/company/keyword; pipeline tetap otoritatif.
 
@@ -67,7 +69,13 @@ preview, scan run detail, dan tracker. Langkah aktif ditandai
   warning, dan link ke run detail.
 - **Pilih match** untuk membuka Evidence Sheet (deep-link `?job=...`). Panel
   evidence kosong memberi orientasi 3 langkah dan tombol "Open the first
-  match".
+  match". Setelah match dipilih, fokus keyboard berpindah ke heading Evidence;
+  detail teknis (source_id, URL, skills, matched fields, LLM, provenance)
+  dilipat di **"Technical details & provenance"**, dan status aktif dijelaskan
+  di **"What does this status mean?"**.
+- **Unread** ditandai di row sampai match dibuka; jika tidak ada hasil, UI
+  membedakan **"No matches in this scan"** (tawarkan ubah kriteria/scan lagi)
+  dari **"No jobs match these filters"** (tawarkan Clear).
 
 ### 4) Verify & draft (Evidence / Job Detail / Draft Preview)
 - Evidence Sheet menampilkan sumber & source_id, posted_at, umur, remote
@@ -100,6 +108,9 @@ preview, scan run detail, dan tracker. Langkah aktif ditandai
 ### Delivery & privacy (opsional)
 - In-app digest dibuat untuk scan sukses/partial; email/webhook hanya untuk
   scan terjadwal dan channel yang diaktifkan user (secret di vault).
+- **Delivery clarity:** `/settings/delivery`, digests, dan Dossier menjelaskan
+  bahwa digest in-app selalu lokal; email/webhook opsional hanya untuk scan
+  terjadwal dan tidak pernah dikirim ke employer.
 - **Data & Privacy** (`/settings/data-privacy`): inventory data apa yang
   disimpan, consent, retention, export ZIP (perlu password ulang; mengecualikan
   password hash, token/session, secret/vault key, cache, log, akun lain), dan

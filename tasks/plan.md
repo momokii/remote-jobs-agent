@@ -119,3 +119,15 @@ Docs: `docs/brand.md`, research: `docs/research/logo-identity-2026-12-21.md`.
   `apple-touch-icon.png`; wired in `base.html` with CSP-compatible self-hosted paths
 - [x] Tests for links/lockup/SVG validity/palette/raster signatures/dimensions/serving
 - [x] Docs updated (brand guide, README, architecture, foundation spec, this plan)
+
+## UI/UX gap follow-ups (2026-12-21 DONE)
+
+Research: `docs/research/remaining-gaps-2026-12-21.md`,
+`docs/research/e2e-ui-ux-gap-audit-2026-12-21.md`; runbook: `docs/operations.md`.
+
+- [x] Progressive evidence (technical/provenance/LLM details in `<details>`, status help, focus)
+- [x] Criteria fieldset groups + translated LLM labels; draft missing-field labels localized
+- [x] Inbox zero-match vs filtered-empty separation, unread marker, matches heading focus
+- [x] Run detail summary/humanized status/warnings/rate-limit; tracker event labels
+- [x] Delivery clarity copy in settings/digests/digest detail/dossier; actions 44px
+- [x] Operations runbook (systemd/Tailscale TLS, backup-restore, logs, SMTP/webhook, updates)

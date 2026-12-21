@@ -177,6 +177,40 @@ def test_setup_login_logout_and_csrf_origin(app_env) -> None:
     assert protected.headers["location"].startswith("/login?next=")
 
 
+def test_setup_is_unavailable_once_an_owner_exists(app_env) -> None:
+    services = app_env.services
+    services.accounts.setup_owner(
+        email="owner@example.invalid",
+        display_name="Owner",
+        password="longpassword123",
+        consent_accepted=True,
+    )
+    client = app_env.client
+    first = client.get("/setup", follow_redirects=False)
+    assert first.status_code == 303
+    assert first.headers["location"] == "/login"
+
+    login_page = client.get("/login")
+    token = csrf_from(login_page.text)
+    post = client.post(
+        "/setup",
+        data={
+            "email": "second@example.invalid",
+            "display_name": "Second",
+            "password": "longpassword123",
+            "password_confirm": "mismatch12345",
+            "consent": "1",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert post.status_code == 303
+    assert post.headers["location"].startswith("/login?notice=auth.setup.exists")
+    with services.db.connect() as conn:
+        count = conn.execute("SELECT COUNT(*) AS c FROM accounts").fetchone()["c"]
+    assert count == 1
+
+
 def test_login_throttle_success_and_password_change(app_env) -> None:
     services = app_env.services
     owner = services.accounts.setup_owner(

@@ -198,6 +198,8 @@ def setup_submit(
     csrf_token: str = Form(""),
 ) -> Response:
     services = request.app.state.services
+    if services.accounts.has_any_account():
+        return redirect(redirect_with_notice("/login", "auth.setup.exists"))
     try:
         preauth = _validate_preauth(request, csrf_token)
         if password != password_confirm:

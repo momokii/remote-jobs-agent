@@ -1,7 +1,9 @@
 # Tasks / Implementation Plan — remote-jobs-agent V0
 
-**Status:** T1–T7 (V0 dry-run CLI) **and** Web App v1 (`spec/SPEC-foundation.md` …
-`spec/SPEC-privacy-data.md`) done; T8/V2 real application submission future/blocked.
+**Status:** T1–T7 (V0 dry-run CLI), Web App v1 (`spec/SPEC-foundation.md` …
+`spec/SPEC-privacy-data.md`), and UI flow clarity delta
+(`spec/SPEC-ui-flow-clarity.md`) done; T8/V2 real application submission
+future/blocked.
 **Scope:** dry-run/read-only V0 + local-first multi-account web app; no submissions.
 **Verified:** `uv sync --locked`, `uv run pytest` (offline fixtures/fakes; live smoke skipped by
 default), `uv run ruff check .`, `uv run remote-jobs-agent --help`, and web route E2E tests.
@@ -88,3 +90,21 @@ Specs: `spec/capability-map.md` + `spec/SPEC-foundation.md`, `SPEC-identity.md`,
 - [x] Privacy-data: Data Inventory UI/completeness, consent status/withdraw, re-auth export ZIP
   excluding secrets, cascading delete, retention cleanup, log redaction
 - [x] Offline tests with fixtures/fake transports; web flow E2E tests; verification commands pass
+
+## Web App v1.1 — UI flow clarity & flag explanations (DONE)
+
+Spec: `spec/SPEC-ui-flow-clarity.md`; design plan:
+`docs/plans/ui-flow-clarity-design-2026-12-20.md`; research:
+`docs/research/ui-flow-clarity-2026-12-20.md`; user guide: `docs/user-flow.md`.
+
+- [x] Research note on flow gaps and exact flag semantics (`age_weak`, `remote_weak`,
+  `aggregator_redirect`, etc.) with primary repo/accessibility sources
+- [x] Delta spec + Dispatch Desk design plan + complete user-flow/flag dictionary docs
+- [x] `web/presentation.py`: flag presentation catalog (all `Flag` values + fallback),
+  ordered 5-step review route, page flag collection, dashboard next-action selection
+- [x] Flow rail rendered on dashboard/dossier/new/inbox/evidence/draft/scan/tracker with
+  `aria-current="step"` and contextual hints
+- [x] Inbox badge legend, evidence flag explanations, friendly match chips, evidence empty-state
+  orientation, scan stats summary, tracker status guide, dashboard contextual next actions
+- [x] Bilingual `en`/`id` copy parity; docs check tests; UI-flow integration tests
+- [x] `uv run ruff check .` + `uv run pytest` green; no submission path or secrets added

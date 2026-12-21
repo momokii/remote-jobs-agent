@@ -4,11 +4,13 @@ Agent-assisted pipeline for **finding** remote jobs that match user-provided cri
 **preparing** application drafts for human review. It never submits applications or bypasses
 ATS protections.
 
-**Status:** V0 dry-run CLI (T2–T7) **and** local-first multi-account web app v1
-(`spec/SPEC-foundation.md` … `spec/SPEC-privacy-data.md`) are implemented. Real application
-submission remains blocked/deferred (T8/V2) until the user supplies criteria/profile/consent
-and approves a separate human-in-the-loop workflow. Research snapshots are under
-[`docs/research/`](docs/research/).
+**Status:** V0 dry-run CLI (T2–T7), local-first multi-account web app v1
+(`spec/SPEC-foundation.md` … `spec/SPEC-privacy-data.md`), and UI flow clarity delta
+(`spec/SPEC-ui-flow-clarity.md`) are implemented. Real application submission remains
+blocked/deferred (T8/V2) until the user supplies criteria/profile/consent and approves a
+separate human-in-the-loop workflow. Research snapshots are under
+[`docs/research/`](docs/research/); the end-to-end user guide is
+[`docs/user-flow.md`](docs/user-flow.md).
 
 ## What this repo does
 
@@ -39,8 +41,9 @@ gitignored):
 uv run remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/
 ```
 
-Open `http://127.0.0.1:8765/setup` to create the first owner account, then sign in and create
-profiles. Optional dev flags:
+Open `http://127.0.0.1:8765/` — with zero accounts it redirects to `/setup` to create the first
+owner account; once an owner exists, `/setup` is locked and `/login` is used. Create a profile,
+run a scan, then triage matches in the inbox. Optional dev flags:
 
 ```bash
 uv run remote-jobs-agent web --no-scheduler --demo     # no background worker; synthetic profiles if owner exists
@@ -76,6 +79,13 @@ uv run remote-jobs-agent maintenance --once --data-dir data/  # run retention cl
   link), deterministic/AI-labeled draft packet with `MISSING — user input required`, and an
   append-only local tracker. `user_reported_applied` only records an explicit user
   confirmation; the app never submits.
+- **Flow clarity:** every main screen shows an ordered **"Your review route"** (Set profile →
+  Scan sources → Triage matches → Verify & draft → Track action) with `aria-current="step"`,
+  a contextual next action, and plain-language explanations for every pipeline flag (e.g.
+  `age_weak` = "Age is approximate — Greenhouse dates may use `updated_at`"). The inbox shows
+  a badge legend for flags on the page; the evidence sheet explains flags in place; the
+  tracker includes a status guide. See [`docs/user-flow.md`](docs/user-flow.md) for the full
+  E2E guide and flag dictionary.
 - **Scheduler & delivery:** per-profile manual/interval/daily/weekly schedule with timezone and
   DST handling, DB lock anti-overlap, local worker optional (`--no-scheduler`), in-app digests
   for every scan, optional email SMTP and HTTPS webhook delivery for scheduled scans only

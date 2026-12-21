@@ -161,6 +161,11 @@ class DraftService:
 
 ### 6.3 Evidence & apply links
 
+> **v1.1 delta (`SPEC-ui-flow-clarity.md`, implemented 2026-12-20):** evidence
+> shows friendly flag labels + raw codes + plain-language explanations, humanized
+> remote/salary values, an orientation empty state when no match is selected, and
+> the ordered review route + badge legend partials. Safety boundary unchanged.
+
 - Evidence Sheet/Job Detail menampilkan: title/company/location/age/posted_at, source & source_id, link_kind, apply_url/url (jika ada), flags, caveats, remote_confidence, skills, seniority, salary, matched criteria/skills/titles, LLM fit/summary (label AI jika ada), provenance subset (tanpa secret; autoescape).
 - Link apply:
   - `aggregator_redirect` (freehire) ditampilkan sebagai link **freehire.me redirect** dengan label jelas "freehire redirect — not direct employer link"; tidak pernah di-fetch otomatis; buka di tab baru dengan `rel="noopener noreferrer"`.

@@ -42,6 +42,8 @@ criteria.json ──► criteria.py (validate/normalize)
 | `tracker.py` | Append-only local JSONL tracker (gitignored data dir) | Commit personal data or rewrite history |
 | `report.py` | Markdown/JSON shortlist and application review packet; `MISSING — user input required` placeholders | Hide caveats/sample limits, invent answers, submit |
 | `cli.py` | Commands: `validate-criteria`, `search`, `preview-draft`; fixture/offline options | Network in default tests; submit; create accounts |
+| `web/presentation.py` | User-facing flag dictionary (`FLAG_PRESENTATION`), ordered review route (`FLOW_STEPS`), page flag collection, dashboard next-action selection | Change pipeline/source semantics; hide raw flag codes/caveats |
+| `web/templates/partials/flow_rail.html`, `flag_legend.html` | Render the ordered review route and page-level badge explanations | Require JS for basic flow clarity; add apply/submit controls |
 
 ## Data ownership and boundaries
 
@@ -55,6 +57,24 @@ criteria.json ──► criteria.py (validate/normalize)
   record it as `link_kind="aggregator_redirect"`, mark direct ATS unknown unless resolved by an
   allowed future mechanism, and never crawl the redirect endpoint. Zeroghostjobs links are
   direct ATS (`link_kind="direct_ats"`).
+
+## Web app UI flow (v1.1 clarity delta)
+
+The local web app renders an ordered five-step route — **Set profile → Scan
+sources → Triage matches → Verify & draft → Track action** — from
+`web/presentation.py` via `partials/flow_rail.html` on the dashboard, profile
+dossier, new-profile page, inbox, evidence/job detail, draft preview, scan run
+detail, and tracker. The current step uses `aria-current="step"`; dashboard
+lanes expose one contextual primary action (first scan / review matches /
+adjust criteria).
+
+Pipeline flags remain authoritative in `models.py`/`pipeline.py`/source
+adapters; `FLAG_PRESENTATION` maps every `Flag` to friendly bilingual
+labels/help copy without changing eligibility. The inbox renders a
+`<details open>` legend for the flags present on the page; the evidence sheet
+shows each flag's friendly label, raw code, and explanation. See
+`spec/SPEC-ui-flow-clarity.md`, `docs/plans/ui-flow-clarity-design-2026-12-20.md`,
+`docs/research/ui-flow-clarity-2026-12-20.md`, and `docs/user-flow.md`.
 
 ## V0 implementation notes
 

@@ -6,9 +6,10 @@ Read these first, in order, before editing:
 2. `docs/CONTEXT.md`
 3. `spec/SPEC-v0.md`
 4. `docs/architecture.md`
-5. `tasks/plan.md`
-6. `docs/research/remote-jobs-application-source-2026-12-19.md` (source constraints)
-7. `docs/research/remote-jobs-pipeline-readiness-2026-12-19.md` (readiness gaps)
+5. `docs/user-flow.md` (end-to-end flow, statuses, flag dictionary)
+6. `tasks/plan.md`
+7. `docs/research/remote-jobs-application-source-2026-12-19.md` (source constraints)
+8. `docs/research/remote-jobs-pipeline-readiness-2026-12-19.md` (readiness gaps)
 
 ## Non-negotiable rules
 

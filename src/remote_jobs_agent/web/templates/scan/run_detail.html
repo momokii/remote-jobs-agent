@@ -6,8 +6,12 @@
     <h1>{{ t('scan.run_detail') }}</h1>
     <p class="mono">{{ run.id }}</p>
   </div>
-  <a class="btn btn-secondary" href="/">{{ t('error.back_home') }}</a>
+  <div class="cluster">
+    {% if run.profiles %}<a class="btn" href="/profiles/{{ run.profiles[0].profile_id }}/inbox">{{ t('review.open_inbox') }}</a>{% endif %}
+    <a class="btn btn-secondary" href="/">{{ t('error.back_home') }}</a>
+  </div>
 </div>
+{% include "partials/flow_rail.html" %}
 <section class="panel">
   <dl class="form-grid">
     <div class="field"><dt class="label">{{ t('scan.status') }}</dt><dd><span class="tag">{{ t('scan.status.' ~ run.status) }}</span></dd></div>
@@ -62,6 +66,7 @@
   {% else %}
   <p class="muted">{{ t('scan.empty') }}</p>
   {% endif %}
+  <p class="muted small-note">{{ t('scan.stats_help') }}</p>
   {% if run.warnings and 'llm_fallback' in run.warnings %}
   <p class="warning-box">{{ t('scan.llm_fallback') }}</p>
   {% endif %}

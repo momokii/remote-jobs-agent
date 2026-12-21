@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from remote_jobs_agent.errors import ValidationError
 from remote_jobs_agent.services.accounts import Account
 from remote_jobs_agent.web.auth_routes import get_current_account, validate_session_csrf
+from remote_jobs_agent.web.presentation import flow_context
 from remote_jobs_agent.web.templating import redirect, redirect_with_notice, render_template
 
 router = APIRouter()
@@ -27,7 +28,7 @@ def scan_profile(
     profile_status = result.profile_stats.get(profile_id, {}).get("status")
     if profile_status in {"succeeded", "partial"}:
         services.delivery.on_scan_finished(account.id, profile_id, result.run_id, trigger="manual")
-    return redirect(redirect_with_notice(f"/runs/{result.run_id}", "scan.run_detail"))
+    return redirect(redirect_with_notice(f"/runs/{result.run_id}", "scan.notice.finished"))
 
 
 @router.post("/profiles/scan-all", response_class=HTMLResponse)
@@ -46,7 +47,7 @@ def scan_all_profiles(
         if stats.get("status") not in {"succeeded", "partial"}:
             continue
         services.delivery.on_scan_finished(account.id, profile_id, result.run_id, trigger="manual")
-    return redirect(redirect_with_notice(f"/runs/{result.run_id}", "scan.run_detail"))
+    return redirect(redirect_with_notice(f"/runs/{result.run_id}", "scan.notice.finished"))
 
 
 @router.get("/runs/{run_id}", response_class=HTMLResponse)
@@ -57,4 +58,9 @@ def run_detail(
 ) -> HTMLResponse:
     services = request.app.state.services
     detail = services.scan.get_run(account.id, run_id)
-    return render_template(request, "scan/run_detail.html", {"run": detail})
+    profile_id = detail.profiles[0]["profile_id"] if detail.profiles else None
+    return render_template(
+        request,
+        "scan/run_detail.html",
+        {"run": detail, **flow_context("scan", profile_id)},
+    )

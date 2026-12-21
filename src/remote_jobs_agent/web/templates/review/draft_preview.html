@@ -8,6 +8,7 @@
   </div>
   <a class="btn btn-secondary" href="/profiles/{{ profile.id }}/drafts/{{ draft.draft_id }}/download">{{ t('review.action.download') }}</a>
 </div>
+{% include "partials/flow_rail.html" %}
 <section class="panel warning-box">
   <strong>{{ t('review.draft.banner') }}</strong>
   {% if draft.generated_by == 'llm' %}<p>{{ t('review.draft.ai_banner') }}</p>{% endif %}

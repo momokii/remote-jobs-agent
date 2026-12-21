@@ -117,6 +117,28 @@ def test_inbox_mark_viewed_status_transitions_and_tracker_events(env, owner, mem
     assert run_id
 
 
+def test_draft_missing_inputs_respects_uploaded_resume(env, owner) -> None:
+    profile, _run_id, job_id = _scan_profile(env, owner)
+    drafts = env.services.drafts
+    before = drafts.generate(owner.id, profile.id, job_id)
+    assert "CV/resume path" in before.missing_inputs
+    env.services.profiles.upload_resume(
+        owner.id,
+        profile.id,
+        filename="resume.pdf",
+        content_type="application/pdf",
+        data=b"%PDF-1.4\nExample resume",
+    )
+    after = drafts.generate(owner.id, profile.id, job_id)
+    assert "CV/resume path" not in after.missing_inputs
+    was_missing = [line for line in after.content_markdown.splitlines() if "CV/resume path" in line]
+    assert was_missing and "provided" in was_missing[0]
+    assert (
+        "CV/resume path"
+        not in drafts.get_draft(owner.id, profile.id, after.draft_id).missing_inputs
+    )
+
+
 def test_inbox_pagination_filters_and_sorting(env, owner) -> None:
     profile, run_id, _job_id = _scan_profile(env, owner)
     now = "2026-12-19T12:00:00Z"

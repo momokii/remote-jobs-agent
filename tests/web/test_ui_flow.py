@@ -1,0 +1,185 @@
+"""UI flow clarity: flag dictionary, flow rail, legends, and next steps."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+from remote_jobs_agent.models import Flag
+from remote_jobs_agent.sources.freehire import FreehireSource
+from remote_jobs_agent.sources.zeroghostjobs import ZeroghostjobsSource
+from remote_jobs_agent.web.i18n import get_translator
+from remote_jobs_agent.web.presentation import (
+    FLAG_PRESENTATION,
+    FLOW_STEPS,
+    dashboard_next_action,
+    flag_info,
+    flow_context,
+)
+
+from .conftest import csrf_from
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+
+
+def test_flag_catalog_covers_all_flags_with_bilingual_copy() -> None:
+    assert {flag.value for flag in Flag} <= set(FLAG_PRESENTATION)
+    translator = get_translator()
+    catalogs = {lang: translator.catalog(lang) for lang in ("en", "id")}
+    for flag in Flag:
+        info = flag_info(flag.value)
+        for lang, catalog in catalogs.items():
+            assert info["label_key"] in catalog, (lang, flag.value, info["label_key"])
+            assert info["help_key"] in catalog, (lang, flag.value, info["help_key"])
+    fallback = flag_info("unlisted_future_flag")
+    assert fallback["code"] == "unlisted_future_flag"
+    for catalog in catalogs.values():
+        assert fallback["label_key"] in catalog
+        assert fallback["help_key"] in catalog
+
+
+def test_flow_steps_have_bilingual_copy_and_states() -> None:
+    translator = get_translator()
+    catalogs = {lang: translator.catalog(lang) for lang in ("en", "id")}
+    for step in FLOW_STEPS:
+        for catalog in catalogs.values():
+            assert step.label_key in catalog
+            assert step.hint_key in catalog
+    flow = flow_context("verify", "profile-1", job_id="job-1")
+    states = {step["id"]: step["state"] for step in flow["flow_steps"]}
+    assert states == {
+        "profile": "done",
+        "scan": "done",
+        "triage": "done",
+        "verify": "current",
+        "track": "upcoming",
+    }
+    verify = next(step for step in flow["flow_steps"] if step["id"] == "verify")
+    assert verify["href"] == "/profiles/profile-1/inbox?job=job-1"
+    assert flow["flow_hint_key"] == "flow.step.verify.hint"
+    first_run = flow_context("profile")
+    assert first_run["flow_steps"][0]["href"] == "/profiles/new"
+    assert dashboard_next_action(has_run=False, match_count=0)["label_key"].endswith("first_scan")
+    assert dashboard_next_action(has_run=True, match_count=0)["label_key"].endswith(
+        "adjust_criteria"
+    )
+    review = dashboard_next_action(has_run=True, match_count=4)
+    assert review["kind"] == "inbox" and review["count"] == 4
+
+
+def test_dashboard_inbox_evidence_and_tracker_explain_flow_and_flags(logged_in) -> None:
+    env = logged_in
+    client = env.client
+    criteria = {
+        "version": 2,
+        "titles_any": ["engineer"],
+        "skills_any": [],
+        "skills_all": [],
+        "seniority": [],
+        "remote": {"worldwide_only": False, "countries": [], "regions": []},
+        "max_age_days": 30,
+        "exclude_agencies": False,
+        "limit": 20,
+    }
+    page = client.get("/profiles/new")
+    token = csrf_from(page.text)
+    created = client.post(
+        "/profiles",
+        data={
+            "name": "Flow Test",
+            "criteria_json": json.dumps(criteria),
+            "consent": "1",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert created.status_code == 303
+    profile_id = created.headers["location"].split("/")[-1].split("?")[0]
+    dossier = client.get(f"/profiles/{profile_id}")
+    assert "Your review route" in dossier.text
+    assert "Set profile" in dossier.text
+
+    dashboard = client.get("/")
+    assert "Your review route" in dashboard.text
+    assert "Run your first scan" in dashboard.text
+
+    env.services.scan.adapters = {
+        "freehire": FreehireSource(fixture_path=FIXTURES / "freehire_search_ok.json"),
+        "zeroghostjobs": ZeroghostjobsSource(fixture_path=FIXTURES / "zeroghostjobs_jobs.json"),
+    }
+    dossier = client.get(f"/profiles/{profile_id}")
+    token = csrf_from(dossier.text)
+    scan = client.post(
+        f"/profiles/{profile_id}/scan",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert scan.status_code == 303
+
+    dashboard = client.get("/")
+    assert "Review " in dashboard.text and "matches" in dashboard.text
+
+    inbox = client.get(f"/profiles/{profile_id}/inbox")
+    assert inbox.status_code == 200
+    assert "Your review route" in inbox.text
+    assert 'aria-current="step"' in inbox.text
+    assert "Triage matches" in inbox.text
+    assert "Start with a match" in inbox.text
+    assert "What the badges mean" in inbox.text
+    assert "Age is approximate" in inbox.text
+    assert "last update time" in inbox.text
+    assert "age_weak" in inbox.text
+    assert "aggregator_redirect" in inbox.text
+    assert "data-flag" in inbox.text
+
+    match = re.search(rf"/profiles/{profile_id}/inbox\?job=([a-f0-9]+)", inbox.text)
+    assert match is not None
+    evidence = client.get(match.group(0))
+    assert evidence.status_code == 200
+    assert "Verify &amp; draft" in evidence.text
+    assert "Review-only" in evidence.text or "review-only" in evidence.text
+    assert "flag-code" in evidence.text
+    assert any(
+        label in evidence.text
+        for label in (
+            "Confirmed by listing text",
+            "Inferred from source flag",
+            "Not confirmed — verify at the ATS",
+            "Not remote (hybrid/on-site)",
+        )
+    )
+
+    token = csrf_from(evidence.text)
+    job_id = match.group(1)
+    saved = client.post(
+        f"/profiles/{profile_id}/jobs/{job_id}/status",
+        data={"action": "save", "csrf_token": token},
+        follow_redirects=True,
+    )
+    assert saved.status_code == 200
+    assert "Saved for review" in saved.text
+    assert "nothing was submitted" in saved.text
+
+    tracker = client.get(f"/profiles/{profile_id}/tracker")
+    assert tracker.status_code == 200
+    assert "What the statuses mean" in tracker.text
+    assert "This app never submits applications" in tracker.text
+
+
+def test_user_flow_docs_cover_every_flag_and_flow_step() -> None:
+    repo = Path(__file__).resolve().parents[2]
+    doc = (repo / "docs" / "user-flow.md").read_text(encoding="utf-8")
+    translator = get_translator()
+    catalog_en = translator.catalog("en")
+    catalog_id = translator.catalog("id")
+    for flag in Flag:
+        assert f"`{flag.value}`" in doc
+        info = flag_info(flag.value)
+        assert catalog_id[info["label_key"]] in doc
+        assert catalog_en[info["label_key"]] in doc
+    for step in FLOW_STEPS:
+        assert catalog_id[step.label_key] in doc
+    for heading in ("Alur end-to-end", "Kamus flag", "Arti status", "Keamanan"):
+        assert heading in doc
+    assert "tidak pernah mengirim lamaran" in doc.lower()

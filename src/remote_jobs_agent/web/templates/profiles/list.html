@@ -8,7 +8,7 @@
   </div>
   <div class="cluster">
     <a class="btn btn-secondary" href="/profiles?archived={{ '0' if include_archived else '1' }}">
-      {{ t('profiles.unarchive') if include_archived else t('profiles.archive') }}
+      {{ t('profiles.archived_filter.hide') if include_archived else t('profiles.archived_filter.show') }}
     </a>
     <a class="btn" href="/profiles/new">{{ t('profiles.new') }}</a>
   </div>
@@ -34,8 +34,8 @@
         <td><a href="/profiles/{{ profile.id }}">{{ profile.name }}</a></td>
         <td class="truncate">{{ profile.criteria.titles_any | join(', ') or t('common.none') }}</td>
         <td>
-          {% if profile.archived_at %}<span class="tag">{{ t('profiles.archive') }}</span>
-          {% else %}<span class="tag tag-primary">{{ t('common.yes') }}</span>
+          {% if profile.archived_at %}<span class="tag">{{ t('profiles.status.archived') }}</span>
+          {% else %}<span class="tag tag-primary">{{ t('profiles.status.active') }}</span>
           {% endif %}
         </td>
         <td><time datetime="{{ profile.updated_at }}" data-intl-datetime="medium">{{ profile.updated_at }}</time></td>

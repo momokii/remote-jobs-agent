@@ -42,7 +42,12 @@ class DraftMeta:
     created_at: str
 
 
-def _missing_inputs(profile_data: dict[str, Any], suggestion: DraftSuggestion | None) -> list[str]:
+def _missing_inputs(
+    profile_data: dict[str, Any],
+    suggestion: DraftSuggestion | None,
+    *,
+    has_resume: bool = False,
+) -> list[str]:
     missing: list[str] = []
     for key, label in PROFILE_FIELD_LABELS.items():
         value = profile_data.get(key)
@@ -54,7 +59,7 @@ def _missing_inputs(profile_data: dict[str, Any], suggestion: DraftSuggestion | 
         if isinstance(value, (list, dict)):
             empty = len(value) == 0
         if key == "resume_path":
-            empty = True
+            empty = not has_resume
         if empty:
             missing.append(label)
     if suggestion is not None:
@@ -122,11 +127,15 @@ class DraftService:
     ) -> DraftResult:
         profile = self._ensure_profile(account_id, profile_id)
         job = self._matched_job(account_id, profile_id, job_id)
+        has_resume = self.profiles.get_resume_info(account_id, profile_id) is not None
+        draft_profile_data = dict(profile.profile_data)
+        if has_resume:
+            draft_profile_data["resume_path"] = "uploaded (encrypted locally)"
         generated_at = _now()
         content = render_draft_packet(
             job.to_dict(),
             profile.criteria.to_dict(),
-            profile.profile_data,
+            draft_profile_data,
             generated_at=generated_at,
         )
         generated_by = "deterministic"
@@ -151,7 +160,7 @@ class DraftService:
                     warning = "review.draft.llm_unavailable"
         if len(content.encode("utf-8")) > 64 * 1024:
             raise ValidationError("draft content is too large")
-        missing = _missing_inputs(profile.profile_data, suggestion)
+        missing = _missing_inputs(profile.profile_data, suggestion, has_resume=has_resume)
         draft_id = str(uuid.uuid4())
         ciphertext = self.vault.encrypt_field(account_id, "draft.content", draft_id, content)
         created_at = _now()
@@ -224,13 +233,14 @@ class DraftService:
             account_id, "draft.content", draft_id, row["content_ciphertext"]
         )
         profile = self._ensure_profile(account_id, profile_id)
+        has_resume = self.profiles.get_resume_info(account_id, profile_id) is not None
         return DraftResult(
             draft_id=draft_id,
             job_id=row["job_id"],
             generated_by=row["generated_by"],
             review_required=bool(row["review_required"]),
             content_markdown=content,
-            missing_inputs=_missing_inputs(profile.profile_data, None),
+            missing_inputs=_missing_inputs(profile.profile_data, None, has_resume=has_resume),
             warning=row["warning_code"],
         )
 

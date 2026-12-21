@@ -11,6 +11,7 @@
     <button type="submit">{{ t('scan.now') }}</button>
   </form>
 </div>
+{% include "partials/flow_rail.html" %}
 {% include "review/_profile_shelf.html" %}
 {% include "review/_scan_strip.html" %}
 <form method="get" action="/profiles/{{ profile.id }}/inbox" class="panel form-grid">
@@ -70,10 +71,16 @@
     <a class="btn btn-secondary" href="/profiles/{{ profile.id }}/inbox">{{ t('review.filter.clear') }}</a>
   </div>
 </form>
+{% include "partials/flag_legend.html" %}
 {% if not latest_run %}
 <div class="empty-state">
   <h2>{{ t('scan.empty') }}</h2>
   <p>{{ t('scan.start_cta') }}</p>
+  <ol class="empty-steps">
+    <li>{{ t('flow.step.profile.hint') }}</li>
+    <li>{{ t('flow.step.scan.hint') }}</li>
+    <li>{{ t('flow.step.triage.hint') }}</li>
+  </ol>
   <form method="post" action="/profiles/{{ profile.id }}/scan" data-scan-form>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <button type="submit">{{ t('scan.now') }}</button>
@@ -82,6 +89,7 @@
 {% elif not items %}
 <div class="empty-state">
   <h2>{{ t('review.filter.empty') }}</h2>
+  <p><a class="btn btn-secondary" href="/profiles/{{ profile.id }}/inbox">{{ t('review.filter.clear') }}</a></p>
 </div>
 {% else %}
 <div class="split-layout">
@@ -95,9 +103,9 @@
           <div class="match-meta">
             <span>{{ item.job.company }}</span>
             <span>{{ item.job.location or t('common.unknown') }}</span>
-            <span>{% if item.job.age_days is not none %}{{ item.job.age_days }}d{% else %}{{ t('common.unknown') }}d{% endif %}</span>
+            <span>{% if item.job.age_days is not none %}{{ item.job.age_days }}d{% else %}{{ t('common.unknown') }}{% endif %}</span>
             <span class="tag">{{ t('review.status.' ~ item.status) }}</span>
-            {% for flag in item.flags %}<span class="tag tag-warning">{{ flag }}</span>{% endfor %}
+            {% for flag in item.flags %}{% set info = flag_info(flag) %}<span class="tag tag-warning" title="{{ t(info.help_key) }}" data-flag="{{ flag }}">{{ t(info.label_key) }}</span>{% endfor %}
           </div>
         </div>
         <div class="cluster">
@@ -113,9 +121,18 @@
     {% set item = selected_job %}
     {% include "review/_evidence.html" %}
   {% else %}
-  <aside class="evidence-sheet">
-    <h2>{{ t('review.evidence.title') }}</h2>
-    <p class="muted">{{ t('review.evidence.verify') }} — {{ t('review.evidence.verify.open') }}</p>
+  <aside class="evidence-sheet evidence-empty">
+    <h2>{{ t('review.evidence.empty_title') }}</h2>
+    <p class="muted">{{ t('review.evidence.empty_body') }}</p>
+    <ol class="empty-steps">
+      <li>{{ t('review.evidence.empty_step_1') }}</li>
+      <li>{{ t('review.evidence.empty_step_2') }}</li>
+      <li>{{ t('review.evidence.empty_step_3') }}</li>
+    </ol>
+    {% if items %}
+    <a class="btn btn-secondary" href="/profiles/{{ profile.id }}/inbox?job={{ items[0].job.id }}">{{ t('review.evidence.open_first') }}</a>
+    {% endif %}
+    <p class="muted small-note">{{ t('review.evidence.next_hint') }}</p>
   </aside>
   {% endif %}
 </div>

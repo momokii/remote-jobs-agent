@@ -2,6 +2,7 @@
 {% block title %}{{ t('profiles.create.title') }} — {{ t('app.name') }}{% endblock %}
 {% block content %}
 <div class="page-header"><h1>{{ t('profiles.create.title') }}</h1></div>
+{% include "partials/flow_rail.html" %}
 {% if errors %}
 <div class="danger-box" role="alert"><ul>{% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}</ul></div>
 {% endif %}
@@ -15,7 +16,7 @@
     <div class="field">
       <label for="criteria_json">{{ t('profiles.import_criteria') }} ({{ t('common.optional') }})</label>
       <textarea id="criteria_json" name="criteria_json" rows="6" spellcheck="false">{{ form.criteria_json or '' }}</textarea>
-      <span class="help">{{ t('profiles.llm.note') }}</span>
+      <span class="help">{{ t('profiles.criteria_json_help') }}</span>
     </div>
     <div class="checkbox-field">
       <input id="consent" name="consent" type="checkbox" value="1" required>

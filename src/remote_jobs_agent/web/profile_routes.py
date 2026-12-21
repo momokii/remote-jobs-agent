@@ -21,6 +21,7 @@ from remote_jobs_agent.services.profiles import (
 )
 from remote_jobs_agent.web.auth_routes import get_current_account, validate_session_csrf
 from remote_jobs_agent.web.pagination import PageQuery, build_page
+from remote_jobs_agent.web.presentation import flow_context
 from remote_jobs_agent.web.templating import (
     redirect,
     redirect_with_notice,
@@ -144,6 +145,7 @@ def _profile_context(services: Any, profile: Profile, **extra: Any) -> dict[str,
         "next_run_at": services.scheduler.next_run_at(profile.account_id, profile.id),
         "delivery": profile.delivery,
         "errors": [],
+        **flow_context("profile", profile.id),
     }
     context.update(extra)
     return context
@@ -212,7 +214,11 @@ def profile_new_page(
     return render_template(
         request,
         "profiles/new.html",
-        {"form": {"name": "", "criteria_json": ""}, "errors": []},
+        {
+            "form": {"name": "", "criteria_json": ""},
+            "errors": [],
+            **flow_context("profile"),
+        },
     )
 
 

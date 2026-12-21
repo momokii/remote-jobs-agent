@@ -1,0 +1,24 @@
+{% if flow_steps %}
+<nav class="flow-rail" aria-label="{{ t('flow.title') }}">
+  <div class="flow-rail-head">
+    <strong>{{ t('flow.title') }}</strong>
+    <span class="muted">{{ t('flow.intro') }}</span>
+  </div>
+  <ol class="flow-steps">
+    {% for step in flow_steps %}
+    <li class="flow-step flow-step-{{ step.state }}"{% if step.state == 'current' %} aria-current="step"{% endif %}>
+      {% if step.state == 'current' %}
+      <span class="flow-step-marker" aria-hidden="true">{{ step.number }}</span>
+      <span class="flow-step-label">{{ t(step.label_key) }}</span>
+      {% else %}
+      <a href="{{ step.href }}" class="flow-step-link">
+        <span class="flow-step-marker" aria-hidden="true">{{ step.number }}</span>
+        <span class="flow-step-label">{{ t(step.label_key) }}</span>
+      </a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="flow-hint"><span class="tag tag-primary">{{ t('flow.current_label') }}</span> {{ t(flow_hint_key) }}</p>
+</nav>
+{% endif %}

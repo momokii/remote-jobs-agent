@@ -12,6 +12,7 @@ from fastapi.templating import Jinja2Templates
 
 from remote_jobs_agent.web.i18n import locale_tag, resolve_locale
 from remote_jobs_agent.web.pagination import page_window
+from remote_jobs_agent.web.presentation import flag_info, present_flags
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -98,6 +99,8 @@ def render_template(
         "safe_external_url": safe_external_url,
         "t": translator.bind(locale),
         "translator": translator,
+        "flag_info": flag_info,
+        "present_flags": present_flags,
         "account": account,
         "csrf_token": csrf_token,
         "current_path": request.url.path,

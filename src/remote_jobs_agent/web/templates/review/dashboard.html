@@ -16,9 +16,17 @@
     {% endif %}
   </div>
 </div>
+{% include "partials/flow_rail.html" %}
 {% if not lanes %}
 <div class="empty-state">
-  <h2>{{ t('review.dashboard.no_profiles') }}</h2>
+  <h2>{{ t('review.dashboard.first_run_title') }}</h2>
+  <p><strong>{{ t('review.dashboard.no_profiles') }}</strong></p>
+  <p>{{ t('review.dashboard.first_run_body') }}</p>
+  <ol class="empty-steps">
+    <li>{{ t('flow.step.profile.hint') }}</li>
+    <li>{{ t('flow.step.scan.hint') }}</li>
+    <li>{{ t('flow.step.triage.hint') }}</li>
+  </ol>
   <a class="btn" href="/profiles/new">{{ t('profiles.new') }}</a>
 </div>
 {% else %}
@@ -37,13 +45,31 @@
       {% if lane.profile.criteria.remote.countries %}<span class="tag">{{ lane.profile.criteria.remote.countries | join(', ') }}</span>{% endif %}
     </div>
     {% set latest_run = lane.latest_run %}
+    {% set run_stats = lane.run_stats %}
     {% include "review/_scan_strip.html" %}
+    {% set action = lane.next_action %}
+    <p class="muted">{{ t(action.hint_key) }}</p>
     <div class="cluster">
-      <a class="btn btn-secondary btn-small" href="/profiles/{{ lane.profile.id }}/inbox">{{ t('review.open_inbox') }}</a>
+      {% if action.kind == 'scan' %}
       <form class="inline-form" method="post" action="/profiles/{{ lane.profile.id }}/scan" data-scan-form>
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="btn-small">{{ t('scan.now') }}</button>
+        <button type="submit" class="btn-small">{{ t(action.label_key) }}</button>
       </form>
+      {% elif action.kind == 'inbox' %}
+      <a class="btn btn-small" href="/profiles/{{ lane.profile.id }}/inbox">{{ t(action.label_key, count=action.count) }}</a>
+      <form class="inline-form" method="post" action="/profiles/{{ lane.profile.id }}/scan" data-scan-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn-secondary btn-small">{{ t('scan.now') }}</button>
+      </form>
+      {% else %}
+      <a class="btn btn-small" href="/profiles/{{ lane.profile.id }}">{{ t(action.label_key) }}</a>
+      <form class="inline-form" method="post" action="/profiles/{{ lane.profile.id }}/scan" data-scan-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn-secondary btn-small">{{ t('scan.now') }}</button>
+      </form>
+      {% endif %}
+      <a class="small-link" href="/profiles/{{ lane.profile.id }}">{{ t('review.dashboard.lane.profile_link') }}</a>
+      <a class="small-link" href="/profiles/{{ lane.profile.id }}/tracker">{{ t('tracker.title') }}</a>
     </div>
     {% if lane.matches %}
     <ul class="match-list">
@@ -54,7 +80,7 @@
           <div class="match-meta">
             <span>{{ match.job.company }}</span>
             <span>{{ match.job.location or t('common.unknown') }}</span>
-            {% if match.flags %}<span class="tag tag-warning">{{ match.flags[0] }}</span>{% endif %}
+            {% if match.flags %}{% set info = flag_info(match.flags[0]) %}<span class="tag tag-warning" title="{{ t(info.help_key) }}" data-flag="{{ match.flags[0] }}">{{ t(info.label_key) }}</span>{% endif %}
           </div>
         </div>
       </li>

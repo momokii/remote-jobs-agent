@@ -7,6 +7,16 @@
     <p><a href="/profiles/{{ profile.id }}/inbox">{{ t('review.inbox.title') }}</a> · <a href="/profiles/{{ profile.id }}">{{ t('profiles.dossier.title') }}</a></p>
   </div>
 </div>
+{% include "partials/flow_rail.html" %}
+<details class="panel status-guide" open>
+  <summary>{{ t('tracker.status_guide.title') }}</summary>
+  <p class="muted">{{ t('tracker.status_guide.intro') }}</p>
+  <ul class="status-guide-list">
+    {% for value in status_values if value != 'all' %}
+    <li><span class="tag">{{ t('review.status.' ~ value) }}</span> {{ t('review.status_help.' ~ value) }}</li>
+    {% endfor %}
+  </ul>
+</details>
 <form method="get" action="/profiles/{{ profile.id }}/tracker" class="panel cluster">
   <label for="tracker_status">{{ t('review.filter.status') }}</label>
   <select id="tracker_status" name="status">
@@ -45,6 +55,6 @@
 </div>
 {% include "partials/pagination.html" %}
 {% else %}
-<div class="empty-state"><h2>{{ t('tracker.empty') }}</h2></div>
+<div class="empty-state"><h2>{{ t('tracker.empty') }}</h2><p>{{ t('tracker.empty_hint') }}</p><a class="btn btn-secondary" href="/profiles/{{ profile.id }}/inbox">{{ t('review.open_inbox') }}</a></div>
 {% endif %}
 {% endblock %}

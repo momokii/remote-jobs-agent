@@ -11,6 +11,7 @@
     <button type="submit">{{ t('scan.now') }}</button>
   </form>
 </div>
+{% include "partials/flow_rail.html" %}
 {% if errors %}
 <div class="danger-box" role="alert"><ul>{% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}</ul></div>
 {% endif %}

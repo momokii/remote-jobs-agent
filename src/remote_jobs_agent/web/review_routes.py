@@ -17,6 +17,11 @@ from remote_jobs_agent.services.inbox import (
 )
 from remote_jobs_agent.web.auth_routes import get_current_account, validate_session_csrf
 from remote_jobs_agent.web.pagination import PageQuery
+from remote_jobs_agent.web.presentation import (
+    collect_flags,
+    dashboard_next_action,
+    flow_context,
+)
 from remote_jobs_agent.web.templating import (
     redirect,
     redirect_with_notice,
@@ -32,32 +37,54 @@ def _parse_page_query(request: Request) -> PageQuery:
     return PageQuery.parse(request.query_params)
 
 
+def _run_stats(latest_run: Any, profile_id: str) -> dict[str, Any]:
+    if latest_run is None:
+        return {}
+    for entry in latest_run.profiles:
+        if entry.get("profile_id") == profile_id:
+            return dict(entry.get("stats") or {})
+    return {}
+
+
 @router.get("/", response_class=HTMLResponse)
 def dashboard(
     request: Request,
     account: Account = Depends(get_current_account),
 ) -> HTMLResponse:
     services = request.app.state.services
-    profiles = services.profiles.list_profiles(account.id)[:6]
+    all_profiles = services.profiles.list_profiles(account.id)
+    profiles = all_profiles[:6]
     lanes: list[dict[str, Any]] = []
     for profile in profiles:
         latest_run = services.scan.latest_run_for_profile(account.id, profile.id)
-        matches = services.scan.latest_matches(account.id, profile.id)[:3]
+        all_matches = services.scan.latest_matches(account.id, profile.id)
         lanes.append(
             {
                 "profile": profile,
                 "unread": services.inbox.unread_count(account.id, profile.id),
                 "latest_run": latest_run,
+                "run_stats": _run_stats(latest_run, profile.id),
                 "next_run_at": services.scheduler.next_run_at(account.id, profile.id),
-                "matches": matches,
+                "matches": all_matches[:3],
+                "match_count": len(all_matches),
+                "next_action": dashboard_next_action(
+                    has_run=latest_run is not None, match_count=len(all_matches)
+                ),
             }
         )
+    if not profiles:
+        current_step = "profile"
+    elif all(lane["latest_run"] is None for lane in lanes):
+        current_step = "scan"
+    else:
+        current_step = "triage"
     return render_template(
         request,
         "review/dashboard.html",
         {
             "lanes": lanes,
-            "total_profiles": len(services.profiles.list_profiles(account.id)),
+            "total_profiles": len(all_profiles),
+            **flow_context(current_step),
         },
     )
 
@@ -95,6 +122,10 @@ def inbox(
         except NotFoundError:
             selected_job = None
     shelf_profiles = services.profiles.list_profiles(account.id)
+    legend_flags = collect_flags(
+        [item.flags for item in inbox_page.items]
+        + ([selected_job.flags] if selected_job is not None else [])
+    )
     return render_template(
         request,
         "review/inbox.html",
@@ -102,15 +133,22 @@ def inbox(
             "profile": profile,
             "shelf_profiles": shelf_profiles,
             "latest_run": latest_run,
+            "run_stats": _run_stats(latest_run, profile_id),
             "next_run_at": services.scheduler.next_run_at(account.id, profile_id),
             "pagination": inbox_page,
             "items": inbox_page.items,
             "query": query,
             "selected_job": selected_job,
+            "legend_flags": legend_flags,
             "status_values": ("all", *STATUS_VALUES),
             "freshness_values": tuple(sorted(FRESHNESS_VALUES)),
             "link_kinds": ("all", "direct_ats", "aggregator_redirect", "unknown"),
             "sort_fields": sorted(SORT_FIELDS),
+            **flow_context(
+                "verify" if selected_job is not None else "triage",
+                profile_id,
+                job_id=selected_job.job.id if selected_job is not None else None,
+            ),
         },
     )
 
@@ -134,6 +172,7 @@ def job_detail(
             "profile": profile,
             "item": detail.item,
             "next_url": update_query(request, path=f"/profiles/{profile_id}/inbox", job=job_id),
+            **flow_context("verify", profile_id, job_id=job_id),
         },
     )
 
@@ -160,7 +199,14 @@ def job_status_action(
         confirm_applied=confirm_applied is not None,
     )
     target = safe_next(next) if next else f"/profiles/{profile_id}/inbox"
-    return redirect(redirect_with_notice(target, "profiles.saved"))
+    notice_keys = {
+        "save": "review.notice.saved",
+        "skip": "review.notice.skipped",
+        "needs_user_input": "review.notice.needs_user_input",
+        "ready_for_manual_action": "review.notice.ready_for_manual_action",
+        "user_reported_applied": "review.notice.applied",
+    }
+    return redirect(redirect_with_notice(target, notice_keys.get(action, "review.notice.saved")))
 
 
 @router.post("/profiles/{profile_id}/jobs/{job_id}/draft", response_class=HTMLResponse)
@@ -178,7 +224,7 @@ def job_draft_action(
     draft = services.drafts.generate(account.id, profile_id, job_id, use_llm=use_llm is not None)
     return redirect(
         redirect_with_notice(
-            f"/profiles/{profile_id}/drafts/{draft.draft_id}", "review.draft.title"
+            f"/profiles/{profile_id}/drafts/{draft.draft_id}", "review.notice.draft_ready"
         )
     )
 
@@ -201,7 +247,12 @@ def draft_preview(
     return render_template(
         request,
         "review/draft_preview.html",
-        {"profile": profile, "draft": draft, "item": item},
+        {
+            "profile": profile,
+            "draft": draft,
+            "item": item,
+            **flow_context("verify", profile_id, job_id=draft.job_id),
+        },
     )
 
 
@@ -249,5 +300,6 @@ def tracker_page(
             "events": events.items,
             "status": status,
             "status_values": ("all", *STATUS_VALUES),
+            **flow_context("track", profile_id),
         },
     )

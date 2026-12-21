@@ -7,6 +7,7 @@
     <p><a href="/profiles/{{ profile.id }}/inbox">{{ t('review.inbox.title') }} · {{ profile.name }}</a></p>
   </div>
 </div>
+{% include "partials/flow_rail.html" %}
 {% set next_url = '/profiles/' ~ profile.id ~ '/inbox?job=' ~ item.job.id %}
 {% include "review/_evidence.html" %}
 {% endblock %}

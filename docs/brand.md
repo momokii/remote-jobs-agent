@@ -24,9 +24,9 @@ on their fills **> 15:1**. Shape + text carry meaning, never color alone.
 |---|---|---|
 | `src/remote_jobs_agent/web/static/img/logo-mark.svg` | Master mark for the app header | 64×64 viewBox, title/desc metadata, used at 32×32 (28×28 ≤ 420px) |
 | `src/remote_jobs_agent/web/static/img/favicon.svg` | Browser tab icon (modern browsers) | 64×64 viewBox, same geometry, no scripts/external refs |
-| `src/remote_jobs_agent/web/static/img/favicon.ico` | Browser tab fallback | Multi-size 16/32/48/64 ICO |
-| `src/remote_jobs_agent/web/static/img/favicon-32.png` | PNG tab fallback | 32×32 RGBA |
-| `src/remote_jobs_agent/web/static/img/apple-touch-icon.png` | iOS/touch home icon | 180×180 RGBA |
+| `src/remote_jobs_agent/web/static/img/favicon.ico` | Browser tab fallback | Multi-size 16/32/48/64 ICO; declared with real `sizes="16x16 32x32 48x48 64x64"` |
+| `src/remote_jobs_agent/web/static/img/favicon-32.png` | PNG tab fallback | 32×32 RGBA; declared `sizes="32x32"` |
+| `src/remote_jobs_agent/web/static/img/apple-touch-icon.png` | iOS/touch home icon | 180×180 opaque full-bleed ink RGB for system rounded masking |
 
 The wordmark stays HTML text (`remote-jobs-agent`) in the app's display face
 (`Bricolage Grotesque` with `IBM Plex Sans`/system fallback) beside the mark so
@@ -36,17 +36,23 @@ accessible name.
 
 ## Where it is wired
 
-- `web/templates/base.html`: `<link rel="icon">` entries for ICO (sizes any),
-  SVG (`type="image/svg+xml"`), PNG (32×32), plus `apple-touch-icon`; header
-  brand link contains `<img class="brand-mark" ... alt="" width="32" height="32">`
-  and `<span class="brand-word">{{ t('app.name') }}</span>`.
-- `web/static/css/app.css`: `.brand` inline-flex lockup, `.brand-mark` 32px
-  (28px under 420px); link focus uses the existing `:focus-visible` token.
+- `web/templates/base.html`: versioned `<link rel="icon">` entries — SVG
+  (`type="image/svg+xml" sizes="any"`) first, ICO with real sizes
+  (`16x16 32x32 48x48 64x64`), PNG `32x32`, plus `apple-touch-icon` (`?v=1`
+  via `ASSET_VERSION` in `web/templating.py`; bump on geometry/color changes).
+  Header brand link uses the contextual target (`/` signed in, `/login`
+  signed out) and contains `<img class="brand-mark" ... alt="" width="32"
+  height="32">` plus `<span class="brand-word">{{ t('app.name') }}</span>`.
+- `web/static/css/app.css`: `.brand` inline-flex lockup with `min-height: 40px`
+  focus/touch target; `.brand-mark` 32px (28px under 420px); link focus uses
+  the existing `:focus-visible` token.
 - `web/headers.py`: existing CSP `img-src 'self' data:` allows the self-hosted
   assets; no CDN, inline SVG, or inline style/script is used.
 - Root compatibility routes (`/favicon.ico`, `/favicon.svg`, `/favicon-32.png`,
   `/apple-touch-icon.png`) serve the same files for browsers/tools that request
-  the conventional root paths; `/favicon.ico` is public like the static mount.
+  the conventional root paths; they are public and exempt from the security
+  middleware's `no-store` default (`PUBLIC_ICON_PATHS` in `web/headers.py`) so
+  caches can use validators. CSP stays `img-src 'self' data:`.
 - Applies to every page built from `base.html`, including first-run
   `/setup` and `/login`; `/` handles the signed-in vs first-run redirect.
 

@@ -203,7 +203,8 @@ def create_app(settings: Settings | None = None, *, services: Services | None = 
 
     @app.exception_handler(RedirectToLogin)
     async def redirect_login_handler(request: Request, exc: RedirectToLogin) -> RedirectResponse:
-        del request
+        if not request.app.state.services.accounts.has_any_account():
+            return RedirectResponse("/setup", status_code=303)
         next_path = safe_next(exc.next_path)
         return RedirectResponse(
             "/login?" + urlencode({"next": next_path}),

@@ -232,6 +232,8 @@ def login_page(request: Request, next: str = "/") -> Response:
     existing = _redirect_if_logged_in(request)
     if existing is not None:
         return existing
+    if not request.app.state.services.accounts.has_any_account():
+        return redirect("/setup")
     return _render_auth_page(
         request,
         "auth/login.html",

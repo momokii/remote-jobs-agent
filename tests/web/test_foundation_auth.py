@@ -98,6 +98,19 @@ def test_update_query_preserves_filters() -> None:
     assert update_query(request, drop=("q",), page=2) == "/profiles/x/inbox?status=saved&page=2"
 
 
+def test_first_run_root_and_login_redirect_to_setup(app_env) -> None:
+    client = app_env.client
+    root = client.get("/", follow_redirects=False)
+    assert root.status_code == 303
+    assert root.headers["location"] == "/setup"
+    login = client.get("/login", follow_redirects=False)
+    assert login.status_code == 303
+    assert login.headers["location"] == "/setup"
+    setup = client.get("/setup")
+    assert setup.status_code == 200
+    assert "csrf_token" in setup.text
+
+
 def test_setup_login_logout_and_csrf_origin(app_env) -> None:
     client = app_env.client
     page = client.get("/setup")

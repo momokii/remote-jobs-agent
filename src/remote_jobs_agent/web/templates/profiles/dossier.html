@@ -84,74 +84,89 @@
       <h2>{{ t('profiles.section.criteria') }}</h2>
       <form method="post" action="/profiles/{{ profile.id }}/criteria" class="form-grid">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="field">
-          <label for="titles_any">{{ t('profiles.field.titles_any') }}</label>
-          <input id="titles_any" name="titles_any" type="text" value="{{ criteria_form.titles_any }}">
-        </div>
-        <div class="field">
-          <label for="titles_exclude">{{ t('profiles.field.titles_exclude') }}</label>
-          <input id="titles_exclude" name="titles_exclude" type="text" value="{{ criteria_form.titles_exclude }}">
-        </div>
-        <div class="field">
-          <label for="skills_any">{{ t('profiles.field.skills_any') }}</label>
-          <input id="skills_any" name="skills_any" type="text" value="{{ criteria_form.skills_any }}">
-        </div>
-        <div class="field">
-          <label for="skills_all">{{ t('profiles.field.skills_all') }}</label>
-          <input id="skills_all" name="skills_all" type="text" value="{{ criteria_form.skills_all }}">
-        </div>
-        <div class="field">
-          <label for="seniority">{{ t('profiles.field.seniority') }}</label>
-          <input id="seniority" name="seniority" type="text" value="{{ criteria_form.seniority }}">
-        </div>
-        <div class="field">
-          <label for="exclude_sources">{{ t('profiles.field.exclude_sources') }}</label>
-          <input id="exclude_sources" name="exclude_sources" type="text" value="{{ criteria_form.exclude_sources }}">
-        </div>
-        <div class="field">
-          <label for="countries">{{ t('profiles.field.countries') }}</label>
-          <input id="countries" name="countries" type="text" value="{{ criteria_form.countries }}">
-        </div>
-        <div class="field">
-          <label for="regions">{{ t('profiles.field.regions') }}</label>
-          <input id="regions" name="regions" type="text" value="{{ criteria_form.regions }}">
-        </div>
-        <div class="field">
-          <label for="max_age_days">{{ t('profiles.field.max_age_days') }}</label>
-          <input id="max_age_days" name="max_age_days" type="number" min="0" max="365" inputmode="numeric" value="{{ criteria_form.max_age_days }}">
-        </div>
-        <div class="field">
-          <label for="limit">{{ t('profiles.field.limit') }}</label>
-          <input id="limit" name="limit" type="number" min="1" max="100" inputmode="numeric" value="{{ criteria_form.limit }}">
-        </div>
-        <div class="field">
-          <label for="salary_min">{{ t('profiles.field.salary_min') }}</label>
-          <input id="salary_min" name="salary_min" type="number" min="0" inputmode="numeric" value="{{ criteria_form.salary_min }}">
-        </div>
-        <div class="field">
-          <label for="salary_currency">{{ t('profiles.field.salary_currency') }}</label>
-          <input id="salary_currency" name="salary_currency" type="text" maxlength="3" autocomplete="off" value="{{ criteria_form.salary_currency }}">
-        </div>
-        <div class="field">
-          <label for="employment_type">{{ t('profiles.field.employment_type') }}</label>
-          <input id="employment_type" name="employment_type" type="text" value="{{ criteria_form.employment_type }}">
-        </div>
-        <div class="field">
-          <label for="exclude_companies">{{ t('profiles.field.exclude_companies') }}</label>
-          <input id="exclude_companies" name="exclude_companies" type="text" value="{{ criteria_form.exclude_companies }}">
-        </div>
-        <div class="field">
-          <label for="exclude_keywords">{{ t('profiles.field.exclude_keywords') }}</label>
-          <input id="exclude_keywords" name="exclude_keywords" type="text" value="{{ criteria_form.exclude_keywords }}">
-        </div>
-        <div class="checkbox-field">
-          <input id="worldwide_only" name="worldwide_only" type="checkbox" value="1" {% if criteria_form.worldwide_only %}checked{% endif %}>
-          <label for="worldwide_only">{{ t('profiles.field.worldwide_only') }}</label>
-        </div>
-        <div class="checkbox-field">
-          <input id="exclude_agencies" name="exclude_agencies" type="checkbox" value="1" {% if criteria_form.exclude_agencies %}checked{% endif %}>
-          <label for="exclude_agencies">{{ t('profiles.field.exclude_agencies') }}</label>
-        </div>
+        <fieldset class="criteria-group">
+          <legend>{{ t('profiles.criteria.group.what') }}</legend>
+          <p class="criteria-support">{{ t('profiles.criteria.group.what_help') }}</p>
+          <div class="field">
+            <label for="titles_any">{{ t('profiles.field.titles_any') }}</label>
+            <input id="titles_any" name="titles_any" type="text" value="{{ criteria_form.titles_any }}">
+          </div>
+          <div class="field">
+            <label for="titles_exclude">{{ t('profiles.field.titles_exclude') }}</label>
+            <input id="titles_exclude" name="titles_exclude" type="text" value="{{ criteria_form.titles_exclude }}">
+          </div>
+          <div class="field">
+            <label for="skills_any">{{ t('profiles.field.skills_any') }}</label>
+            <input id="skills_any" name="skills_any" type="text" value="{{ criteria_form.skills_any }}">
+          </div>
+          <div class="field">
+            <label for="skills_all">{{ t('profiles.field.skills_all') }}</label>
+            <input id="skills_all" name="skills_all" type="text" value="{{ criteria_form.skills_all }}">
+          </div>
+          <div class="field">
+            <label for="seniority">{{ t('profiles.field.seniority') }}</label>
+            <input id="seniority" name="seniority" type="text" value="{{ criteria_form.seniority }}">
+          </div>
+        </fieldset>
+        <fieldset class="criteria-group">
+          <legend>{{ t('profiles.criteria.group.where') }}</legend>
+          <p class="criteria-support">{{ t('profiles.criteria.group.where_help') }}</p>
+          <div class="field">
+            <label for="countries">{{ t('profiles.field.countries') }}</label>
+            <input id="countries" name="countries" type="text" value="{{ criteria_form.countries }}">
+          </div>
+          <div class="field">
+            <label for="regions">{{ t('profiles.field.regions') }}</label>
+            <input id="regions" name="regions" type="text" value="{{ criteria_form.regions }}">
+          </div>
+          <div class="field">
+            <label for="max_age_days">{{ t('profiles.field.max_age_days') }}</label>
+            <input id="max_age_days" name="max_age_days" type="number" min="0" max="365" inputmode="numeric" value="{{ criteria_form.max_age_days }}">
+          </div>
+          <div class="checkbox-field">
+            <input id="worldwide_only" name="worldwide_only" type="checkbox" value="1" {% if criteria_form.worldwide_only %}checked{% endif %}>
+            <label for="worldwide_only">{{ t('profiles.field.worldwide_only') }}</label>
+          </div>
+        </fieldset>
+        <fieldset class="criteria-group">
+          <legend>{{ t('profiles.criteria.group.pay') }}</legend>
+          <div class="field">
+            <label for="salary_min">{{ t('profiles.field.salary_min') }}</label>
+            <input id="salary_min" name="salary_min" type="number" min="0" inputmode="numeric" value="{{ criteria_form.salary_min }}">
+          </div>
+          <div class="field">
+            <label for="salary_currency">{{ t('profiles.field.salary_currency') }}</label>
+            <input id="salary_currency" name="salary_currency" type="text" maxlength="3" autocomplete="off" value="{{ criteria_form.salary_currency }}">
+          </div>
+          <div class="field">
+            <label for="employment_type">{{ t('profiles.field.employment_type') }}</label>
+            <input id="employment_type" name="employment_type" type="text" value="{{ criteria_form.employment_type }}">
+          </div>
+        </fieldset>
+        <fieldset class="criteria-group">
+          <legend>{{ t('profiles.criteria.group.exclude') }}</legend>
+          <p class="criteria-support">{{ t('profiles.criteria.group.exclude_help') }}</p>
+          <div class="field">
+            <label for="exclude_sources">{{ t('profiles.field.exclude_sources') }}</label>
+            <input id="exclude_sources" name="exclude_sources" type="text" value="{{ criteria_form.exclude_sources }}">
+          </div>
+          <div class="field">
+            <label for="limit">{{ t('profiles.field.limit') }}</label>
+            <input id="limit" name="limit" type="number" min="1" max="100" inputmode="numeric" value="{{ criteria_form.limit }}">
+          </div>
+          <div class="field">
+            <label for="exclude_companies">{{ t('profiles.field.exclude_companies') }}</label>
+            <input id="exclude_companies" name="exclude_companies" type="text" value="{{ criteria_form.exclude_companies }}">
+          </div>
+          <div class="field">
+            <label for="exclude_keywords">{{ t('profiles.field.exclude_keywords') }}</label>
+            <input id="exclude_keywords" name="exclude_keywords" type="text" value="{{ criteria_form.exclude_keywords }}">
+          </div>
+          <div class="checkbox-field">
+            <input id="exclude_agencies" name="exclude_agencies" type="checkbox" value="1" {% if criteria_form.exclude_agencies %}checked{% endif %}>
+            <label for="exclude_agencies">{{ t('profiles.field.exclude_agencies') }}</label>
+          </div>
+        </fieldset>
         <div class="form-actions full">
           <button type="submit">{{ t('common.save_changes') }}</button>
           <a class="btn btn-secondary" href="/profiles/{{ profile.id }}/criteria/export">{{ t('profiles.export_criteria') }}</a>
@@ -205,11 +220,11 @@
         </div>
         <div class="form-grid">
           <div class="field">
-            <label for="max_calls_per_run">max_calls_per_run ({{ t('common.optional') }})</label>
+            <label for="max_calls_per_run">{{ t('max_calls_per_run') }} ({{ t('common.optional') }})</label>
             <input id="max_calls_per_run" name="max_calls_per_run" type="number" min="1" max="50" inputmode="numeric" value="{{ llm_settings.get('max_calls_per_run', '') }}">
           </div>
           <div class="field">
-            <label for="max_tokens_per_run">max_tokens_per_run ({{ t('common.optional') }})</label>
+            <label for="max_tokens_per_run">{{ t('max_tokens_per_run') }} ({{ t('common.optional') }})</label>
             <input id="max_tokens_per_run" name="max_tokens_per_run" type="number" min="1000" max="200000" inputmode="numeric" value="{{ llm_settings.get('max_tokens_per_run', '') }}">
           </div>
           <div class="field">
@@ -263,6 +278,7 @@
       </form>
       <hr>
       <h3>{{ t('nav.delivery') }}</h3>
+      <p class="muted small-note">{{ t('delivery.clarity.body') }}</p>
       <form method="post" action="/profiles/{{ profile.id }}/delivery" class="stack">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="checkbox-field">

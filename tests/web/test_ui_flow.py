@@ -99,6 +99,10 @@ def test_dashboard_inbox_evidence_and_tracker_explain_flow_and_flags(logged_in) 
     dossier = client.get(f"/profiles/{profile_id}")
     assert "Your review route" in dossier.text
     assert "Set profile" in dossier.text
+    assert "What to look for" in dossier.text
+    assert "Where &amp; freshness" in dossier.text
+    assert "Max AI calls per run" in dossier.text
+    assert "Max AI tokens per run" in dossier.text
 
     dashboard = client.get("/")
     assert "Your review route" in dashboard.text
@@ -133,6 +137,8 @@ def test_dashboard_inbox_evidence_and_tracker_explain_flow_and_flags(logged_in) 
     assert "age_weak" in inbox.text
     assert "aggregator_redirect" in inbox.text
     assert "data-flag" in inbox.text
+    assert "Unread" in inbox.text
+    assert "data-page-focus" in inbox.text
 
     match = re.search(rf"/profiles/{profile_id}/inbox\?job=([a-f0-9]+)", inbox.text)
     assert match is not None
@@ -141,6 +147,10 @@ def test_dashboard_inbox_evidence_and_tracker_explain_flow_and_flags(logged_in) 
     assert "Verify &amp; draft" in evidence.text
     assert "Review-only" in evidence.text or "review-only" in evidence.text
     assert "flag-code" in evidence.text
+    assert "data-evidence-focus" in evidence.text
+    assert '<details class="details-panel">' in evidence.text
+    assert "Technical details" in evidence.text
+    assert "What does this status mean?" in evidence.text
     assert any(
         label in evidence.text
         for label in (
@@ -166,6 +176,29 @@ def test_dashboard_inbox_evidence_and_tracker_explain_flow_and_flags(logged_in) 
     assert tracker.status_code == 200
     assert "What the statuses mean" in tracker.text
     assert "This app never submits applications" in tracker.text
+    assert "Status changed" in tracker.text
+    assert "status_changed" in tracker.text
+
+    run = client.get(scan.headers["location"].split("?")[0])
+    assert "Scan finished:" in run.text
+    assert "Deterministic query" in run.text
+    assert "Succeeded" in run.text
+
+    delivery_settings = client.get("/settings/delivery")
+    assert "How delivery works" in delivery_settings.text
+    assert "never sent to employers" in delivery_settings.text
+    digests = client.get(f"/profiles/{profile_id}/digests")
+    assert "How delivery works" in digests.text
+
+    js = (
+        FIXTURES.parents[1] / "src" / "remote_jobs_agent" / "web" / "static" / "js" / "app.js"
+    ).read_text()
+    assert "data-evidence-focus" in js
+    assert "data-page-focus" in js
+    css = (
+        FIXTURES.parents[1] / "src" / "remote_jobs_agent" / "web" / "static" / "css" / "app.css"
+    ).read_text()
+    assert "min-height: 44px" in css
 
 
 def test_user_flow_docs_cover_every_flag_and_flow_step() -> None:
@@ -184,3 +217,52 @@ def test_user_flow_docs_cover_every_flag_and_flow_step() -> None:
     for heading in ("Alur end-to-end", "Kamus flag", "Arti status", "Keamanan"):
         assert heading in doc
     assert "tidak pernah mengirim lamaran" in doc.lower()
+
+
+def test_inbox_distinguishes_scan_no_matches_from_filtered_empty(logged_in) -> None:
+    env = logged_in
+    client = env.client
+    criteria = {
+        "version": 2,
+        "titles_any": ["zzzz-no-such-title"],
+        "skills_any": [],
+        "skills_all": [],
+        "seniority": [],
+        "remote": {"worldwide_only": False, "countries": [], "regions": []},
+        "max_age_days": 30,
+        "exclude_agencies": False,
+        "limit": 20,
+    }
+    page = client.get("/profiles/new")
+    token = csrf_from(page.text)
+    created = client.post(
+        "/profiles",
+        data={
+            "name": "Empty Test",
+            "criteria_json": json.dumps(criteria),
+            "consent": "1",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert created.status_code == 303
+    profile_id = created.headers["location"].split("/")[-1].split("?")[0]
+    env.services.scan.adapters = {
+        "freehire": FreehireSource(fixture_path=FIXTURES / "freehire_search_ok.json"),
+        "zeroghostjobs": ZeroghostjobsSource(fixture_path=FIXTURES / "zeroghostjobs_jobs.json"),
+    }
+    token = csrf_from(client.get(f"/profiles/{profile_id}").text)
+    scan = client.post(
+        f"/profiles/{profile_id}/scan",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert scan.status_code == 303
+    inbox = client.get(f"/profiles/{profile_id}/inbox")
+    assert inbox.status_code == 200
+    assert "No matches in this scan" in inbox.text
+    assert "Adjust criteria" in inbox.text
+    filtered = client.get(f"/profiles/{profile_id}/inbox?q=does-not-exist")
+    assert filtered.status_code == 200
+    assert "No jobs match these filters" in filtered.text
+    assert "Clear" in filtered.text

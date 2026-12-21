@@ -4,9 +4,13 @@
 <div class="page-header">
   <div>
     <h1>{{ t('delivery.digests.title') }} · {{ profile.name }}</h1>
-    <p><a href="/profiles/{{ profile.id }}/inbox">{{ t('review.inbox.title') }}</a> · <a href="/profiles/{{ profile.id }}">{{ t('profiles.dossier.title') }}</a></p>
+    <p><a href="/profiles/{{ profile.id }}/inbox">{{ t('review.inbox.title') }}</a> · <a href="/profiles/{{ profile.id }}">{{ t('profiles.dossier.title') }}</a> · <a href="/settings/delivery">{{ t('delivery.settings.title') }}</a></p>
   </div>
 </div>
+<section class="panel small-note">
+  <strong>{{ t('delivery.clarity.title') }}</strong>
+  <p class="muted">{{ t('delivery.clarity.body') }}</p>
+</section>
 {% if digests %}
 <div class="table-wrap panel">
   <table>

@@ -12,6 +12,11 @@
   </div>
 </div>
 {% include "partials/flow_rail.html" %}
+{% if run.profiles %}
+<section class="panel">
+  <p><strong>{{ t('scan.run_summary', total=run_summary.total, shortlisted=run_summary.shortlisted, excluded=run_summary.excluded, duplicates=run_summary.duplicates) }}</strong></p>
+</section>
+{% endif %}
 <section class="panel">
   <dl class="form-grid">
     <div class="field"><dt class="label">{{ t('scan.status') }}</dt><dd><span class="tag">{{ t('scan.status.' ~ run.status) }}</span></dd></div>
@@ -21,7 +26,7 @@
   </dl>
   {% if run.warnings %}
   <h2>{{ t('scan.warnings') }}</h2>
-  <ul>{% for warning in run.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+  <ul>{% for warning in run.warnings %}{% set winfo = warning_info(warning) %}<li>{% if winfo.key %}{{ t(winfo.key) }}{% else %}{{ winfo.raw }}{% endif %}</li>{% endfor %}</ul>
   {% endif %}
   {% if run.error_code %}
   <p class="warning-box">{{ t('scan.error') }}: <span class="mono">{{ run.error_code }}</span></p>
@@ -51,12 +56,12 @@
         <tr>
           <td>{{ p.profile_name }}</td>
           <td><span class="tag">{{ t('scan.status.' ~ p.status) if ('scan.status.' ~ p.status) else p.status }}</span></td>
-          <td>{{ p.query_source }}</td>
+          <td>{{ t('scan.query_source.' ~ p.query_source) }}</td>
           <td class="num">{{ p.stats.get('total', 0) }}</td>
           <td class="num">{{ p.stats.get('shortlisted', 0) }}</td>
           <td class="num">{{ p.stats.get('excluded', 0) }}</td>
           <td class="num">{{ p.stats.get('duplicates', 0) }}</td>
-          <td>{{ p.warnings | join('; ') or t('common.none') }}</td>
+          <td>{% set ns = namespace(items=[]) %}{% for w in p.warnings %}{% set wi = warning_info(w) %}{% set _ = ns.items.append(t(wi.key) if wi.key else wi.raw) %}{% endfor %}{{ ns.items | join('; ') or t('common.none') }}</td>
           <td><a class="btn btn-secondary btn-small" href="/profiles/{{ p.profile_id }}/inbox">{{ t('review.open_inbox') }}</a></td>
         </tr>
         {% endfor %}
@@ -92,10 +97,14 @@
         {% for f in run.fetches %}
         <tr>
           <td>{{ f.source }}</td>
-          <td><span class="tag">{{ f.status }}</span></td>
+          <td><span class="tag">{{ t('scan.fetch_status.' ~ f.status) }}</span></td>
           <td class="num">{{ f.http_status if f.http_status is not none else '—' }}</td>
-          <td class="mono">{{ f.rate_limit | tojson }}</td>
-          <td>{{ f.warnings | join('; ') or t('common.none') }}</td>
+          <td>
+            {% if f.rate_limit and (f.rate_limit.get('remaining') is not none or f.rate_limit.get('limit') is not none) %}{{ t('scan.rate_limit.remaining', remaining=f.rate_limit.get('remaining', '?'), limit=f.rate_limit.get('limit', '?')) }}
+            {% elif f.rate_limit and f.rate_limit.get('retry_after') is not none %}{{ t('scan.rate_limit.retry_after', seconds=f.rate_limit.get('retry_after')) }}
+            {% else %}—{% endif %}
+          </td>
+          <td>{% set ns = namespace(items=[]) %}{% for w in f.warnings %}{% set wi = warning_info(w) %}{% set _ = ns.items.append(t(wi.key) if wi.key else wi.raw) %}{% endfor %}{{ ns.items | join('; ') or t('common.none') }}</td>
           <td>{{ f.error_code or t('common.none') }}</td>
           <td><time datetime="{{ f.fetched_at }}" data-intl-datetime="short">{{ f.fetched_at }}</time></td>
         </tr>

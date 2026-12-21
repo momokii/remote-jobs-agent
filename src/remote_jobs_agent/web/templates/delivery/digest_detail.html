@@ -7,5 +7,9 @@
     <p><a href="/profiles/{{ profile.id }}/digests">{{ t('delivery.digests.title') }}</a></p>
   </div>
 </div>
+<section class="panel small-note">
+  <strong>{{ t('delivery.clarity.title') }}</strong>
+  <p class="muted">{{ t('delivery.clarity.body') }}</p>
+</section>
 <pre class="draft-content">{{ digest.content_text }}</pre>
 {% endblock %}

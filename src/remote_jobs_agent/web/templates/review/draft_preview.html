@@ -17,7 +17,7 @@
 {% if draft.missing_inputs %}
 <section class="panel">
   <h2>{{ t('review.draft.missing') }}</h2>
-  <ul>{% for field in draft.missing_inputs %}<li>{{ field }}</li>{% endfor %}</ul>
+  <ul>{% for field in draft.missing_inputs %}{% set key = missing_field_key(field) %}<li>{{ t(key) if key else field }}</li>{% endfor %}</ul>
 </section>
 {% endif %}
 <pre class="draft-content">{{ draft.content_markdown }}</pre>

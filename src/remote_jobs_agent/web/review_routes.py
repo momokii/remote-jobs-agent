@@ -140,6 +140,12 @@ def inbox(
             "query": query,
             "selected_job": selected_job,
             "legend_flags": legend_flags,
+            "has_active_filters": bool(
+                query.status != "all"
+                or query.freshness != "all"
+                or query.link_kind != "all"
+                or query.q.strip()
+            ),
             "status_values": ("all", *STATUS_VALUES),
             "freshness_values": tuple(sorted(FRESHNESS_VALUES)),
             "link_kinds": ("all", "direct_ats", "aggregator_redirect", "unknown"),

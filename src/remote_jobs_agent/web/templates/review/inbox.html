@@ -88,13 +88,25 @@
 </div>
 {% elif not items %}
 <div class="empty-state">
+  {% if has_active_filters %}
   <h2>{{ t('review.filter.empty') }}</h2>
   <p><a class="btn btn-secondary" href="/profiles/{{ profile.id }}/inbox">{{ t('review.filter.clear') }}</a></p>
+  {% else %}
+  <h2>{{ t('review.no_matches.title') }}</h2>
+  <p>{{ t('review.no_matches.body') }}</p>
+  <div class="cluster">
+    <a class="btn btn-secondary" href="/profiles/{{ profile.id }}#criteria">{{ t('review.no_matches.adjust') }}</a>
+    <form class="inline-form" method="post" action="/profiles/{{ profile.id }}/scan" data-scan-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit">{{ t('scan.now') }}</button>
+    </form>
+  </div>
+  {% endif %}
 </div>
 {% else %}
 <div class="split-layout">
   <div>
-    <p class="muted">{{ t('review.matches.count', count=pagination.total) }}</p>
+    <h2 class="matches-heading" data-page-focus tabindex="-1">{{ t('review.matches.count', count=pagination.total) }}</h2>
     <ul class="match-list">
       {% for item in items %}
       <li class="match-row">
@@ -105,6 +117,7 @@
             <span>{{ item.job.location or t('common.unknown') }}</span>
             <span>{% if item.job.age_days is not none %}{{ item.job.age_days }}d{% else %}{{ t('common.unknown') }}{% endif %}</span>
             <span class="tag">{{ t('review.status.' ~ item.status) }}</span>
+            {% if item.unread %}<span class="tag tag-warning">{{ t('review.unread') }}</span>{% endif %}
             {% for flag in item.flags %}{% set info = flag_info(flag) %}<span class="tag tag-warning" title="{{ t(info.help_key) }}" data-flag="{{ flag }}">{{ t(info.label_key) }}</span>{% endfor %}
           </div>
         </div>

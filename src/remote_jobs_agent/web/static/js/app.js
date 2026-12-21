@@ -65,6 +65,14 @@
     }
   }
 
+  function focusSelectedEvidence() {
+    if (!/[?&]job=/.test(window.location.search)) return;
+    var target = document.querySelector("[data-evidence-focus]");
+    if (target && typeof target.focus === "function") {
+      target.focus();
+    }
+  }
+
   function enhanceScanForms() {
     document.querySelectorAll("form[data-scan-form]").forEach(function (form) {
       form.addEventListener("submit", function () {
@@ -84,6 +92,7 @@
     wireConfirmForms();
     focusFirstError();
     restorePageFocus();
+    focusSelectedEvidence();
     enhanceScanForms();
   });
 })();

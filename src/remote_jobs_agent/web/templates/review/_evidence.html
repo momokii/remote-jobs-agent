@@ -1,18 +1,21 @@
 {% if item %}
 <aside class="evidence-sheet" aria-label="{{ t('review.evidence.title') }}">
-  <h2>{{ t('review.evidence.title') }}</h2>
+  <h2 id="evidence-title" tabindex="-1" data-evidence-focus>{{ t('review.evidence.title') }}</h2>
   <h3>{{ item.job.title }}</h3>
   <p>{{ item.job.company }}{% if item.job.location %} · {{ item.job.location }}{% endif %}</p>
   <dl class="stack">
-    <div><dt class="label">{{ t('common.source') }}</dt><dd>{{ item.job.source }} <span class="mono translate-no" translate="no">{{ item.job.source_id }}</span></dd></div>
     <div><dt class="label">{{ t('common.age_days') }}</dt><dd>{% if item.job.age_days is not none %}{{ item.job.age_days }}{% else %}{{ t('common.unknown') }}{% endif %}{% if 'age_weak' in item.flags %} <span class="tag tag-warning">{{ t('review.flag.age_weak.label') }}</span>{% endif %}</dd></div>
     <div><dt class="label">{{ t('review.evidence.posted_at') }}</dt><dd>{% if item.job.posted_at %}<time datetime="{{ item.job.posted_at }}" data-intl-date="medium">{{ item.job.posted_at }}</time>{% else %}{{ t('common.unknown') }}{% endif %}</dd></div>
     <div><dt class="label">{{ t('common.remote') }}</dt><dd>{{ t('review.remote.' ~ item.job.remote_confidence) }}</dd></div>
     <div><dt class="label">{{ t('common.link') }}</dt><dd>{{ t('review.link_kind.' ~ item.job.link_kind) }}</dd></div>
-    {% if item.job.url %}{% set job_url = safe_external_url(item.job.url) %}<div><dt class="label">{{ t('review.evidence.url') }}</dt><dd>{% if job_url %}<a href="{{ job_url }}" target="_blank" rel="noopener noreferrer">{{ job_url }}</a>{% else %}<span class="warning-box">{{ t('review.apply.unknown_note') }}</span>{% endif %}</dd></div>{% endif %}
-    {% if item.job.skills %}<div><dt class="label">{{ t('review.evidence.skills') }}</dt><dd>{{ item.job.skills | join(', ') }}</dd></div>{% endif %}
-    {% if item.job.seniority %}<div><dt class="label">{{ t('review.evidence.seniority') }}</dt><dd>{{ item.job.seniority }}</dd></div>{% endif %}
-    {% if item.job.provenance %}<div><dt class="label">{{ t('review.evidence.provenance') }}</dt><dd><ul>{% for key, value in item.job.provenance.items() %}<li><span class="mono">{{ key }}</span>: {{ value }}</li>{% endfor %}</ul></dd></div>{% endif %}
+    <div>
+      <dt class="label">{{ t('review.evidence.salary') }}</dt>
+      <dd>
+        {% if item.job.salary and (item.job.salary.min is not none or item.job.salary.max is not none) %}
+        {{ item.job.salary.min if item.job.salary.min is not none else '?' }}–{{ item.job.salary.max if item.job.salary.max is not none else '?' }} {{ item.job.salary.currency or '' }} / {{ item.job.salary.period or '' }}
+        {% else %}{{ t('review.evidence.salary_missing') }}{% endif %}
+      </dd>
+    </div>
     <div>
       <dt class="label">{{ t('common.flags') }}</dt>
       <dd>
@@ -30,17 +33,6 @@
           {% endfor %}
         </ul>
         {% else %}{{ t('common.none') }}{% endif %}
-      </dd>
-    </div>
-    {% if item.matched_skills %}<div><dt class="label">{{ t('review.evidence.matched_skills') }}</dt><dd>{{ item.matched_skills | join(', ') }}</dd></div>{% endif %}
-    {% if item.matched_titles %}<div><dt class="label">{{ t('review.evidence.matched_titles') }}</dt><dd>{{ item.matched_titles | join(', ') }}</dd></div>{% endif %}
-    {% if item.llm_summary %}<div><dt class="label">{{ t('review.evidence.ai_explanation') }} ({{ item.llm_fit or 'n/a' }}, {{ item.llm_relevance if item.llm_relevance is not none else 'n/a' }})</dt><dd>{{ item.llm_summary }}</dd></div>{% endif %}
-    <div>
-      <dt class="label">{{ t('review.evidence.salary') }}</dt>
-      <dd>
-        {% if item.job.salary and (item.job.salary.min is not none or item.job.salary.max is not none) %}
-        {{ item.job.salary.min if item.job.salary.min is not none else '?' }}–{{ item.job.salary.max if item.job.salary.max is not none else '?' }} {{ item.job.salary.currency or '' }} / {{ item.job.salary.period or '' }}
-        {% else %}{{ t('review.evidence.salary_missing') }}{% endif %}
       </dd>
     </div>
   </dl>
@@ -71,6 +63,23 @@
     </ul>
   </section>
   <p><strong>{{ t('common.status') }}:</strong> <span class="tag">{{ t('review.status.' ~ item.status) }}</span>{% if item.unread %} <span class="tag tag-warning">{{ t('review.unread') }}</span>{% endif %}</p>
+  <details class="details-panel">
+    <summary>{{ t('review.evidence.technical_details') }}</summary>
+    <dl class="stack">
+      <div><dt class="label">{{ t('common.source') }}</dt><dd>{{ item.job.source }} <span class="mono translate-no" translate="no">{{ item.job.source_id }}</span></dd></div>
+      {% if item.job.url %}{% set job_url = safe_external_url(item.job.url) %}<div><dt class="label">{{ t('review.evidence.url') }}</dt><dd>{% if job_url %}<a href="{{ job_url }}" target="_blank" rel="noopener noreferrer">{{ job_url }}</a>{% else %}<span class="warning-box">{{ t('review.apply.unknown_note') }}</span>{% endif %}</dd></div>{% endif %}
+      {% if item.job.skills %}<div><dt class="label">{{ t('review.evidence.skills') }}</dt><dd>{{ item.job.skills | join(', ') }}</dd></div>{% endif %}
+      {% if item.job.seniority %}<div><dt class="label">{{ t('review.evidence.seniority') }}</dt><dd>{{ item.job.seniority }}</dd></div>{% endif %}
+      {% if item.matched_skills %}<div><dt class="label">{{ t('review.evidence.matched_skills') }}</dt><dd>{{ item.matched_skills | join(', ') }}</dd></div>{% endif %}
+      {% if item.matched_titles %}<div><dt class="label">{{ t('review.evidence.matched_titles') }}</dt><dd>{{ item.matched_titles | join(', ') }}</dd></div>{% endif %}
+      {% if item.llm_summary %}<div><dt class="label">{{ t('review.evidence.ai_explanation') }} — {{ t('review.evidence.ai_fit') }}: {{ t('review.fit.' ~ (item.llm_fit or 'na')) }}{% if item.llm_relevance is not none %} ({{ item.llm_relevance }}/100){% endif %}</dt><dd>{{ item.llm_summary }}</dd></div>{% endif %}
+      {% if item.job.provenance %}<div><dt class="label">{{ t('review.evidence.provenance') }}</dt><dd><ul>{% for key, value in item.job.provenance.items() %}<li><span class="mono">{{ key }}</span>: {{ value }}</li>{% endfor %}</ul></dd></div>{% endif %}
+    </dl>
+  </details>
+  <details class="details-panel">
+    <summary>{{ t('review.evidence.status_help') }}</summary>
+    <p><span class="tag">{{ t('review.status.' ~ item.status) }}</span> {{ t('review.status_help.' ~ item.status) }}</p>
+  </details>
   <p class="muted small-note">{{ t('review.evidence.next_hint') }}</p>
   <div class="cluster">
     {% for action, label_key in [('save', 'review.action.save'), ('skip', 'review.action.skip'), ('needs_user_input', 'review.action.needs_user_input'), ('ready_for_manual_action', 'review.action.ready')] %}

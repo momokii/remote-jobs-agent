@@ -233,3 +233,49 @@ def dashboard_next_action(*, has_run: bool, match_count: int) -> dict[str, objec
         "label_key": "review.dashboard.next.adjust_criteria",
         "hint_key": "review.dashboard.next.adjust_criteria_hint",
     }
+
+
+WARNING_TRANSLATIONS: dict[str, str] = {
+    "request_budget_exceeded": "scan.warning.request_budget_exceeded",
+    "freehire request budget exceeded for this run": "scan.warning.request_budget_exceeded",
+    "freehire rate limited; retry later": "scan.warning.rate_limited",
+    "freehire fetch failed": "scan.warning.freehire_failed",
+    "zeroghostjobs fetch failed": "scan.warning.zeroghostjobs_failed",
+    "llm_fallback": "scan.llm_fallback",
+    "zeroghostjobs is a pilot watchlist; validate remote status and freshness at the ATS.": (
+        "scan.warning.zeroghostjobs_pilot"
+    ),
+}
+TRACKER_EVENT_TRANSLATIONS: dict[str, str] = {
+    "status_changed": "tracker.event_type.status_changed",
+    "draft_preview": "tracker.event_type.draft_preview",
+}
+MISSING_FIELD_TRANSLATIONS: dict[str, str] = {
+    "Full name": "review.missing_field.full_name",
+    "Email": "review.missing_field.email",
+    "Phone": "review.missing_field.phone",
+    "Location": "review.missing_field.location",
+    "Timezone": "review.missing_field.timezone",
+    "CV/resume path": "review.missing_field.resume_path",
+    "Work authorization": "review.missing_field.work_authorization",
+    "Salary expectation": "review.missing_field.salary_expectation",
+    "Earliest start date": "review.missing_field.earliest_start_date",
+    "Links / portfolio URLs": "review.missing_field.links",
+    "Portfolio/LinkedIn URL": "review.missing_field.portfolio_url",
+    "Standard application answers": "review.missing_field.standard_answers",
+}
+
+
+def warning_info(text: str) -> dict[str, str]:
+    """Return a translation key for known warning codes, else the raw text."""
+    key = WARNING_TRANSLATIONS.get(text)
+    return {"raw": text, "key": key or ""}
+
+
+def tracker_event_info(event_type: str) -> dict[str, str]:
+    key = TRACKER_EVENT_TRANSLATIONS.get(event_type)
+    return {"raw": event_type, "key": key or ""}
+
+
+def missing_field_key(field: str) -> str:
+    return MISSING_FIELD_TRANSLATIONS.get(field, "")

@@ -59,8 +59,12 @@ def run_detail(
     services = request.app.state.services
     detail = services.scan.get_run(account.id, run_id)
     profile_id = detail.profiles[0]["profile_id"] if detail.profiles else None
+    summary = {
+        key: sum(int((entry.get("stats") or {}).get(key, 0)) for entry in detail.profiles)
+        for key in ("total", "shortlisted", "excluded", "duplicates")
+    }
     return render_template(
         request,
         "scan/run_detail.html",
-        {"run": detail, **flow_context("scan", profile_id)},
+        {"run": detail, "run_summary": summary, **flow_context("scan", profile_id)},
     )

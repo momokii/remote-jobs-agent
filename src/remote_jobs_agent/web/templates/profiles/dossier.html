@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% macro invalid(field) %}{% if focus_field == field %} data-focus-error aria-invalid="true" aria-describedby="errors-{{ error_section or 'page' }}"{% endif %}{% endmacro %}
 {% block title %}{{ profile.name }} — {{ t('profiles.dossier.title') }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -13,7 +14,7 @@
 </div>
 {% include "partials/flow_rail.html" %}
 {% if errors %}
-<div class="danger-box" role="alert"><ul>{% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}</ul></div>
+<div class="danger-box" role="alert" id="errors-{{ error_section or 'page' }}"><ul>{% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}</ul></div>
 {% endif %}
 <div class="dossier-layout">
   <nav class="dossier-nav" aria-label="{{ t('profiles.dossier.title') }}">
@@ -38,47 +39,47 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="field">
           <label for="full_name">{{ t('profiles.field.full_name') }}</label>
-          <input id="full_name" name="full_name" type="text" autocomplete="name" value="{{ profile_data.full_name }}" {% if error_section == 'identity' %}data-focus-error aria-invalid="true"{% endif %}>
+          <input id="full_name" name="full_name" type="text" autocomplete="name" value="{{ profile_data.full_name }}"{{ invalid('full_name') }}>
         </div>
         <div class="field">
           <label for="email">{{ t('common.email') }}</label>
-          <input id="email" name="email" type="email" autocomplete="email" spellcheck="false" value="{{ profile_data.email }}">
+          <input id="email" name="email" type="email" autocomplete="email" spellcheck="false" value="{{ profile_data.email }}"{{ invalid('email') }}>
         </div>
         <div class="field">
           <label for="phone">{{ t('profiles.field.phone') }}</label>
-          <input id="phone" name="phone" type="tel" autocomplete="tel" value="{{ profile_data.phone }}">
+          <input id="phone" name="phone" type="tel" autocomplete="tel" value="{{ profile_data.phone }}"{{ invalid('phone') }}>
         </div>
         <div class="field">
           <label for="location">{{ t('profiles.field.location') }}</label>
-          <input id="location" name="location" type="text" autocomplete="address-level2" value="{{ profile_data.location }}">
+          <input id="location" name="location" type="text" autocomplete="address-level2" value="{{ profile_data.location }}"{{ invalid('location') }}>
         </div>
         <div class="field">
           <label for="timezone">{{ t('profiles.field.timezone') }}</label>
-          <input id="timezone" name="timezone" type="text" autocomplete="off" value="{{ profile_data.timezone }}">
+          <input id="timezone" name="timezone" type="text" autocomplete="off" value="{{ profile_data.timezone }}"{{ invalid('timezone') }}>
         </div>
         <div class="field">
           <label for="earliest_start_date">{{ t('profiles.field.earliest_start_date') }}</label>
-          <input id="earliest_start_date" name="earliest_start_date" type="text" autocomplete="off" value="{{ profile_data.earliest_start_date }}">
+          <input id="earliest_start_date" name="earliest_start_date" type="text" autocomplete="off" value="{{ profile_data.earliest_start_date }}"{{ invalid('earliest_start_date') }}>
         </div>
         <div class="field full">
           <label for="links">{{ t('profiles.field.links') }}</label>
-          <textarea id="links" name="links" rows="2" spellcheck="false">{{ profile_data.links | join('\n') }}</textarea>
+          <textarea id="links" name="links" rows="2" spellcheck="false"{{ invalid('links') }}>{{ profile_data.links | join('\n') }}</textarea>
         </div>
         <div class="field">
           <label for="work_authorization">{{ t('profiles.field.work_authorization') }}</label>
-          <input id="work_authorization" name="work_authorization" type="text" autocomplete="off" value="{{ profile_data.work_authorization }}">
+          <input id="work_authorization" name="work_authorization" type="text" autocomplete="off" value="{{ profile_data.work_authorization }}"{{ invalid('work_authorization') }}>
         </div>
         <div class="field">
           <label for="salary_expectation">{{ t('profiles.field.salary_expectation') }}</label>
-          <input id="salary_expectation" name="salary_expectation" type="text" autocomplete="off" value="{{ profile_data.salary_expectation }}">
+          <input id="salary_expectation" name="salary_expectation" type="text" autocomplete="off" value="{{ profile_data.salary_expectation }}"{{ invalid('salary_expectation') }}>
         </div>
         <div class="field full">
           <label for="standard_answers">{{ t('profiles.field.standard_answers') }}</label>
-          <textarea id="standard_answers" name="standard_answers" rows="4" spellcheck="false" autocomplete="off">{{ profile_data.standard_answers | tojson(indent=2) }}</textarea>
+          <textarea id="standard_answers" name="standard_answers" rows="4" spellcheck="false" autocomplete="off"{{ invalid('standard_answers') }}>{{ standard_answers_text }}</textarea>
         </div>
         <div class="field full">
           <label for="notes">{{ t('profiles.field.notes') }}</label>
-          <textarea id="notes" name="notes" rows="3" autocomplete="off">{{ profile_data.notes }}</textarea>
+          <textarea id="notes" name="notes" rows="3" autocomplete="off"{{ invalid('notes') }}>{{ profile_data.notes }}</textarea>
         </div>
         <div class="form-actions full">
           <button type="submit">{{ t('common.save_changes') }}</button>
@@ -95,23 +96,23 @@
           <p class="criteria-support">{{ t('profiles.criteria.group.what_help') }}</p>
           <div class="field">
             <label for="titles_any">{{ t('profiles.field.titles_any') }}</label>
-            <input id="titles_any" name="titles_any" type="text" value="{{ criteria_form.titles_any }}" {% if error_section == 'criteria' %}data-focus-error aria-invalid="true"{% endif %}>
+            <input id="titles_any" name="titles_any" type="text" value="{{ criteria_form.titles_any }}"{{ invalid('titles_any') }}>
           </div>
           <div class="field">
             <label for="titles_exclude">{{ t('profiles.field.titles_exclude') }}</label>
-            <input id="titles_exclude" name="titles_exclude" type="text" value="{{ criteria_form.titles_exclude }}">
+            <input id="titles_exclude" name="titles_exclude" type="text" value="{{ criteria_form.titles_exclude }}"{{ invalid('titles_exclude') }}>
           </div>
           <div class="field">
             <label for="skills_any">{{ t('profiles.field.skills_any') }}</label>
-            <input id="skills_any" name="skills_any" type="text" value="{{ criteria_form.skills_any }}">
+            <input id="skills_any" name="skills_any" type="text" value="{{ criteria_form.skills_any }}"{{ invalid('skills_any') }}>
           </div>
           <div class="field">
             <label for="skills_all">{{ t('profiles.field.skills_all') }}</label>
-            <input id="skills_all" name="skills_all" type="text" value="{{ criteria_form.skills_all }}">
+            <input id="skills_all" name="skills_all" type="text" value="{{ criteria_form.skills_all }}"{{ invalid('skills_all') }}>
           </div>
           <div class="field">
             <label for="seniority">{{ t('profiles.field.seniority') }}</label>
-            <input id="seniority" name="seniority" type="text" value="{{ criteria_form.seniority }}">
+            <input id="seniority" name="seniority" type="text" value="{{ criteria_form.seniority }}"{{ invalid('seniority') }}>
           </div>
         </fieldset>
         <fieldset class="criteria-group">
@@ -119,15 +120,15 @@
           <p class="criteria-support">{{ t('profiles.criteria.group.where_help') }}</p>
           <div class="field">
             <label for="countries">{{ t('profiles.field.countries') }}</label>
-            <input id="countries" name="countries" type="text" value="{{ criteria_form.countries }}">
+            <input id="countries" name="countries" type="text" value="{{ criteria_form.countries }}"{{ invalid('countries') }}>
           </div>
           <div class="field">
             <label for="regions">{{ t('profiles.field.regions') }}</label>
-            <input id="regions" name="regions" type="text" value="{{ criteria_form.regions }}">
+            <input id="regions" name="regions" type="text" value="{{ criteria_form.regions }}"{{ invalid('regions') }}>
           </div>
           <div class="field">
             <label for="max_age_days">{{ t('profiles.field.max_age_days') }}</label>
-            <input id="max_age_days" name="max_age_days" type="number" min="0" max="365" inputmode="numeric" value="{{ criteria_form.max_age_days }}">
+            <input id="max_age_days" name="max_age_days" type="number" min="0" max="365" inputmode="numeric" value="{{ criteria_form.max_age_days }}"{{ invalid('max_age_days') }}>
           </div>
           <div class="checkbox-field">
             <input id="worldwide_only" name="worldwide_only" type="checkbox" value="1" {% if criteria_form.worldwide_only %}checked{% endif %}>
@@ -138,15 +139,15 @@
           <legend>{{ t('profiles.criteria.group.pay') }}</legend>
           <div class="field">
             <label for="salary_min">{{ t('profiles.field.salary_min') }}</label>
-            <input id="salary_min" name="salary_min" type="number" min="0" inputmode="numeric" value="{{ criteria_form.salary_min }}">
+            <input id="salary_min" name="salary_min" type="number" min="0" inputmode="numeric" value="{{ criteria_form.salary_min }}"{{ invalid('salary_min') }}>
           </div>
           <div class="field">
             <label for="salary_currency">{{ t('profiles.field.salary_currency') }}</label>
-            <input id="salary_currency" name="salary_currency" type="text" maxlength="3" autocomplete="off" value="{{ criteria_form.salary_currency }}">
+            <input id="salary_currency" name="salary_currency" type="text" maxlength="3" autocomplete="off" value="{{ criteria_form.salary_currency }}"{{ invalid('salary_currency') }}>
           </div>
           <div class="field">
             <label for="employment_type">{{ t('profiles.field.employment_type') }}</label>
-            <input id="employment_type" name="employment_type" type="text" value="{{ criteria_form.employment_type }}">
+            <input id="employment_type" name="employment_type" type="text" value="{{ criteria_form.employment_type }}"{{ invalid('employment_type') }}>
           </div>
         </fieldset>
         <div class="criteria-advanced">
@@ -157,19 +158,19 @@
           <p class="criteria-support">{{ t('profiles.criteria.group.exclude_help') }}</p>
           <div class="field">
             <label for="exclude_sources">{{ t('profiles.field.exclude_sources') }}</label>
-            <input id="exclude_sources" name="exclude_sources" type="text" value="{{ criteria_form.exclude_sources }}">
+            <input id="exclude_sources" name="exclude_sources" type="text" value="{{ criteria_form.exclude_sources }}"{{ invalid('exclude_sources') }}>
           </div>
           <div class="field">
             <label for="limit">{{ t('profiles.field.limit') }}</label>
-            <input id="limit" name="limit" type="number" min="1" max="100" inputmode="numeric" value="{{ criteria_form.limit }}">
+            <input id="limit" name="limit" type="number" min="1" max="100" inputmode="numeric" value="{{ criteria_form.limit }}"{{ invalid('limit') }}>
           </div>
           <div class="field">
             <label for="exclude_companies">{{ t('profiles.field.exclude_companies') }}</label>
-            <input id="exclude_companies" name="exclude_companies" type="text" value="{{ criteria_form.exclude_companies }}">
+            <input id="exclude_companies" name="exclude_companies" type="text" value="{{ criteria_form.exclude_companies }}"{{ invalid('exclude_companies') }}>
           </div>
           <div class="field">
             <label for="exclude_keywords">{{ t('profiles.field.exclude_keywords') }}</label>
-            <input id="exclude_keywords" name="exclude_keywords" type="text" value="{{ criteria_form.exclude_keywords }}">
+            <input id="exclude_keywords" name="exclude_keywords" type="text" value="{{ criteria_form.exclude_keywords }}"{{ invalid('exclude_keywords') }}>
           </div>
           <div class="checkbox-field">
             <input id="exclude_agencies" name="exclude_agencies" type="checkbox" value="1" {% if criteria_form.exclude_agencies %}checked{% endif %}>
@@ -238,15 +239,15 @@
         <div class="form-grid">
           <div class="field">
             <label for="max_calls_per_run">{{ t('max_calls_per_run') }} ({{ t('common.optional') }})</label>
-            <input id="max_calls_per_run" name="max_calls_per_run" type="number" min="1" max="50" inputmode="numeric" value="{{ llm_settings.get('max_calls_per_run', '') }}">
+            <input id="max_calls_per_run" name="max_calls_per_run" type="number" min="1" max="50" inputmode="numeric" value="{{ llm_settings.get('max_calls_per_run', '') }}"{{ invalid('max_calls_per_run') }}>
           </div>
           <div class="field">
             <label for="max_tokens_per_run">{{ t('max_tokens_per_run') }} ({{ t('common.optional') }})</label>
-            <input id="max_tokens_per_run" name="max_tokens_per_run" type="number" min="1000" max="200000" inputmode="numeric" value="{{ llm_settings.get('max_tokens_per_run', '') }}">
+            <input id="max_tokens_per_run" name="max_tokens_per_run" type="number" min="1000" max="200000" inputmode="numeric" value="{{ llm_settings.get('max_tokens_per_run', '') }}"{{ invalid('max_tokens_per_run') }}>
           </div>
           <div class="field">
             <label for="max_tokens_per_call">{{ t('max_tokens_per_call') }} ({{ t('common.optional') }})</label>
-            <input id="max_tokens_per_call" name="max_tokens_per_call" type="number" min="{{ llm_tokens_per_call_min }}" max="{{ llm_tokens_per_call_max }}" inputmode="numeric" value="{{ llm_settings.get('max_tokens_per_call', '') }}">
+            <input id="max_tokens_per_call" name="max_tokens_per_call" type="number" min="{{ llm_tokens_per_call_min }}" max="{{ llm_tokens_per_call_max }}" inputmode="numeric" value="{{ llm_settings.get('max_tokens_per_call', '') }}"{{ invalid('max_tokens_per_call') }}>
           </div>
         </div>
         <div class="form-actions"><button type="submit">{{ t('common.save_changes') }}</button></div>
@@ -260,7 +261,7 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="field">
           <label for="schedule_mode">{{ t('profiles.field.schedule_mode') }}</label>
-          <select id="schedule_mode" name="mode" {% if error_section == 'schedule' %}data-focus-error aria-invalid="true"{% endif %}>
+          <select id="schedule_mode" name="mode"{{ invalid('schedule_mode') }}>
             <option value="manual" {% if schedule.mode == 'manual' %}selected{% endif %}>{{ t('profiles.schedule.manual') }}</option>
             <option value="interval" {% if schedule.mode == 'interval' %}selected{% endif %}>{{ t('profiles.schedule.interval') }}</option>
             <option value="daily" {% if schedule.mode == 'daily' %}selected{% endif %}>{{ t('profiles.schedule.daily') }}</option>
@@ -269,26 +270,26 @@
         </div>
         <div class="field">
           <label for="schedule_timezone">{{ t('profiles.field.schedule_timezone') }}</label>
-          <input id="schedule_timezone" name="timezone" type="text" autocomplete="off" value="{{ schedule.timezone or 'UTC' }}">
+          <input id="schedule_timezone" name="timezone" type="text" autocomplete="off" value="{{ schedule.timezone or 'UTC' }}"{{ invalid('schedule_timezone') }}>
         </div>
         <div class="field">
           <label for="schedule_interval">{{ t('profiles.field.schedule_interval') }}</label>
-          <input id="schedule_interval" name="interval_minutes" type="number" min="15" max="10080" inputmode="numeric" value="{{ schedule.interval_minutes or '' }}">
+          <input id="schedule_interval" name="interval_minutes" type="number" min="15" max="10080" inputmode="numeric" value="{{ schedule.interval_minutes or '' }}"{{ invalid('schedule_interval') }}>
         </div>
         <div class="field">
           <label for="schedule_time">{{ t('profiles.field.schedule_time') }}</label>
-          <input id="schedule_time" name="time" type="time" value="{{ schedule.time or '' }}">
+          <input id="schedule_time" name="time" type="time" value="{{ schedule.time or '' }}"{{ invalid('schedule_time') }}>
         </div>
         <div class="field">
           <label for="schedule_weekday">{{ t('profiles.field.schedule_weekday') }}</label>
-          <select id="schedule_weekday" name="weekday">
+          <select id="schedule_weekday" name="weekday"{{ invalid('schedule_weekday') }}>
             {% for idx, key in [(0, 'profiles.weekday.0'), (1, 'profiles.weekday.1'), (2, 'profiles.weekday.2'), (3, 'profiles.weekday.3'), (4, 'profiles.weekday.4'), (5, 'profiles.weekday.5'), (6, 'profiles.weekday.6')] %}
             <option value="{{ idx }}" {% if (schedule.weekday if schedule.weekday is defined and schedule.weekday is not none else 0) == idx %}selected{% endif %}>{{ t(key) }}</option>
             {% endfor %}
           </select>
         </div>
         <div class="checkbox-field">
-          <input id="schedule_enabled" name="enabled" type="checkbox" value="1" {% if schedule.mode == 'manual' or schedule.enabled %}checked{% endif %}>
+          <input id="schedule_enabled" name="enabled" type="checkbox" value="1" {% if schedule.mode == 'manual' or schedule.enabled %}checked{% endif %}{{ invalid('schedule_enabled') }}>
           <label for="schedule_enabled">{{ t('profiles.field.schedule_enabled') }}</label>
         </div>
         <div class="form-actions full"><button type="submit">{{ t('common.save_changes') }}</button></div>
@@ -303,11 +304,11 @@
           <label for="delivery_in_app">{{ t('profiles.field.delivery_in_app') }}</label>
         </div>
         <div class="checkbox-field">
-          <input id="delivery_email" name="email_enabled" type="checkbox" value="1" {% if delivery.email_enabled %}checked{% endif %} {% if error_section == 'delivery' %}data-focus-error aria-invalid="true"{% endif %}>
+          <input id="delivery_email" name="email_enabled" type="checkbox" value="1" {% if delivery.email_enabled %}checked{% endif %}{{ invalid('delivery_email') }}>
           <label for="delivery_email">{{ t('profiles.field.delivery_email') }}</label>
         </div>
         <div class="checkbox-field">
-          <input id="delivery_webhook" name="webhook_enabled" type="checkbox" value="1" {% if delivery.webhook_enabled %}checked{% endif %}>
+          <input id="delivery_webhook" name="webhook_enabled" type="checkbox" value="1" {% if delivery.webhook_enabled %}checked{% endif %}{{ invalid('delivery_webhook') }}>
           <label for="delivery_webhook">{{ t('profiles.field.delivery_webhook') }}</label>
         </div>
         <div class="form-actions">

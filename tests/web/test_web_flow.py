@@ -446,6 +446,30 @@ def test_profile_form_validation_preserves_values_and_handles_criteria_errors(lo
     assert 'value="Keep Me"' in identity.text
     assert 'value="not-an-email"' in identity.text
     assert "data-focus-error" in identity.text
+    assert re.search(r'id="email"[^>]*data-focus-error', identity.text) is not None
+    assert re.search(r'id="email"[^>]*aria-invalid="true"', identity.text) is not None
+
+    token = csrf_from(client.get(f"/profiles/{profile_id}").text)
+    bad_answers = client.post(
+        f"/profiles/{profile_id}/identity",
+        data={
+            "full_name": "Keep Answers",
+            "email": "valid@example.invalid",
+            "phone": "",
+            "location": "Jakarta",
+            "timezone": "UTC",
+            "links": "",
+            "work_authorization": "",
+            "salary_expectation": "",
+            "earliest_start_date": "",
+            "standard_answers": "{not valid json",
+            "notes": "",
+            "csrf_token": token,
+        },
+    )
+    assert bad_answers.status_code == 400
+    assert "{not valid json" in bad_answers.text
+    assert re.search(r'id="standard_answers"[^>]*data-focus-error', bad_answers.text) is not None
 
     token = csrf_from(client.get(f"/profiles/{profile_id}").text)
     criteria = client.post(
@@ -460,7 +484,7 @@ def test_profile_form_validation_preserves_values_and_handles_criteria_errors(lo
     assert criteria.status_code == 400
     assert 'value="go-role"' in criteria.text
     assert 'value="USA"' in criteria.text
-    assert "data-focus-error" in criteria.text
+    assert re.search(r'id="countries"[^>]*data-focus-error', criteria.text) is not None
 
     token = csrf_from(client.get(f"/profiles/{profile_id}").text)
     llm = client.post(
@@ -469,6 +493,7 @@ def test_profile_form_validation_preserves_values_and_handles_criteria_errors(lo
     )
     assert llm.status_code == 400
     assert 'value="0"' in llm.text
+    assert re.search(r'id="max_calls_per_run"[^>]*data-focus-error', llm.text) is not None
 
     token = csrf_from(client.get(f"/profiles/{profile_id}").text)
     schedule = client.post(
@@ -483,3 +508,4 @@ def test_profile_form_validation_preserves_values_and_handles_criteria_errors(lo
     )
     assert schedule.status_code == 400
     assert 'value="Mars/Base"' in schedule.text
+    assert re.search(r'id="schedule_timezone"[^>]*data-focus-error', schedule.text) is not None

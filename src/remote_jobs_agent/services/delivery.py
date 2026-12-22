@@ -74,6 +74,8 @@ class DigestDetail:
     trigger: str
     created_at: str
     content_text: str
+    legend_flags: tuple[str, ...] = ()
+    legend_link_kinds: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -81,6 +83,43 @@ class OutboxTickResult:
     processed: int
     sent: int
     failed: int
+
+
+_DIGEST_LINK_KIND_LABELS = {
+    "direct_ats": "Direct ATS",
+    "aggregator_redirect": "freehire redirect",
+    "unknown": "Unverified link",
+}
+_DIGEST_COPY = {
+    "en": {
+        "title": "Scan digest",
+        "run": "Run",
+        "shortlisted": "Shortlisted",
+        "excluded": "Excluded",
+        "duplicates": "Duplicates",
+        "warnings": "Warnings",
+        "matches": "Matches",
+        "no_matches": "No matches in this run.",
+        "sources": "Sources",
+        "disclaimer": (
+            "No application was submitted. Verify every listing at the ATS before applying."
+        ),
+    },
+    "id": {
+        "title": "Digest scan",
+        "run": "Run",
+        "shortlisted": "Shortlist",
+        "excluded": "Dikecualikan",
+        "duplicates": "Duplikat",
+        "warnings": "Peringatan",
+        "matches": "Match",
+        "no_matches": "Tidak ada match di run ini.",
+        "sources": "Sumber",
+        "disclaimer": (
+            "Tidak ada lamaran yang dikirim. Verifikasi setiap lowongan di ATS sebelum melamar."
+        ),
+    },
+}
 
 
 def _now() -> datetime:
@@ -358,7 +397,9 @@ class DeliveryService:
     ) -> tuple[str, dict[str, Any], list[dict[str, Any]]]:
         with self.db.connect() as conn:
             profile = conn.execute(
-                "SELECT name FROM profiles WHERE id = ? AND account_id = ?",
+                "SELECT p.name, a.locale FROM profiles p "
+                "JOIN accounts a ON a.id = p.account_id "
+                "WHERE p.id = ? AND p.account_id = ?",
                 (profile_id, account_id),
             ).fetchone()
             if profile is None:
@@ -386,22 +427,24 @@ class DeliveryService:
             ).fetchall()
         stats = json.loads(run_profile["stats_json"] or "{}")
         warnings = json.loads(run_profile["warnings_json"] or "[]")
+        copy = _DIGEST_COPY.get(profile["locale"] or "en", _DIGEST_COPY["en"])
         matches: list[dict[str, Any]] = []
         lines = [
-            f"# Scan digest — {profile['name']}",
+            f"# {copy['title']} — {profile['name']}",
             "",
-            f"Run: {run_id}",
+            f"{copy['run']}: {run_id}",
             "",
-            f"Shortlisted: {stats.get('shortlisted', 0)} · Excluded: {stats.get('excluded', 0)} "
-            f"· Duplicates: {stats.get('duplicates', 0)}",
+            f"{copy['shortlisted']}: {stats.get('shortlisted', 0)} · "
+            f"{copy['excluded']}: {stats.get('excluded', 0)} · "
+            f"{copy['duplicates']}: {stats.get('duplicates', 0)}",
             "",
         ]
         if warnings:
-            lines.extend(["## Warnings", ""])
+            lines.extend([f"## {copy['warnings']}", ""])
             lines.extend(f"- {warning}" for warning in warnings)
             lines.append("")
         if rows:
-            lines.extend(["## Matches", ""])
+            lines.extend([f"## {copy['matches']}", ""])
             for row in rows:
                 match = {
                     "title": row["title"],
@@ -413,16 +456,19 @@ class DeliveryService:
                 }
                 matches.append(match)
                 age = row["age_days"] if row["age_days"] is not None else "unknown"
+                link_label = _DIGEST_LINK_KIND_LABELS.get(
+                    row["link_kind"], _DIGEST_LINK_KIND_LABELS["unknown"]
+                )
                 lines.append(
                     f"- {row['title']} @ {row['company']} "
                     f"({row['location'] or 'unknown location'}, age {age}d) "
-                    f"[{row['link_kind']}] flags: {', '.join(match['flags']) or 'none'}"
+                    f"[{link_label}] flags: {', '.join(match['flags']) or 'none'}"
                 )
             lines.append("")
         else:
-            lines.extend(["No matches in this run.", ""])
+            lines.extend([copy["no_matches"], ""])
         if fetches:
-            lines.extend(["## Sources", ""])
+            lines.extend([f"## {copy['sources']}", ""])
             for fetch in fetches:
                 warning_list = json.loads(fetch["warnings_json"] or "[]")
                 lines.append(
@@ -433,7 +479,7 @@ class DeliveryService:
             lines.append("")
         lines.extend(
             [
-                "No application was submitted. Verify every listing at the ATS before applying.",
+                copy["disclaimer"],
                 "",
             ]
         )
@@ -588,6 +634,23 @@ class DeliveryService:
             ).fetchone()
         if row is None:
             raise NotFoundError("digest not found")
+        with self.db.connect() as conn:
+            match_rows = conn.execute(
+                "SELECT pm.flags_json, j.link_kind FROM profile_matches pm "
+                "JOIN jobs j ON j.job_id = pm.job_id "
+                "WHERE pm.run_id = ? AND pm.profile_id = ? AND pm.account_id = ? "
+                "ORDER BY pm.rank",
+                (row["run_id"], profile_id, account_id),
+            ).fetchall()
+        legend_flags: list[str] = []
+        legend_link_kinds: list[str] = []
+        for match_row in match_rows:
+            for flag in json.loads(match_row["flags_json"] or "[]"):
+                if flag not in legend_flags:
+                    legend_flags.append(flag)
+            link_kind = match_row["link_kind"]
+            if link_kind and link_kind not in legend_link_kinds:
+                legend_link_kinds.append(link_kind)
         return DigestDetail(
             id=row["id"],
             profile_id=row["profile_id"],
@@ -595,6 +658,8 @@ class DeliveryService:
             trigger=row["trigger"],
             created_at=row["created_at"],
             content_text=row["content_text"],
+            legend_flags=tuple(legend_flags),
+            legend_link_kinds=tuple(legend_link_kinds),
         )
 
     def send_test(self, account_id: str, kind: str) -> None:

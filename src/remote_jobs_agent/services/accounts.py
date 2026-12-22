@@ -363,6 +363,12 @@ class AccountService:
                 ),
             )
             conn.execute(
+                "INSERT INTO consent_records(id, account_id, profile_id, consent_type, version, "
+                "granted, event_at, metadata_json, recorded_at) "
+                "VALUES (?, ?, NULL, 'terms', ?, 1, ?, '{\"source\":\"invite\"}', ?)",
+                (str(uuid.uuid4()), account_id, CONSENT_VERSION, timestamp, timestamp),
+            )
+            conn.execute(
                 "UPDATE account_invites SET used_at = ? WHERE id = ?",
                 (timestamp, row["id"]),
             )

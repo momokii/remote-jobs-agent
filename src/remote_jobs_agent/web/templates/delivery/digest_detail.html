@@ -12,5 +12,17 @@
   <p class="muted">{{ t('delivery.clarity.body') }}</p>
 </section>
 {% include "partials/flag_legend.html" %}
+{% if legend_link_kinds %}
+<details class="panel flag-legend" open>
+  <summary>{{ t('review.link_kind.legend_title', count=legend_link_kinds|length) }}</summary>
+  <ul class="flag-legend-list">
+    {% for link_kind in legend_link_kinds %}
+    <li class="flag-legend-item">
+      <div class="flag-legend-head"><span class="tag">{{ t('review.link_kind.' ~ link_kind) }}</span> <code class="flag-code">{{ link_kind }}</code></div>
+    </li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
 <pre class="draft-content">{{ digest.content_text }}</pre>
 {% endblock %}

@@ -133,6 +133,9 @@ def _profile_context(services: Any, profile: Profile, **extra: Any) -> dict[str,
     context = {
         "profile": profile,
         "profile_data": profile.profile_data,
+        "standard_answers_text": json.dumps(
+            profile.profile_data.get("standard_answers") or {}, indent=2
+        ),
         "criteria_form": _criteria_form_values(profile.criteria),
         "criteria_json": json.dumps(
             services.profiles.export_criteria(profile.account_id, profile.id), indent=2
@@ -236,6 +239,85 @@ def _delivery_preview(form: Any) -> dict[str, Any]:
         "email_enabled": form.get("email_enabled") is not None,
         "webhook_enabled": form.get("webhook_enabled") is not None,
     }
+
+
+_IDENTITY_FIELDS = (
+    "full_name",
+    "email",
+    "phone",
+    "location",
+    "timezone",
+    "links",
+    "work_authorization",
+    "salary_expectation",
+    "earliest_start_date",
+    "standard_answers",
+    "notes",
+)
+_CRITERIA_FIELDS = (
+    "titles_any",
+    "titles_exclude",
+    "skills_any",
+    "skills_all",
+    "seniority",
+    "countries",
+    "regions",
+    "max_age_days",
+    "worldwide_only",
+    "salary_min",
+    "salary_currency",
+    "employment_type",
+    "exclude_sources",
+    "limit",
+    "exclude_companies",
+    "exclude_keywords",
+    "exclude_agencies",
+)
+
+
+def _focus_field_for(section: str, messages: list[str]) -> str:
+    text = " ".join(messages).lower()
+    if section == "identity":
+        if "profile email" in text:
+            return "email"
+        for field in _IDENTITY_FIELDS:
+            if field.replace("_", " ") in text or field in text:
+                return field
+        return "full_name"
+    if section == "criteria":
+        if "remote" in text:
+            return "countries"
+        for field in _CRITERIA_FIELDS:
+            if field in text:
+                return field
+        return "titles_any"
+    if section == "llm":
+        for field, target in (
+            ("max_calls_per_run", "max_calls_per_run"),
+            ("max_tokens_per_run", "max_tokens_per_run"),
+            ("max_tokens_per_call", "max_tokens_per_call"),
+            ("allow_profile_data", "llm_allow_profile_data"),
+            ("ranking_enabled", "llm_ranking_enabled"),
+            ("enabled", "llm_enabled"),
+        ):
+            if field in text:
+                return target
+        return "llm_enabled"
+    if section == "schedule":
+        for field, target in (
+            ("timezone", "schedule_timezone"),
+            ("interval", "schedule_interval"),
+            ("weekday", "schedule_weekday"),
+            ("time", "schedule_time"),
+            ("mode", "schedule_mode"),
+            ("enabled", "schedule_enabled"),
+        ):
+            if field in text:
+                return target
+        return "schedule_mode"
+    if section == "delivery":
+        return "delivery_email"
+    return ""
 
 
 def _render_dossier(
@@ -412,7 +494,9 @@ async def profile_identity_update(
             errors=error_messages(exc),
             status_code=400,
             profile_data=_profile_data_preview(form),
+            standard_answers_text=str(form.get("standard_answers", "")),
             error_section="identity",
+            focus_field=_focus_field_for("identity", error_messages(exc)),
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 
@@ -440,6 +524,7 @@ async def profile_criteria_update(
             status_code=400,
             criteria_form=_criteria_form_preview(form),
             error_section="criteria",
+            focus_field=_focus_field_for("criteria", [exc.errors[0]] if exc.errors else []),
         )
     except ValidationError as exc:
         return _render_dossier(
@@ -450,6 +535,7 @@ async def profile_criteria_update(
             status_code=400,
             criteria_form=_criteria_form_preview(form),
             error_section="criteria",
+            focus_field=_focus_field_for("criteria", error_messages(exc)),
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 
@@ -547,6 +633,7 @@ async def profile_llm_update(
             status_code=400,
             llm_settings=_llm_settings_preview(form),
             error_section="llm",
+            focus_field=_focus_field_for("llm", error_messages(exc)),
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 
@@ -589,6 +676,7 @@ async def profile_schedule_update(
             status_code=400,
             schedule=_schedule_preview(form),
             error_section="schedule",
+            focus_field=_focus_field_for("schedule", error_messages(exc)),
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 
@@ -630,6 +718,7 @@ async def profile_delivery_update(
             status_code=400,
             delivery=_delivery_preview(form),
             error_section="delivery",
+            focus_field=_focus_field_for("delivery", error_messages(exc)),
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 

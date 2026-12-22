@@ -355,3 +355,21 @@ def test_log_redaction_filters_secrets(caplog) -> None:
     assert redact_sensitive_text("password=abc token=def") == (
         "password=[REDACTED] token=[REDACTED]"
     )
+
+
+def test_invite_accept_records_terms_grant_and_withdrawal_records_both_llm_types(env, member):
+    history = env.services.consent.history(member.id)
+    assert any(entry.consent_type == "terms" and entry.granted for entry in history)
+    del history
+    profile = env.services.profiles.create_profile(member.id, name="Consent Test")
+    env.services.profiles.set_llm_settings(
+        member.id, profile.id, {"enabled": True, "allow_profile_data": True}
+    )
+    env.services.consent.withdraw(member.id, "llm_profile_data", profile_id=profile.id)
+    history = env.services.consent.history(member.id)
+    revoked_types = {
+        entry.consent_type
+        for entry in history
+        if not entry.granted and entry.profile_id == profile.id
+    }
+    assert {"llm_profile_data", "llm_drafting"} <= revoked_types

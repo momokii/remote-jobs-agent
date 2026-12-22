@@ -598,3 +598,25 @@ def test_owner_can_disable_and_reenable_member(logged_in) -> None:
     )
     assert enabled.status_code == 303
     assert "Active" in client.get("/accounts").text
+
+
+def test_dynamic_validation_messages_have_catalog_entries() -> None:
+    import json
+    from pathlib import Path
+
+    package = Path(__file__).resolve().parents[2] / "src" / "remote_jobs_agent"
+    required = [
+        "max_age_days must be an integer",
+        "max_age_days is required",
+        "max_calls_per_run must be an integer",
+        "from_address must be a valid email",
+        "to_address must be a valid email",
+        "full_name must be a string",
+        "notes exceeds 4000 characters",
+        "job_cache_days must be between 1 and 365",
+        "standard_answers must be valid JSON",
+    ]
+    for lang in ("en", "id"):
+        catalog = json.loads((package / "web" / "i18n" / f"{lang}.json").read_text())
+        for key in required:
+            assert key in catalog, (lang, key)

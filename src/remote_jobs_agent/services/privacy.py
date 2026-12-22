@@ -418,6 +418,7 @@ class ConsentService:
             raise ValidationError("delete profile or account to withdraw this consent")
         if self.profiles is None:
             raise ValidationError("profiles service unavailable")
+        before = self.status(account_id, profile_id)
         with self.db.connect() as conn:
             rows = conn.execute(
                 "SELECT id FROM profiles WHERE account_id = ? AND archived_at IS NULL",
@@ -448,7 +449,18 @@ class ConsentService:
             kind = "email" if consent_type == "email_delivery" else "webhook"
             with suppress(NotFoundError):
                 self.delivery.set_channel_enabled(account_id, kind, False)
-        self.record(account_id, consent_type, granted=False, profile_id=profile_id)
+        after = self.status(account_id, profile_id)
+        recorded: set[str] = set()
+        for changed_type in CONSENT_TYPES:
+            if changed_type in {"terms", "profile_storage"}:
+                continue
+            if (changed_type == consent_type or before.get(changed_type)) and after.get(
+                changed_type
+            ) is False:
+                self.record(account_id, changed_type, granted=False, profile_id=profile_id)
+                recorded.add(changed_type)
+        if consent_type not in recorded:
+            self.record(account_id, consent_type, granted=False, profile_id=profile_id)
 
 
 class ExportService:

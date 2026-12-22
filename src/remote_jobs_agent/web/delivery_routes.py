@@ -6,7 +6,6 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, Response
 
 from remote_jobs_agent.errors import AppError, ValidationError, error_messages
-from remote_jobs_agent.models import Flag
 from remote_jobs_agent.services.accounts import Account
 from remote_jobs_agent.services.delivery import DeliveryError
 from remote_jobs_agent.web.auth_routes import get_current_account, validate_session_csrf
@@ -50,11 +49,15 @@ def digest_detail(
     services = request.app.state.services
     profile = services.profiles.get_profile(account.id, profile_id)
     digest = services.delivery.get_digest(account.id, profile_id, digest_id)
-    legend_flags = [flag.value for flag in Flag if flag.value in digest.content_text]
     return render_template(
         request,
         "delivery/digest_detail.html",
-        {"profile": profile, "digest": digest, "legend_flags": legend_flags},
+        {
+            "profile": profile,
+            "digest": digest,
+            "legend_flags": list(digest.legend_flags),
+            "legend_link_kinds": list(digest.legend_link_kinds),
+        },
     )
 
 

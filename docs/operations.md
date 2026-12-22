@@ -17,6 +17,11 @@ atau di git; file konfigurasi host berada di `~/.config/remote-jobs-agent/` (mod
 | Env app | `~/.config/remote-jobs-agent/service.env` (mode `600`) |
 | Health | `GET /healthz` → `{"status":"ok","version":"0.1.0","db":"ok"}` |
 
+Scan berjalan sinkron di request (manual scan); batas aman default adalah `RJA_MAX_SOURCE_REQUESTS_PER_RUN`
+(maks 20 query per run) dan timeout fetch 20 detik per source, sehingga worst-case teoritis beberapa menit
+bila semua source lambat; UI menampilkan status "Scanning sources…" + live region. Untuk banyak profil,
+gunakan scan per profil atau scheduler.
+
 Perintah operasional:
 
 ```bash

@@ -430,3 +430,5 @@ def test_rename_consent_history_delivery_prefill_and_digest_legend(logged_in) ->
     detail = client.get(digest_link.group(0))
     assert "/runs/" in detail.text
     assert "What the badges mean" in detail.text or "No jobs" in detail.text
+    assert "Link types in this digest" in detail.text
+    assert "Direct ATS" in detail.text or "freehire redirect" in detail.text

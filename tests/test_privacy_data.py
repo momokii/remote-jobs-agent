@@ -336,6 +336,10 @@ def test_consent_status_record_and_withdraw(env, owner) -> None:
         consent.withdraw(owner.id, "terms")
     with pytest.raises(ValidationError):
         consent.record(owner.id, "bogus", granted=True)
+    history = consent.history(owner.id)
+    assert any(entry.consent_type == "terms" and entry.granted for entry in history)
+    assert any(entry.consent_type == "profile_storage" and entry.granted for entry in history)
+    assert any(entry.consent_type == "llm_profile_data" and not entry.granted for entry in history)
 
 
 def test_log_redaction_filters_secrets(caplog) -> None:

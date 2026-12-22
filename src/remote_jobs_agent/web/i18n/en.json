@@ -752,5 +752,20 @@
   "digest_days must be between 1 and 365": "Digests must be between 1 and 365 days.",
   "delivery_outbox_days must be between 1 and 365": "Delivery outbox must be between 1 and 365 days.",
   "llm_usage_days must be between 1 and 365": "AI usage must be between 1 and 365 days.",
-  "security_log_days must be between 1 and 365": "Security log must be between 1 and 365 days."
+  "security_log_days must be between 1 and 365": "Security log must be between 1 and 365 days.",
+  "profiles.criteria.advanced": "Advanced filters (exclusions & shortlist)",
+  "profiles.field.name": "Profile name",
+  "profiles.rename.submit": "Rename profile",
+  "profiles.renamed": "Profile renamed.",
+  "delivery.channel.disabled": "Disabled",
+  "auth.account.enable": "Enable account",
+  "privacy.consent.version": "Consent version: {version}. Grants and withdrawals are recorded below.",
+  "privacy.consent.history": "Consent history",
+  "privacy.consent.history_empty": "No consent events recorded yet.",
+  "privacy.consent.type": "Consent",
+  "privacy.consent.version_label": "Version",
+  "scan.error_code.scan_incomplete": "Scan incomplete; review the run details.",
+  "scan.error_code.request_budget_exceeded": "Request budget exceeded for this run.",
+  "scan.error_code.rate_limited": "The source rate limit was reached.",
+  "scan.error_code.fetch_exception": "The source fetch failed unexpectedly."
 }

@@ -44,6 +44,11 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <button type="submit" class="btn-danger btn-small">{{ t('auth.form.disable') }}</button>
               </form>
+              {% elif item.disabled_at %}
+              <form class="inline-form" method="post" action="/accounts/{{ item.id }}/enable">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn-secondary btn-small">{{ t('auth.account.enable') }}</button>
+              </form>
               {% endif %}
             </td>
           </tr>

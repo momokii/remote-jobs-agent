@@ -303,3 +303,16 @@ PROVENANCE_LABELS: dict[str, str] = {
 
 def provenance_label(key: str) -> str:
     return PROVENANCE_LABELS.get(key, "")
+
+
+ERROR_CODE_TRANSLATIONS: dict[str, str] = {
+    "scan_incomplete": "scan.error_code.scan_incomplete",
+    "request_budget_exceeded": "scan.error_code.request_budget_exceeded",
+    "rate_limited": "scan.error_code.rate_limited",
+    "fetch_exception": "scan.error_code.fetch_exception",
+}
+
+
+def error_code_info(code: str | None) -> dict[str, str]:
+    raw = code or ""
+    return {"raw": raw, "key": ERROR_CODE_TRANSLATIONS.get(raw, "")}

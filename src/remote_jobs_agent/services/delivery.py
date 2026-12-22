@@ -259,6 +259,28 @@ class DeliveryService:
             updated_at=row["updated_at"],
         )
 
+    def get_channel_public_config(self, account_id: str, kind: str) -> dict[str, Any]:
+        if kind not in {"email", "webhook"}:
+            return {}
+        existing = self._get_channel_config(account_id, kind)
+        if existing is None:
+            return {}
+        config, _enabled = existing
+        if kind == "email":
+            return {
+                key: config.get(key)
+                for key in (
+                    "host",
+                    "port",
+                    "username",
+                    "from_address",
+                    "to_address",
+                    "security",
+                )
+                if key in config
+            }
+        return {"url": config.get("url", "")}
+
     def configure_channel(
         self, account_id: str, kind: str, config: dict[str, Any], *, enabled: bool
     ) -> None:

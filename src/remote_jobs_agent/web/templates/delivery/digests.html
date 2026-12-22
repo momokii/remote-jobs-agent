@@ -27,7 +27,7 @@
       <tr>
         <td><time datetime="{{ digest.created_at }}" data-intl-datetime="medium">{{ digest.created_at }}</time></td>
         <td>{{ t('scan.trigger.' ~ digest.trigger) }}</td>
-        <td class="mono">{{ digest.run_id }}</td>
+        <td><a class="mono" href="/runs/{{ digest.run_id }}">{{ digest.run_id }}</a></td>
         <td><a class="btn btn-secondary btn-small" href="/profiles/{{ profile.id }}/digests/{{ digest.id }}">{{ t('common.open') }}</a></td>
       </tr>
       {% endfor %}

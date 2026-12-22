@@ -19,28 +19,28 @@
     <h2>{{ t('delivery.email.title') }}</h2>
     <p class="muted">
       {% if email_status.configured %}{{ t('delivery.channel.configured') }}{% else %}{{ t('delivery.channel.not_configured') }}{% endif %}
-      · {% if email_status.enabled %}{{ t('delivery.channel.enabled') }}{% else %}{{ t('common.no') }}{% endif %}
+      · {% if email_status.enabled %}{{ t('delivery.channel.enabled') }}{% else %}{{ t('delivery.channel.disabled') }}{% endif %}
     </p>
     <form method="post" action="/settings/delivery/email" class="form-grid">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="field">
         <label for="email_host">{{ t('delivery.form.host') }}</label>
-        <input id="email_host" name="host" type="text" required autocomplete="off">
+        <input id="email_host" name="host" type="text" required autocomplete="off" value="{{ email_config.get('host', '') }}">
       </div>
       <div class="field">
         <label for="email_port">{{ t('delivery.form.port') }}</label>
-        <input id="email_port" name="port" type="number" min="1" max="65535" value="587" inputmode="numeric" required>
+        <input id="email_port" name="port" type="number" min="1" max="65535" value="{{ email_config.get('port', 587) }}" inputmode="numeric" required>
       </div>
       <div class="field">
         <label for="email_security">{{ t('delivery.form.security') }}</label>
         <select id="email_security" name="security">
-          <option value="starttls">STARTTLS</option>
-          <option value="ssl">SSL/TLS</option>
+          <option value="starttls" {% if email_config.get('security', 'starttls') == 'starttls' %}selected{% endif %}>STARTTLS</option>
+          <option value="ssl" {% if email_config.get('security') == 'ssl' %}selected{% endif %}>SSL/TLS</option>
         </select>
       </div>
       <div class="field">
         <label for="email_username">{{ t('delivery.form.username') }}</label>
-        <input id="email_username" name="username" type="text" autocomplete="off">
+        <input id="email_username" name="username" type="text" autocomplete="off" value="{{ email_config.get('username', '') }}">
       </div>
       <div class="field">
         <label for="email_password">{{ t('delivery.form.password') }}</label>
@@ -49,14 +49,14 @@
       </div>
       <div class="field">
         <label for="email_from">{{ t('delivery.form.from_address') }}</label>
-        <input id="email_from" name="from_address" type="email" required autocomplete="off" spellcheck="false">
+        <input id="email_from" name="from_address" type="email" required autocomplete="off" spellcheck="false" value="{{ email_config.get('from_address', '') }}">
       </div>
       <div class="field">
         <label for="email_to">{{ t('delivery.form.to_address') }}</label>
-        <input id="email_to" name="to_address" type="email" required autocomplete="off" spellcheck="false">
+        <input id="email_to" name="to_address" type="email" required autocomplete="off" spellcheck="false" value="{{ email_config.get('to_address', '') }}">
       </div>
       <div class="checkbox-field">
-        <input id="email_enabled" name="enabled" type="checkbox" value="1" {% if email_status.enabled %}checked{% endif %}>
+        <input id="email_enabled" name="enabled" type="checkbox" value="1" {% if email_config.get('enabled', email_status.enabled) %}checked{% endif %}>
         <label for="email_enabled">{{ t('delivery.channel.enabled') }}</label>
       </div>
       <div class="form-actions full">
@@ -82,13 +82,13 @@
     <h2>{{ t('delivery.webhook.title') }}</h2>
     <p class="muted">
       {% if webhook_status.configured %}{{ t('delivery.channel.configured') }}{% else %}{{ t('delivery.channel.not_configured') }}{% endif %}
-      · {% if webhook_status.enabled %}{{ t('delivery.channel.enabled') }}{% else %}{{ t('common.no') }}{% endif %}
+      · {% if webhook_status.enabled %}{{ t('delivery.channel.enabled') }}{% else %}{{ t('delivery.channel.disabled') }}{% endif %}
     </p>
     <form method="post" action="/settings/delivery/webhook" class="form-grid">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="field full">
         <label for="webhook_url">{{ t('delivery.form.url') }}</label>
-        <input id="webhook_url" name="url" type="url" required autocomplete="off" spellcheck="false">
+        <input id="webhook_url" name="url" type="url" required autocomplete="off" spellcheck="false" value="{{ webhook_config.get('url', '') }}">
       </div>
       <div class="field full">
         <label for="webhook_secret">{{ t('delivery.form.secret') }}</label>
@@ -96,7 +96,7 @@
         <span class="help">{{ t('delivery.form.password_keep') }}</span>
       </div>
       <div class="checkbox-field">
-        <input id="webhook_enabled" name="enabled" type="checkbox" value="1" {% if webhook_status.enabled %}checked{% endif %}>
+        <input id="webhook_enabled" name="enabled" type="checkbox" value="1" {% if webhook_config.get('enabled', webhook_status.enabled) %}checked{% endif %}>
         <label for="webhook_enabled">{{ t('delivery.channel.enabled') }}</label>
       </div>
       <div class="form-actions full">

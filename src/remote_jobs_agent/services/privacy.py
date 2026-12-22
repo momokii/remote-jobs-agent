@@ -198,11 +198,11 @@ DATA_INVENTORY: tuple[DataScope, ...] = (
         id="logs",
         title_key="privacy.inventory.scope.logs",
         description_key="privacy.inventory.scope.logs",
-        storage=("logs/*.log",),
+        storage=("journald (systemd) / stderr",),
         purpose_key="privacy.inventory.scope.logs",
         retention_key="privacy.retention.security_log_days",
         exportable=False,
-        deletable=True,
+        deletable=False,
         sensitive=False,
     ),
     DataScope(
@@ -292,6 +292,18 @@ class RetentionReport:
     counts: dict[str, int]
 
 
+@dataclass(frozen=True)
+class ConsentHistoryEntry:
+    id: str
+    consent_type: str
+    profile_id: str | None
+    profile_name: str | None
+    version: str
+    granted: bool
+    event_at: str
+    metadata: dict[str, Any]
+
+
 class ConsentService:
     def __init__(
         self,
@@ -373,6 +385,29 @@ class ConsentService:
                     timestamp,
                 ),
             )
+
+    def history(self, account_id: str, *, limit: int = 25) -> list[ConsentHistoryEntry]:
+        with self.db.connect() as conn:
+            rows = conn.execute(
+                "SELECT cr.id, cr.consent_type, cr.profile_id, p.name AS profile_name, "
+                "cr.version, cr.granted, cr.event_at, cr.metadata_json FROM consent_records cr "
+                "LEFT JOIN profiles p ON p.id = cr.profile_id "
+                "WHERE cr.account_id = ? ORDER BY cr.event_at DESC, cr.id DESC LIMIT ?",
+                (account_id, max(1, min(100, limit))),
+            ).fetchall()
+        return [
+            ConsentHistoryEntry(
+                id=row["id"],
+                consent_type=row["consent_type"],
+                profile_id=row["profile_id"],
+                profile_name=row["profile_name"],
+                version=row["version"],
+                granted=bool(row["granted"]),
+                event_at=row["event_at"],
+                metadata=json.loads(row["metadata_json"] or "{}"),
+            )
+            for row in rows
+        ]
 
     def withdraw(
         self, account_id: str, consent_type: str, *, profile_id: str | None = None

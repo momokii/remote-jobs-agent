@@ -567,3 +567,34 @@ def test_invite_absolute_url_pending_list_and_revoke(logged_in) -> None:
     )
     assert recreated.status_code == 200
     assert "Pending invites" in recreated.text
+
+
+def test_owner_can_disable_and_reenable_member(logged_in) -> None:
+    env = logged_in
+    client = env.client
+    invite = env.services.accounts.create_invite(
+        actor=env.owner, email="member@example.invalid", role="member"
+    )
+    member = env.services.accounts.accept_invite(
+        token=invite.token,
+        display_name="Member",
+        password="memberpassword123",
+        consent_accepted=True,
+    )
+    page = client.get("/accounts")
+    token = csrf_from(page.text)
+    disabled = client.post(
+        f"/accounts/{member.id}/disable",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert disabled.status_code == 303
+    assert "Disabled" in client.get("/accounts").text
+    token = csrf_from(client.get("/accounts").text)
+    enabled = client.post(
+        f"/accounts/{member.id}/enable",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert enabled.status_code == 303
+    assert "Active" in client.get("/accounts").text

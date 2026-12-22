@@ -162,6 +162,12 @@ class AccountService:
                     timestamp,
                 ),
             )
+            conn.execute(
+                "INSERT INTO consent_records(id, account_id, profile_id, consent_type, version, "
+                "granted, event_at, metadata_json, recorded_at) "
+                "VALUES (?, ?, NULL, 'terms', ?, 1, ?, '{\"source\":\"setup\"}', ?)",
+                (str(uuid.uuid4()), account_id, CONSENT_VERSION, timestamp, timestamp),
+            )
             _security_event(
                 conn,
                 account_id,
@@ -409,6 +415,22 @@ class AccountService:
                 (clean, timestamp, actor.id),
             )
         return self.get_account(actor.id)
+
+    def enable_account(
+        self, *, actor: Account, account_id: str, now: datetime | None = None
+    ) -> None:
+        if actor.role != "owner":
+            raise ForbiddenError("owner role required")
+        current = now or utc_now()
+        with self.db.transaction(immediate=True) as conn:
+            row = conn.execute("SELECT id FROM accounts WHERE id = ?", (account_id,)).fetchone()
+            if row is None:
+                raise NotFoundError("account not found")
+            conn.execute(
+                "UPDATE accounts SET disabled_at = NULL, updated_at = ? WHERE id = ?",
+                (to_iso(current), account_id),
+            )
+            _security_event(conn, actor.id, "account_enabled", "{}", to_iso(current))
 
     def list_accounts(self, *, actor: Account) -> list[Account]:
         if actor.role != "owner":

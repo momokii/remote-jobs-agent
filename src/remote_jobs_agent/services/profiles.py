@@ -401,6 +401,13 @@ class ProfileService:
                     now,
                 ),
             )
+            conn.execute(
+                "INSERT INTO consent_records(id, account_id, profile_id, consent_type, version, "
+                "granted, event_at, metadata_json, recorded_at) "
+                "VALUES (?, ?, ?, 'profile_storage', ?, 1, ?, "
+                '\'{"source":"profile_created"}\', ?)',
+                (str(uuid.uuid4()), account_id, profile_id, CONSENT_VERSION, now, now),
+            )
         return self.get_profile(account_id, profile_id)
 
     def update_profile(

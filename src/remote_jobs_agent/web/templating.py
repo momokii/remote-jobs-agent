@@ -13,6 +13,7 @@ from fastapi.templating import Jinja2Templates
 from remote_jobs_agent.web.i18n import locale_tag, resolve_locale
 from remote_jobs_agent.web.pagination import page_window
 from remote_jobs_agent.web.presentation import (
+    error_code_info,
     flag_info,
     missing_field_key,
     present_flags,
@@ -109,6 +110,7 @@ def render_template(
         "translator": translator,
         "asset_version": ASSET_VERSION,
         "update_query": update_query,
+        "error_code_info": error_code_info,
         "flag_info": flag_info,
         "missing_field_key": missing_field_key,
         "present_flags": present_flags,

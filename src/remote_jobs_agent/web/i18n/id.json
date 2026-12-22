@@ -752,5 +752,20 @@
   "digest_days must be between 1 and 365": "Digest harus antara 1 dan 365 hari.",
   "delivery_outbox_days must be between 1 and 365": "Outbox pengiriman harus antara 1 dan 365 hari.",
   "llm_usage_days must be between 1 and 365": "Penggunaan AI harus antara 1 dan 365 hari.",
-  "security_log_days must be between 1 and 365": "Log keamanan harus antara 1 dan 365 hari."
+  "security_log_days must be between 1 and 365": "Log keamanan harus antara 1 dan 365 hari.",
+  "profiles.criteria.advanced": "Filter lanjutan (kecualian & shortlist)",
+  "profiles.field.name": "Nama profil",
+  "profiles.rename.submit": "Ganti nama profil",
+  "profiles.renamed": "Nama profil diperbarui.",
+  "delivery.channel.disabled": "Nonaktif",
+  "auth.account.enable": "Aktifkan akun",
+  "privacy.consent.version": "Versi persetujuan: {version}. Pemberian dan penarikan dicatat di bawah.",
+  "privacy.consent.history": "Riwayat persetujuan",
+  "privacy.consent.history_empty": "Belum ada event persetujuan.",
+  "privacy.consent.type": "Persetujuan",
+  "privacy.consent.version_label": "Versi",
+  "scan.error_code.scan_incomplete": "Scan tidak lengkap; tinjau detail run.",
+  "scan.error_code.request_budget_exceeded": "Batas request run ini tercapai.",
+  "scan.error_code.rate_limited": "Rate limit sumber tercapai.",
+  "scan.error_code.fetch_exception": "Pengambilan sumber gagal tak terduga."
 }

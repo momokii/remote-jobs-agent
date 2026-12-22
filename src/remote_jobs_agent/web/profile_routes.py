@@ -370,6 +370,26 @@ def profile_dossier(
     return _render_dossier(request, account, profile)
 
 
+@router.post("/profiles/{profile_id}/rename", response_class=HTMLResponse)
+def profile_rename(
+    request: Request,
+    profile_id: str,
+    name: str = Form(""),
+    csrf_token: str = Form(""),
+    account: Account = Depends(get_current_account),
+) -> Response:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    profile = services.profiles.get_profile(account.id, profile_id)
+    try:
+        services.profiles.update_profile(account.id, profile_id, name=name)
+    except ValidationError as exc:
+        return _render_dossier(
+            request, account, profile, errors=error_messages(exc), status_code=400
+        )
+    return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.renamed"))
+
+
 @router.post("/profiles/{profile_id}/identity", response_class=HTMLResponse)
 async def profile_identity_update(
     request: Request,
@@ -507,7 +527,17 @@ async def profile_llm_update(
             settings["max_tokens_per_call"] = _parse_int(
                 str(form.get("max_tokens_per_call")), "max_tokens_per_call", optional=False
             )
+        before = services.consent.status(account.id, profile_id)
         services.profiles.set_llm_settings(account.id, profile_id, settings)
+        after = services.consent.status(account.id, profile_id)
+        for consent_type in ("llm_profile_data", "llm_drafting"):
+            if before[consent_type] != after[consent_type]:
+                services.consent.record(
+                    account.id,
+                    consent_type,
+                    granted=after[consent_type],
+                    profile_id=profile_id,
+                )
     except ValidationError as exc:
         return _render_dossier(
             request,
@@ -580,7 +610,17 @@ async def profile_delivery_update(
             "email_enabled": form.get("email_enabled") is not None,
             "webhook_enabled": form.get("webhook_enabled") is not None,
         }
+        before = services.consent.status(account.id, profile_id)
         services.profiles.set_delivery(account.id, profile_id, delivery)
+        after = services.consent.status(account.id, profile_id)
+        for consent_type in ("email_delivery", "webhook_delivery"):
+            if before[consent_type] != after[consent_type]:
+                services.consent.record(
+                    account.id,
+                    consent_type,
+                    granted=after[consent_type],
+                    profile_id=profile_id,
+                )
     except ValidationError as exc:
         return _render_dossier(
             request,

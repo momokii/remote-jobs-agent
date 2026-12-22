@@ -28,6 +28,12 @@
   <div class="stack">
     <section class="panel" id="identity">
       <h2>{{ t('profiles.section.identity') }}</h2>
+      <form method="post" action="/profiles/{{ profile.id }}/rename" class="cluster mb-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="profile_name">{{ t('profiles.field.name') }}</label>
+        <input id="profile_name" name="name" type="text" required maxlength="80" value="{{ profile.name }}">
+        <button type="submit" class="btn-secondary btn-small">{{ t('profiles.rename.submit') }}</button>
+      </form>
       <form method="post" action="/profiles/{{ profile.id }}/identity" class="form-grid">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="field">
@@ -143,6 +149,9 @@
             <input id="employment_type" name="employment_type" type="text" value="{{ criteria_form.employment_type }}">
           </div>
         </fieldset>
+        <div class="criteria-advanced">
+        <details class="details-panel"{% if error_section == 'criteria' %} open{% endif %}>
+          <summary>{{ t('profiles.criteria.advanced') }}</summary>
         <fieldset class="criteria-group">
           <legend>{{ t('profiles.criteria.group.exclude') }}</legend>
           <p class="criteria-support">{{ t('profiles.criteria.group.exclude_help') }}</p>
@@ -167,6 +176,8 @@
             <label for="exclude_agencies">{{ t('profiles.field.exclude_agencies') }}</label>
           </div>
         </fieldset>
+        </details>
+        </div>
         <div class="form-actions full">
           <button type="submit">{{ t('common.save_changes') }}</button>
           <a class="btn btn-secondary" href="/profiles/{{ profile.id }}/criteria/export">{{ t('profiles.export_criteria') }}</a>

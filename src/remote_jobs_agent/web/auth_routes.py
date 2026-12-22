@@ -558,6 +558,29 @@ def accounts_invite_revoke(
     return redirect(redirect_with_notice("/accounts", "auth.invite.revoked"))
 
 
+@router.post("/accounts/{account_id}/enable", response_class=HTMLResponse)
+def accounts_enable(
+    request: Request,
+    account_id: str,
+    csrf_token: str = Form(""),
+    account: Account = Depends(require_owner),
+) -> Response:
+    validate_session_csrf(request, csrf_token)
+    services = request.app.state.services
+    try:
+        services.accounts.enable_account(actor=account, account_id=account_id)
+    except NotFoundError:
+        raise
+    except (ValidationError, ConflictError, ForbiddenError) as exc:
+        return render_template(
+            request,
+            "auth/accounts.html",
+            _accounts_context(request, services, account, errors=error_messages(exc)),
+            status_code=400,
+        )
+    return redirect(redirect_with_notice("/accounts", "auth.account.saved"))
+
+
 @router.post("/accounts/{account_id}/disable", response_class=HTMLResponse)
 def accounts_disable(
     request: Request,

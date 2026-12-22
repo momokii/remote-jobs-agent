@@ -45,6 +45,7 @@
 
   <section class="panel">
     <h2>{{ t('privacy.consent.title') }}</h2>
+    <p class="muted small-note">{{ t('privacy.consent.version', version=consent_version) }}</p>
     <div class="table-wrap">
       <table>
         <thead>
@@ -82,6 +83,40 @@
         </tbody>
       </table>
     </div>
+  </section>
+
+  <section class="panel">
+    <details class="details-panel">
+      <summary>{{ t('privacy.consent.history') }}</summary>
+      {% if consent_history %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ t('tracker.timestamp') }}</th>
+              <th>{{ t('privacy.consent.type') }}</th>
+              <th>{{ t('common.status') }}</th>
+              <th>{{ t('privacy.consent.version_label') }}</th>
+              <th>{{ t('profiles.title') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for event in consent_history %}
+            <tr>
+              <td><time datetime="{{ event.event_at }}" data-intl-datetime="medium">{{ event.event_at }}</time></td>
+              <td>{{ t('privacy.consent.' ~ event.consent_type) }}</td>
+              <td>{% if event.granted %}<span class="tag tag-primary">{{ t('privacy.consent.granted') }}</span>{% else %}<span class="tag">{{ t('privacy.consent.revoked') }}</span>{% endif %}</td>
+              <td class="mono">{{ event.version }}</td>
+              <td>{{ event.profile_name or '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted">{{ t('privacy.consent.history_empty') }}</p>
+      {% endif %}
+    </details>
   </section>
 
   <section class="panel">

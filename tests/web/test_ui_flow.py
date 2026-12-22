@@ -343,3 +343,90 @@ def test_inbox_preserves_filters_across_evidence_and_status(logged_in) -> None:
     assert "per_page=20" in location
     assert "page=1" in location
     assert f"job={job_id}" in location
+
+
+def test_rename_consent_history_delivery_prefill_and_digest_legend(logged_in) -> None:
+    env = logged_in
+    client = env.client
+    page = client.get("/profiles/new")
+    token = csrf_from(page.text)
+    created = client.post(
+        "/profiles",
+        data={"name": "Old Name", "criteria_json": "", "consent": "1", "csrf_token": token},
+        follow_redirects=False,
+    )
+    assert created.status_code == 303
+    profile_id = created.headers["location"].split("/")[-1].split("?")[0]
+    dossier = client.get(f"/profiles/{profile_id}")
+    token = csrf_from(dossier.text)
+    renamed = client.post(
+        f"/profiles/{profile_id}/rename",
+        data={"name": "New Name", "csrf_token": token},
+        follow_redirects=False,
+    )
+    assert renamed.status_code == 303
+    assert "New Name" in client.get(f"/profiles/{profile_id}").text
+    privacy = client.get("/settings/data-privacy")
+    assert "Consent version:" in privacy.text
+    assert "Consent history" in privacy.text
+    assert "New Name" in privacy.text  # profile_storage grant recorded with profile name
+
+    # Delivery settings prefill non-secret fields; invalid submit preserves them.
+    env.services.delivery.configure_channel(
+        env.owner.id,
+        "email",
+        {
+            "host": "smtp.example.test",
+            "port": 587,
+            "username": "user",
+            "password": "email-secret-password",
+            "from_address": "sender@example.test",
+            "to_address": "user@example.test",
+            "security": "starttls",
+        },
+        enabled=True,
+    )
+    settings = client.get("/settings/delivery")
+    assert 'value="smtp.example.test"' in settings.text
+    assert 'value="user@example.test"' in settings.text
+    assert "email-secret-password" not in settings.text
+    assert "Disabled" in settings.text or "Enabled" in settings.text
+    token = csrf_from(settings.text)
+    invalid = client.post(
+        "/settings/delivery/email",
+        data={
+            "host": "smtp.keepme.test",
+            "port": "not-a-port",
+            "security": "starttls",
+            "username": "keepuser",
+            "password": "",
+            "from_address": "sender@example.test",
+            "to_address": "user@example.test",
+            "csrf_token": token,
+        },
+    )
+    assert invalid.status_code == 400
+    assert 'value="smtp.keepme.test"' in invalid.text
+    assert 'value="keepuser"' in invalid.text
+    assert "email-secret-password" not in invalid.text
+
+    # Digest detail exposes run link and localized badge legend.
+    env.services.scan.adapters = {
+        "freehire": FreehireSource(fixture_path=FIXTURES / "freehire_search_ok.json"),
+        "zeroghostjobs": ZeroghostjobsSource(fixture_path=FIXTURES / "zeroghostjobs_jobs.json"),
+    }
+    token = csrf_from(client.get(f"/profiles/{profile_id}").text)
+    scan = client.post(
+        f"/profiles/{profile_id}/scan",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert scan.status_code == 303
+    run_url = scan.headers["location"].split("?")[0]
+    digests = client.get(f"/profiles/{profile_id}/digests")
+    assert run_url in digests.text
+    digest_link = re.search(rf"/profiles/{profile_id}/digests/([a-f0-9-]+)", digests.text)
+    assert digest_link is not None
+    detail = client.get(digest_link.group(0))
+    assert "/runs/" in detail.text
+    assert "What the badges mean" in detail.text or "No jobs" in detail.text

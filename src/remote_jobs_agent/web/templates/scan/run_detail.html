@@ -29,7 +29,7 @@
   <ul>{% for warning in run.warnings %}{% set winfo = warning_info(warning) %}<li>{% if winfo.key %}{{ t(winfo.key) }}{% else %}{{ winfo.raw }}{% endif %}</li>{% endfor %}</ul>
   {% endif %}
   {% if run.error_code %}
-  <p class="warning-box">{{ t('scan.error') }}: <span class="mono">{{ run.error_code }}</span></p>
+  <p class="warning-box">{{ t('scan.error') }}: {% set ecode = error_code_info(run.error_code) %}{% if ecode.key %}{{ t(ecode.key) }} <code class="flag-code">{{ ecode.raw }}</code>{% else %}<span class="mono">{{ ecode.raw }}</span>{% endif %}</p>
   {% endif %}
 </section>
 
@@ -105,7 +105,7 @@
             {% else %}—{% endif %}
           </td>
           <td>{% set ns = namespace(items=[]) %}{% for w in f.warnings %}{% set wi = warning_info(w) %}{% set _ = ns.items.append(t(wi.key) if wi.key else wi.raw) %}{% endfor %}{{ ns.items | join('; ') or t('common.none') }}</td>
-          <td>{{ f.error_code or t('common.none') }}</td>
+          <td>{% if f.error_code %}{% set fecode = error_code_info(f.error_code) %}{% if fecode.key %}{{ t(fecode.key) }} <code class="flag-code">{{ fecode.raw }}</code>{% else %}<span class="mono">{{ fecode.raw }}</span>{% endif %}{% else %}{{ t('common.none') }}{% endif %}</td>
           <td><time datetime="{{ f.fetched_at }}" data-intl-datetime="short">{{ f.fetched_at }}</time></td>
         </tr>
         {% endfor %}

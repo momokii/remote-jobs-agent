@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, Response
 
 from remote_jobs_agent.errors import AppError, ValidationError, error_messages
+from remote_jobs_agent.models import Flag
 from remote_jobs_agent.services.accounts import Account
 from remote_jobs_agent.services.delivery import DeliveryError
 from remote_jobs_agent.web.auth_routes import get_current_account, validate_session_csrf
@@ -49,18 +50,34 @@ def digest_detail(
     services = request.app.state.services
     profile = services.profiles.get_profile(account.id, profile_id)
     digest = services.delivery.get_digest(account.id, profile_id, digest_id)
+    legend_flags = [flag.value for flag in Flag if flag.value in digest.content_text]
     return render_template(
         request,
         "delivery/digest_detail.html",
-        {"profile": profile, "digest": digest},
+        {"profile": profile, "digest": digest, "legend_flags": legend_flags},
     )
 
 
-def _delivery_context(request: Request, account: Account, errors: list[str] | None = None) -> dict:
+def _delivery_context(
+    request: Request,
+    account: Account,
+    errors: list[str] | None = None,
+    *,
+    email_form: dict | None = None,
+    webhook_form: dict | None = None,
+) -> dict:
     services = request.app.state.services
+    email_config = services.delivery.get_channel_public_config(account.id, "email")
+    webhook_config = services.delivery.get_channel_public_config(account.id, "webhook")
+    if email_form is not None:
+        email_config = {**email_config, **email_form}
+    if webhook_form is not None:
+        webhook_config = {**webhook_config, **webhook_form}
     return {
         "email_status": services.delivery.get_channel_status(account.id, "email"),
         "webhook_status": services.delivery.get_channel_status(account.id, "webhook"),
+        "email_config": email_config,
+        "webhook_config": webhook_config,
         "errors": errors or [],
     }
 
@@ -105,7 +122,20 @@ async def configure_email_channel(
         return render_template(
             request,
             "delivery/delivery_settings.html",
-            _delivery_context(request, account, errors=error_messages(exc)),
+            _delivery_context(
+                request,
+                account,
+                errors=error_messages(exc),
+                email_form={
+                    "host": str(form.get("host", "")),
+                    "port": str(form.get("port", "587")),
+                    "username": str(form.get("username", "")),
+                    "from_address": str(form.get("from_address", "")),
+                    "to_address": str(form.get("to_address", "")),
+                    "security": str(form.get("security", "starttls")),
+                    "enabled": form.get("enabled") is not None,
+                },
+            ),
             status_code=400,
         )
     return redirect(redirect_with_notice("/settings/delivery", "delivery.saved"))
@@ -132,7 +162,15 @@ async def configure_webhook_channel(
         return render_template(
             request,
             "delivery/delivery_settings.html",
-            _delivery_context(request, account, errors=error_messages(exc)),
+            _delivery_context(
+                request,
+                account,
+                errors=error_messages(exc),
+                webhook_form={
+                    "url": str(form.get("url", "")),
+                    "enabled": form.get("enabled") is not None,
+                },
+            ),
             status_code=400,
         )
     return redirect(redirect_with_notice("/settings/delivery", "delivery.saved"))

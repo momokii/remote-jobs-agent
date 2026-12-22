@@ -16,6 +16,7 @@ from remote_jobs_agent.errors import (
 from remote_jobs_agent.services.accounts import Account
 from remote_jobs_agent.services.privacy import (
     CONSENT_TYPES,
+    CONSENT_VERSION,
     DEFAULT_RETENTION,
     RETENTION_BOUNDS,
     get_data_inventory,
@@ -37,6 +38,8 @@ def _privacy_context(
     context = {
         "inventory": get_data_inventory(),
         "consent_status": services.consent.status(account.id),
+        "consent_version": CONSENT_VERSION,
+        "consent_history": services.consent.history(account.id),
         "consent_types": [
             item for item in CONSENT_TYPES if item not in {"terms", "profile_storage"}
         ],

@@ -4,12 +4,13 @@
 <div class="page-header">
   <div>
     <h1>{{ t('delivery.digest.title') }} · {{ profile.name }}</h1>
-    <p><a href="/profiles/{{ profile.id }}/digests">{{ t('delivery.digests.title') }}</a></p>
+    <p><a href="/profiles/{{ profile.id }}/digests">{{ t('delivery.digests.title') }}</a> · <a href="/runs/{{ digest.run_id }}">{{ t('scan.run_detail') }}</a></p>
   </div>
 </div>
 <section class="panel small-note">
   <strong>{{ t('delivery.clarity.title') }}</strong>
   <p class="muted">{{ t('delivery.clarity.body') }}</p>
 </section>
+{% include "partials/flag_legend.html" %}
 <pre class="draft-content">{{ digest.content_text }}</pre>
 {% endblock %}

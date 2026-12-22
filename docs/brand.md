@@ -28,9 +28,10 @@ on their fills **> 15:1**. Shape + text carry meaning, never color alone.
 | `src/remote_jobs_agent/web/static/img/favicon-32.png` | PNG tab fallback | 32×32 RGBA; declared `sizes="32x32"` |
 | `src/remote_jobs_agent/web/static/img/apple-touch-icon.png` | iOS/touch home icon | 180×180 opaque full-bleed ink RGB for system rounded masking |
 
-The wordmark stays HTML text (`remote-jobs-agent`) in the app's display face
-(`Bricolage Grotesque` with `IBM Plex Sans`/system fallback) beside the mark so
-it stays selectable, translatable, and crisp at every width. The mark image is
+The wordmark stays HTML text (`remote-jobs-agent`) in the app's display token
+stack (`Bricolage Grotesque`, `IBM Plex Sans`, then intentional system UI
+fallback; font binaries are not bundled in V1) beside the mark so it stays
+selectable, translatable, and crisp at every width. The mark image is
 decorative (`alt=""`) because the adjacent wordmark supplies the link's
 accessible name.
 

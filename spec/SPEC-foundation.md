@@ -29,7 +29,7 @@ Menyediakan pondasi aplikasi web lokal yang aman dan konsisten untuk semua modul
 
 - Python 3.12, `uv`, runtime stdlib-first.
 - Dependency runtime baru yang dibenarkan: `fastapi`, `uvicorn`, `jinja2`, `python-multipart`, `argon2-cffi` (identity), `cryptography` (vault). Foundation hanya membutuhkan `fastapi`, `uvicorn`, `jinja2`; modul lain menambah sesuai spec-nya. Test: `pytest`, `ruff`, `httpx` (untuk TestClient; dev dependency).
-- Tidak ada Node build step/CDN eksternal; HTMX dan font di-host lokal di `static/`.
+- Tidak ada Node build step/CDN eksternal; HTMX/aset lokal di-host di `static/`. Font memakai token stack dengan fallback sistem (V1 tidak membundel file woff2; tidak ada CDN).
 - SQLite via stdlib `sqlite3`; migration berupa file SQL bernomor.
 
 ---
@@ -79,7 +79,7 @@ src/remote_jobs_agent/
       css/app.css
       js/app.js
       vendor/htmx.min.js      # disimpan lokal (tanpa CDN)
-      fonts/                  # self-host woff2 (Bricolage Grotesque, IBM Plex Sans/Mono)
+      img/                    # logo/favicon Waypoint (V1 tidak membundel file font; fallback sistem)
     i18n/
       en.json
       id.json
@@ -293,4 +293,4 @@ def healthz(request: Request) -> JSONResponse:
 
 ## 11. Open Questions
 
-- **Tidak ada pertanyaan blocking.** Asumsi yang diverifikasi saat implementasi: ketersediaan/ lisensi woff2 self-host untuk Bricolage Grotesque + IBM Plex Sans/Mono; versi minimum FastAPI/Uvicorn yang cocok dengan dependency lock; detail deployment reverse proxy TLS (Phase 5) bila dipakai non-loopback.
+- **Tidak ada pertanyaan blocking.** Asumsi yang diverifikasi saat implementasi: V1 memakai token stack + fallback sistem tanpa file woff2 (opsional self-host berlisensi di masa depan); versi minimum FastAPI/Uvicorn yang cocok dengan dependency lock; detail deployment reverse proxy TLS (Phase 5) bila dipakai non-loopback.

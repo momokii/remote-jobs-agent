@@ -82,8 +82,8 @@ secara terpisah dan aman; jangan menaruhnya di folder yang sama dengan arsip yan
 
 - Di deployment systemd, stdout/stderr aplikasi masuk ke **journald** dan dirotasi oleh
   journald (`journalctl --vacuum-time=...` sesuai kebijakan host). Tidak ada file
-  `data/logs/*.log` yang dibuat oleh aplikasi saat ini; entri Data Inventory untuk log
-  merepresentasikan lokasi log lokal bila file logging diaktifkan.
+  `data/logs/*.log` yang dibuat oleh aplikasi; Data Inventory mencatat lokasi
+  `journald (systemd) / stderr` (tidak dapat dihapus dari aplikasi; kelola lewat journald).
 - Log aplikasi sudah melewati filter redaksi (`install_log_redaction`) sehingga password,
   token, secret, API key, dan field sensitif lain disamarkan. Jangan pernah menambah log
   request body, query string penuh, header auth/cookie, prompt LLM, atau payload email/webhook.
@@ -91,9 +91,8 @@ secara terpisah dan aman; jangan menaruhnya di folder yang sama dengan arsip yan
   `security_events` sesuai `security_log_days`, cache, session, digest/outbox, dan job yang tidak
   direferensikan. Rotasi file log aplikasi (`RotatingFileHandler`) belum diimplementasikan; jika
   membutuhkan file log lokal, tambahkan handler dengan rotasi dan sesuaikan Data Inventory.
-- Status rotasi file log adalah gap operasional yang diketahui (lihat
-  `docs/research/remaining-gaps-2026-12-21.md`); journald sudah menjadi mekanisme rotasi pada
-  deployment ini.
+- Rotasi log pada deployment ini adalah tanggung jawab journald (bukan file handler aplikasi);
+  kebijakan retensi `data/` dan `security_events` tetap diatur lewat Data & Privacy.
 
 ## 4. SMTP / webhook / LLM
 

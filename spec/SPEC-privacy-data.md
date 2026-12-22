@@ -118,7 +118,7 @@ def get_data_inventory(account_id: str) -> list[DataScopeView]: ...
   7. `review_tracker` — `profile_job_state`, `draft_packets`, `tracker_events`: status/unread, draft terenkripsi, tracker append-only; retensi sampai profile/akun dihapus; export drafts/tracker/state.
   8. `scheduler_delivery` — `schedule_state`, `scheduler_locks`, `delivery_channels`, `digests`, `delivery_outbox`: jadwal, config channel terenkripsi, digest, outbox terenkripsi; retensi `digest_days`/`delivery_outbox_days` (locks stale dibersihkan); export digest/schedule/status channel (bukan secret).
   9. `privacy` — `consent_records`, `retention_settings`: consent audit, retensi; exportable; retensi sampai akun dihapus.
-  10. `logs` — file log aplikasi: metadata error/security tanpa PII/secret; retensi rotasi/`security_log_days`; tidak diekspor.
+  10. `logs` — log aplikasi via **journald (systemd) / stderr** (deployment lokal; tidak ada file log aplikasi default): metadata error/security tanpa PII/secret; retensi dirotasi journald / `security_log_days`; tidak diekspor dan tidak dihapus dari aplikasi.
 - **Completeness test:** test mengintrospect semua tabel di `sqlite_master` (setelah semua migrasi) dan memastikan setiap tabel ada di `storage` minimal satu `DataScope`; file dirs/data dirs juga terdaftar; gagal jika ada tabel tak terdaftar.
 - `DataScopeView` menyertakan `id/title/description/storage/retention` (localized via i18n) + apakah tersedia export/delete; UI menampilkan tabel lengkap dengan link ke pengaturan terkait.
 - Tidak ada PII/secret di `DataScope` deskripsi/contoh; ini hanya metadata.
@@ -205,7 +205,7 @@ class RetentionService:
   - Jangan pernah log request body/form, query string penuh (cukup path tanpa query), header auth/cookie, prompt/response LLM, payload email/webhook, ciphertext/plaintext vault.
   - Error handler 500 generic; exception trace hanya ke log internal tanpa request body/PII; filter berlaku juga untuk exception message (mis. error validation tidak memuat secret).
 - Test `caplog`/handler: memicu login gagal, upload/profile, LLM call mock, delivery config/secret, vault error; assert password/token/secret/answer bank/CV/email/phone tidak muncul di output log; log tetap punya error code/context non-PII.
-- Tidak ada telemetry/analytics/remote logging default; kamus/log lokal saja; rotasi log file (mis. `RotatingFileHandler` 5 MiB × 3) dikonfigurasi foundation/privacy.
+- Tidak ada telemetry/analytics/remote logging default; kamus/log lokal saja. Deployment systemd memakai **journald** untuk stdout/stderr (rotasi oleh journald); file handler `RotatingFileHandler` tidak digunakan di V1 agar Data Inventory jujur. Jika file log lokal ditambahkan nanti, sesuaikan inventory/retensi dan pasang rotasi.
 
 ### 6.7 Routes `web/privacy_routes.py`
 

@@ -143,3 +143,11 @@ Research: `docs/research/e2e-ui-ux-gap-audit-2026-12-21.md`.
 - [x] Fix operations restore secret placement + `.gitignore` env defense (N5)
 - [x] Scan busy live-region/button label feedback (N6); evidence salary/caveats/date/provenance residual (R1)
 - [x] Focus rules for filters/job detail, retention min bounds + translated validation keys (N10/N11/N14)
+
+## Final P2 polish (2026-12-21 DONE)
+
+- [x] Mobile header unsticks <640px; nav/pagination/flow links 44px targets; anchor scroll margins
+- [x] Dossier advanced exclusions in `<details>`; profile rename route/form; enable disabled members
+- [x] Delivery settings prefill non-secret fields + preserve on error; Enabled/Disabled labels
+- [x] Digest run links + page-level flag legend; consent grant/withdraw audit history UI
+- [x] Scan error-code translations; system-font stack documented honestly; journald-only log inventory

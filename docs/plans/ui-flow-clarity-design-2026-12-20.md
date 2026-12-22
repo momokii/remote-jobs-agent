@@ -25,9 +25,10 @@ app did.
 - **Ochre** `#A76B2B` — caution badges and the badge-legend edge.
 - **Madder** `#8E3B46` — destructive actions only.
 
-Typography stays as established: **Bricolage Grotesque** for display/headings,
-**IBM Plex Sans** for body, **IBM Plex Mono** for raw flag codes and IDs. No
-new fonts or CDN assets.
+Typography uses the established token stack: **Bricolage Grotesque** display,
+**IBM Plex Sans** body, **IBM Plex Mono** for raw flag codes and IDs, with the
+intentional system UI/monospace fallback because V1 does not bundle font
+binaries. No new fonts or CDN assets.
 
 ## Layout concept
 

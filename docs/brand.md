@@ -27,6 +27,8 @@ on their fills **> 15:1**. Shape + text carry meaning, never color alone.
 | `src/remote_jobs_agent/web/static/img/favicon.ico` | Browser tab fallback | Multi-size 16/32/48/64 ICO; declared with real `sizes="16x16 32x32 48x48 64x64"` |
 | `src/remote_jobs_agent/web/static/img/favicon-32.png` | PNG tab fallback | 32×32 RGBA; declared `sizes="32x32"` |
 | `src/remote_jobs_agent/web/static/img/apple-touch-icon.png` | iOS/touch home icon | 180×180 opaque full-bleed ink RGB for system rounded masking |
+| `src/remote_jobs_agent/web/static/img/icon-192.png`, `icon-512.png` | PWA manifest icons | Full-bleed ink RGB; content inside maskable safe circle (`any maskable`) |
+| `src/remote_jobs_agent/web/static/manifest.webmanifest` | Optional PWA manifest | `display: standalone`, start `/`, theme colors from tokens; no service worker/offline promise |
 
 The wordmark stays HTML text (`remote-jobs-agent`) in the app's display token
 stack (`Bricolage Grotesque`, `IBM Plex Sans`, then intentional system UI
@@ -50,10 +52,10 @@ accessible name.
 - `web/headers.py`: existing CSP `img-src 'self' data:` allows the self-hosted
   assets; no CDN, inline SVG, or inline style/script is used.
 - Root compatibility routes (`/favicon.ico`, `/favicon.svg`, `/favicon-32.png`,
-  `/apple-touch-icon.png`) serve the same files for browsers/tools that request
-  the conventional root paths; they are public and exempt from the security
-  middleware's `no-store` default (`PUBLIC_ICON_PATHS` in `web/headers.py`) so
-  caches can use validators. CSP stays `img-src 'self' data:`.
+  `/apple-touch-icon.png`) and `/manifest.webmanifest` serve the same files for
+  browsers/tools that request conventional root paths; they are public and exempt
+  from the security middleware's `no-store` default (`PUBLIC_ICON_PATHS` in
+  `web/headers.py`) so caches can use validators. CSP stays `img-src 'self' data:`.
 - Applies to every page built from `base.html`, including first-run
   `/setup` and `/login`; `/` handles the signed-in vs first-run redirect.
 

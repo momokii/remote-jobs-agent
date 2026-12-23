@@ -151,3 +151,10 @@ Research: `docs/research/e2e-ui-ux-gap-audit-2026-12-21.md`.
 - [x] Delivery settings prefill non-secret fields + preserve on error; Enabled/Disabled labels
 - [x] Digest run links + page-level flag legend; consent grant/withdraw audit history UI
 - [x] Scan error-code translations; system-font stack documented honestly; journald-only log inventory
+
+## Final verification close-out (2026-12-23)
+
+- [x] Real Chromium + axe-core audit (desktop/mobile): 0 violations after contrast fix; evidence recorded `docs/audits/browser-ui-audit-2026-12-23.md`
+- [x] Local TLS transport smoke script (`scripts/live_transport_smoke.py`): SMTP STARTTLS + HTTPS webhook HMAC pass
+- [x] Forwarded-HTTPS cookie/HSTS integration test (`X-Forwarded-Proto` + `RJA_COOKIE_SECURE`)
+- [x] Optional PWA manifest + 192/512 full-bleed maskable icons + tests

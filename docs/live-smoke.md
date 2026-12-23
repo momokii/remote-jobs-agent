@@ -74,3 +74,26 @@ bind without TLS/reverse proxy and `RJA_COOKIE_SECURE=true`.
   roles, and Greenhouse `age_days` may reflect `updated_at`. Verify every listing at the ATS.
 - **Not verified by smoke tests:** liveness, remote eligibility, salary, and application form
   fields. A 200 response is not proof that a listing is still open.
+
+## Local TLS transport smoke (offline, opt-in)
+
+Verifies the **default** SMTP STARTTLS (`smtplib`) and HTTPS webhook transports
+end-to-end against local TLS sinks (self-signed cert trusted via `SSL_CERT_FILE`,
+local resolver stub only for webhook validation, `RJA_ALLOW_PRIVATE_SMTP=1` only
+for the local SMTP test). No external network or credentials required:
+
+```bash
+uv run python scripts/live_transport_smoke.py
+```
+
+Expected output ends with `live_transport_smoke: PASS`. Never use the resolver
+stub or `RJA_ALLOW_PRIVATE_SMTP` in production; see `docs/operations.md` for the
+real SMTP/webhook configuration and guardrails.
+
+## Browser + axe audit (optional, local fixtures)
+
+The UI was audited in real headless Chromium with Playwright + axe-core against a
+fixture-backed local instance (1440×960 and 390×844): dashboard, inbox, evidence,
+dossier, privacy, delivery. Results and fixes are recorded in
+`docs/audits/browser-ui-audit-2026-12-23.md`; run again manually after UI changes
+with the local Playwright/axe installation. Default CI stays offline/TestClient.

@@ -14,7 +14,13 @@ CSP_HEADER = (
     "form-action 'self'"
 )
 MAX_BODY_BYTES = 6 * 1024 * 1024
-PUBLIC_ICON_PATHS = {"/favicon.ico", "/favicon.svg", "/favicon-32.png", "/apple-touch-icon.png"}
+PUBLIC_ICON_PATHS = {
+    "/favicon.ico",
+    "/favicon.svg",
+    "/favicon-32.png",
+    "/apple-touch-icon.png",
+    "/manifest.webmanifest",
+}
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):

@@ -441,6 +441,7 @@ def test_static_error_messages_have_bilingual_catalog_entries() -> None:
 
 
 def test_brand_logo_assets_favicon_and_header_lockup(app_env) -> None:
+    import json
     import re
     import struct
     import xml.etree.ElementTree as ET
@@ -463,6 +464,7 @@ def test_brand_logo_assets_favicon_and_header_lockup(app_env) -> None:
         in html
     )
     assert '<link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png?v=1">' in html
+    assert '<link rel="manifest" href="/manifest.webmanifest?v=1">' in html
     assert 'sizes="any">' not in html.replace('type="image/svg+xml" sizes="any">', "")
     brand_match = re.search(
         r'<a class="brand" href="([^"]+)">\s*<img class="brand-mark"[^>]*>\s*'
@@ -512,6 +514,22 @@ def test_brand_logo_assets_favicon_and_header_lockup(app_env) -> None:
     width, height = struct.unpack(">II", touch[16:24])
     assert (width, height) == (180, 180)
     assert touch[25] == 2  # RGB (no alpha): opaque full-bleed for iOS masking
+
+    manifest_response = app_env.client.get("/manifest.webmanifest")
+    assert manifest_response.status_code == 200
+    assert manifest_response.headers["content-type"].startswith("application/manifest+json")
+    manifest = json.loads(manifest_response.text)
+    assert manifest["start_url"] == "/" and manifest["display"] == "standalone"
+    assert {icon["sizes"] for icon in manifest["icons"]} == {"192x192", "512x512"}
+    for icon in manifest["icons"]:
+        icon_resp = app_env.client.get(icon["src"])
+        assert icon_resp.status_code == 200
+        assert icon_resp.headers["content-type"] == "image/png"
+    for size in (192, 512):
+        data = (base / f"icon-{size}.png").read_bytes()
+        assert data[:8] == b"\x89PNG\r\n\x1a\n"
+        width, height = struct.unpack(">II", data[16:24])
+        assert (width, height) == (size, size) and data[25] == 2
 
     for path, expected_type in (
         ("/static/img/logo-mark.svg", "image/svg+xml"),
@@ -620,3 +638,15 @@ def test_dynamic_validation_messages_have_catalog_entries() -> None:
         catalog = json.loads((package / "web" / "i18n" / f"{lang}.json").read_text())
         for key in required:
             assert key in catalog, (lang, key)
+
+
+def test_forwarded_https_sets_secure_cookies_and_hsts(app_env) -> None:
+    client = app_env.client
+    forwarded = client.get("/setup", headers={"X-Forwarded-Proto": "https"})
+    assert forwarded.status_code == 200
+    assert "secure" in forwarded.headers["set-cookie"].lower()
+    assert "strict-transport-security" in forwarded.headers
+    assert "max-age=31536000" in forwarded.headers["strict-transport-security"]
+    plain = client.get("/setup")
+    assert "secure" not in plain.headers["set-cookie"].lower()
+    assert "strict-transport-security" not in plain.headers

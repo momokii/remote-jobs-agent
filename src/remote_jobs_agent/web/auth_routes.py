@@ -62,15 +62,22 @@ def _check_origin(request: Request) -> None:
         raise ForbiddenError("invalid origin")
 
 
-def _set_preauth_cookie(response: Response, request: Request, token: str) -> None:
+def _is_secure_request(request: Request) -> bool:
     settings = request.app.state.services.settings
+    if settings.cookie_secure or request.url.scheme == "https":
+        return True
+    forwarded = request.headers.get("x-forwarded-proto", "")
+    return forwarded.split(",")[0].strip().lower() == "https"
+
+
+def _set_preauth_cookie(response: Response, request: Request, token: str) -> None:
     response.set_cookie(
         key=PREAUTH_COOKIE,
         value=token,
         max_age=int(PREAUTH_TTL.total_seconds()),
         httponly=True,
         samesite="lax",
-        secure=settings.cookie_secure or request.url.scheme == "https",
+        secure=_is_secure_request(request),
         path="/",
     )
 
@@ -80,14 +87,13 @@ def _clear_preauth_cookie(response: Response) -> None:
 
 
 def _set_session_cookie(response: Response, request: Request, created: SessionCreated) -> None:
-    settings = request.app.state.services.settings
     response.set_cookie(
         key=SESSION_COOKIE,
         value=created.token,
         max_age=int(SESSION_ABSOLUTE_TTL.total_seconds()),
         httponly=True,
         samesite="lax",
-        secure=settings.cookie_secure or request.url.scheme == "https",
+        secure=_is_secure_request(request),
         path="/",
     )
 
@@ -435,7 +441,7 @@ def account_profile_submit(
         max_age=365 * 24 * 3600,
         httponly=False,
         samesite="lax",
-        secure=services.settings.cookie_secure or request.url.scheme == "https",
+        secure=_is_secure_request(request),
         path="/",
     )
     return response

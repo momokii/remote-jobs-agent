@@ -218,6 +218,12 @@ def create_app(settings: Settings | None = None, *, services: Services | None = 
     def apple_touch_icon() -> FileResponse:
         return FileResponse(IMAGE_DIR / "apple-touch-icon.png", media_type="image/png")
 
+    @app.get("/manifest.webmanifest", include_in_schema=False)
+    def web_manifest() -> FileResponse:
+        return FileResponse(
+            STATIC_DIR / "manifest.webmanifest", media_type="application/manifest+json"
+        )
+
     @app.exception_handler(RedirectToLogin)
     async def redirect_login_handler(request: Request, exc: RedirectToLogin) -> RedirectResponse:
         if not request.app.state.services.accounts.has_any_account():

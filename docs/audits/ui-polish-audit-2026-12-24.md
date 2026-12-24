@@ -119,30 +119,35 @@ still manual.
 
 ## Follow-up hardening (2026-12-24, commits `c1595d4`, `8e98462`, `831e5aa`, `f9741a3`, `2b2a2d0`)
 
-- **Strict ISO membership:** embedded ISO 3166-1 alpha-2 (249) and ISO 4217
-  (181) sets; criteria v1/v2 and source query validation reject non-members
-  (`ZZ`, `ZZZ`) while accepting valid non-shortlist codes (`AQ`, `CHF`).
+- **Strict ISO membership:** embedded ISO 3166-1 alpha-2 (249) and current ISO
+  4217 List One codes from SIX Group (164 salary/currency codes; withdrawn old
+  codes and non-currency metal/accounting/test/no-currency codes excluded;
+  `ZWG`/`XCG` included); criteria v1/v2, criteria import and source query
+  validation reject non-members (`ZZ`, `ZZZ`) while accepting valid
+  non-shortlist codes (`AQ`, `CHF`). Import errors are localized and linked.
 - **Preference controls:** all 10 regions and 5 excluded source types render as
   localized checkbox groups; `preferences-summary` check-answers card shows
-  saved values with Change links; hash targets inside closed `<details>` open
-  and receive focus via `openDetailsForHash()`.
-- **Server-side delete confirmation:** `/profiles/{id}/delete` requires typed
-  `DELETE`; mismatch returns 400 with linked `#delete_confirm` field error and
-  preserved value; exact match deletes. No `data-confirm` JS-only guard remains
-  on the profile delete form.
+  saved values with uniquely labelled Change links (`aria-label`); focusable
+  targets (including `tabindex="-1"` group wrappers) open closed `<details>` and
+  receive focus via `openDetailsForHash()`.
+- **Server-side delete confirmation:** `/profiles/{id}/delete` requires exact
+  typed `DELETE` (whitespace variants rejected); mismatch returns 400 with
+  linked `#delete_confirm` field error and preserved value; exact match deletes.
+  No `data-confirm` JS-only guard remains on the profile delete form.
 - **Safe error responses:** `safe_error_detail()` only passes catalog keys to
-  error templates/JSON; raw unknown exception detail is omitted; error pages
-  resolve cookie/account/Accept-Language locale. 404 page no longer echoes raw
-  “Not Found”; known keys still localize (EN/ID tested).
+  error templates/JSON; raw unknown exception detail is omitted; HTML and JSON
+  messages are localized using cookie/account/Accept-Language locale. 404 page
+  no longer echoes raw “Not Found”; known keys still localize (EN/ID tested).
 
 Verification at this follow-up (fresh):
 
 - `uv run ruff check .` → All checks passed
-- `uv run pytest -o addopts=""` → **205 passed, 2 skipped**
+- `uv run pytest -o addopts=""` → **206 passed, 2 skipped**
 - Follow-up browser check (headless Chromium, synthetic fixture):
   - `dossier_followup`: summary present, 10 regions, 5 sources, delete confirm
     field present, salary details closed; summary `#salary_min` link opens
-    details and focuses `salary_min`; axe 0.
+    details and focuses `salary_min`; summary `#regions` link focuses the
+    region group; axe 0.
   - Delete mismatch: summary `#delete_confirm`, inline error, `aria-describedby`,
     value “delete”, focus `delete_confirm`; axe 0.
   - 404 page: status 404, generic page copy, raw “Not Found” absent; axe 0.

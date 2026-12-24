@@ -6,7 +6,7 @@
     <h1>{{ t('review.inbox.title') }} · {{ profile.name }}</h1>
     <p><a href="/profiles/{{ profile.id }}">{{ t('profiles.dossier.title') }}</a> · <a href="/profiles/{{ profile.id }}/tracker">{{ t('tracker.title') }}</a> · <a href="/profiles/{{ profile.id }}/digests">{{ t('delivery.digests.title') }}</a></p>
   </div>
-  <form class="inline-form" method="post" action="/profiles/{{ profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
+  <form class="inline-form" method="post" novalidate action="/profiles/{{ profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <button type="submit">{{ t('scan.now') }}</button>
   </form>
@@ -87,7 +87,7 @@
     <li>{{ t('flow.step.scan.hint') }}</li>
     <li>{{ t('flow.step.triage.hint') }}</li>
   </ol>
-  <form method="post" action="/profiles/{{ profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
+  <form method="post" novalidate action="/profiles/{{ profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <button type="submit">{{ t('scan.now') }}</button>
   </form>
@@ -102,7 +102,7 @@
   <p>{{ t('review.no_matches.body') }}</p>
   <div class="cluster">
     <a class="btn btn-secondary" href="/profiles/{{ profile.id }}#criteria">{{ t('review.no_matches.adjust') }}</a>
-    <form class="inline-form" method="post" action="/profiles/{{ profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
+    <form class="inline-form" method="post" novalidate action="/profiles/{{ profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button type="submit">{{ t('scan.now') }}</button>
     </form>
@@ -113,7 +113,7 @@
 <div class="split-layout">
   <div class="results-column">
     <h2 class="matches-heading" data-page-focus tabindex="-1">{{ t('review.matches.count', count=pagination.total) }}</h2>
-    <ul class="match-list">
+    <ul class="match-list" id="matches-list">
       {% for item in items %}
       <li class="match-row">
         <div class="min-w-0">

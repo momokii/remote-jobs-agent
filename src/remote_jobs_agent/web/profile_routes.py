@@ -497,11 +497,13 @@ def profile_create(
         )
     except ValidationError as exc:
         messages = error_messages(exc)
-        field = (
-            "criteria_json"
-            if any("criteria" in message.lower() for message in messages)
-            else "name"
-        )
+        low = " ".join(messages).lower()
+        if "consent" in low:
+            field = "consent"
+        elif "criteria" in low:
+            field = "criteria_json"
+        else:
+            field = "name"
         return render_template(
             request,
             "profiles/new.html",
@@ -550,6 +552,7 @@ def profile_rename(
             errors=messages,
             status_code=400,
             error_items=[{"field": "profile_name", "message": messages[0]}],
+            field_errors={"profile_name": messages[0]} if messages else {},
             focus_field="profile_name",
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.renamed"))
@@ -662,6 +665,7 @@ async def profile_criteria_import(
             errors=messages,
             status_code=400,
             error_items=[{"field": "criteria_file", "message": messages[0]}],
+            field_errors={"criteria_file": messages[0]} if messages else {},
             focus_field="criteria_file",
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.criteria_imported"))
@@ -873,6 +877,7 @@ async def profile_resume_upload(
             errors=messages,
             status_code=400,
             error_items=[{"field": "resume", "message": messages[0]}],
+            field_errors={"resume": messages[0]} if messages else {},
             focus_field="resume",
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.resume_uploaded"))

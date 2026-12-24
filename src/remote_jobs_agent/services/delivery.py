@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from typing import Any
@@ -76,6 +76,9 @@ class DigestDetail:
     content_text: str
     legend_flags: tuple[str, ...] = ()
     legend_link_kinds: tuple[str, ...] = ()
+    matches: tuple[dict[str, Any], ...] = ()
+    stats: dict[str, Any] = field(default_factory=dict)
+    warnings: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -636,21 +639,41 @@ class DeliveryService:
             raise NotFoundError("digest not found")
         with self.db.connect() as conn:
             match_rows = conn.execute(
-                "SELECT pm.flags_json, j.link_kind FROM profile_matches pm "
+                "SELECT pm.flags_json, j.title, j.company, j.location, j.age_days, j.link_kind "
+                "FROM profile_matches pm "
                 "JOIN jobs j ON j.job_id = pm.job_id "
                 "WHERE pm.run_id = ? AND pm.profile_id = ? AND pm.account_id = ? "
-                "ORDER BY pm.rank",
+                "ORDER BY pm.rank LIMIT 10",
                 (row["run_id"], profile_id, account_id),
             ).fetchall()
+            run_profile = conn.execute(
+                "SELECT stats_json, warnings_json FROM scan_run_profiles "
+                "WHERE run_id = ? AND profile_id = ? AND account_id = ?",
+                (row["run_id"], profile_id, account_id),
+            ).fetchone()
         legend_flags: list[str] = []
         legend_link_kinds: list[str] = []
+        matches: list[dict[str, Any]] = []
         for match_row in match_rows:
-            for flag in json.loads(match_row["flags_json"] or "[]"):
+            flags = json.loads(match_row["flags_json"] or "[]")
+            for flag in flags:
                 if flag not in legend_flags:
                     legend_flags.append(flag)
             link_kind = match_row["link_kind"]
             if link_kind and link_kind not in legend_link_kinds:
                 legend_link_kinds.append(link_kind)
+            matches.append(
+                {
+                    "title": match_row["title"],
+                    "company": match_row["company"],
+                    "location": match_row["location"],
+                    "age_days": match_row["age_days"],
+                    "flags": flags,
+                    "link_kind": link_kind,
+                }
+            )
+        stats = json.loads((run_profile["stats_json"] if run_profile else None) or "{}")
+        warnings = json.loads((run_profile["warnings_json"] if run_profile else None) or "[]")
         return DigestDetail(
             id=row["id"],
             profile_id=row["profile_id"],
@@ -660,6 +683,9 @@ class DeliveryService:
             content_text=row["content_text"],
             legend_flags=tuple(legend_flags),
             legend_link_kinds=tuple(legend_link_kinds),
+            matches=tuple(matches),
+            stats=stats,
+            warnings=tuple(str(item) for item in warnings),
         )
 
     def send_test(self, account_id: str, kind: str) -> None:

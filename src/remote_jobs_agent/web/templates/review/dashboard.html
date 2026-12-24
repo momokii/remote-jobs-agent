@@ -9,7 +9,7 @@
   <div class="cluster">
     <a class="btn btn-secondary" href="/profiles/new">{{ t('profiles.new') }}</a>
     {% if lanes %}
-    <form class="inline-form" method="post" action="/profiles/scan-all" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
+    <form class="inline-form" method="post" novalidate action="/profiles/scan-all" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button type="submit">{{ t('scan.all') }}</button>
     </form>
@@ -50,19 +50,19 @@
     <p class="muted">{{ t(action.hint_key) }}</p>
     <div class="cluster lane-actions">
       {% if action.kind == 'scan' %}
-      <form class="inline-form" method="post" action="/profiles/{{ lane.profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
+      <form class="inline-form" method="post" novalidate action="/profiles/{{ lane.profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit" class="btn-small">{{ t(action.label_key) }}</button>
       </form>
       {% elif action.kind == 'inbox' %}
       <a class="btn btn-small" href="/profiles/{{ lane.profile.id }}/inbox">{{ t(action.label_key, count=action.count) }}</a>
-      <form class="inline-form" method="post" action="/profiles/{{ lane.profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
+      <form class="inline-form" method="post" novalidate action="/profiles/{{ lane.profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit" class="btn-secondary btn-small">{{ t('scan.now') }}</button>
       </form>
       {% else %}
       <a class="btn btn-small" href="/profiles/{{ lane.profile.id }}">{{ t(action.label_key) }}</a>
-      <form class="inline-form" method="post" action="/profiles/{{ lane.profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
+      <form class="inline-form" method="post" novalidate action="/profiles/{{ lane.profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit" class="btn-secondary btn-small">{{ t('scan.now') }}</button>
       </form>

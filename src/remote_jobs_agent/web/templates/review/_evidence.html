@@ -1,6 +1,12 @@
 {% if item %}
 <aside class="evidence-sheet" aria-label="{{ t('review.evidence.title') }}">
   <h2 id="evidence-title" tabindex="-1" data-evidence-focus>{{ t('review.evidence.title') }}</h2>
+  {% if request.url.path.endswith('/inbox') %}
+  {% set back_to_results = update_query(request, drop=('job',)) ~ '#matches-list' %}
+  {% else %}
+  {% set back_to_results = update_query(request, path='/profiles/' ~ profile.id ~ '/inbox', drop=('job',)) ~ '#matches-list' %}
+  {% endif %}
+  <p class="back-to-results"><a class="btn btn-secondary btn-small" href="{{ back_to_results }}">← {{ t('review.back_to_results') }}</a></p>
   <h3>{{ item.job.title }}</h3>
   <p>{{ item.job.company }}{% if item.job.location %} · {{ item.job.location }}{% endif %}</p>
   <dl class="stack">
@@ -100,7 +106,7 @@
   </details>
   <div class="cluster">
     {% for action, label_key in [('save', 'review.action.save'), ('skip', 'review.action.skip'), ('needs_user_input', 'review.action.needs_user_input'), ('ready_for_manual_action', 'review.action.ready')] %}
-    <form class="inline-form" method="post" action="/profiles/{{ profile.id }}/jobs/{{ item.job.id }}/status">
+    <form class="inline-form" method="post" novalidate action="/profiles/{{ profile.id }}/jobs/{{ item.job.id }}/status">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="action" value="{{ action }}">
       <input type="hidden" name="next" value="{{ next_url or ('/profiles/' ~ profile.id ~ '/inbox?job=' ~ item.job.id) }}">
@@ -111,7 +117,7 @@
   {% if item.status in ['saved', 'draft_preview', 'ready_for_manual_action'] %}
   <section class="after-apply mt-3">
     <h4>{{ t('review.section.after_apply') }}</h4>
-    <form method="post" action="/profiles/{{ profile.id }}/jobs/{{ item.job.id }}/status" class="stack">
+    <form method="post" novalidate action="/profiles/{{ profile.id }}/jobs/{{ item.job.id }}/status" class="stack">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="action" value="user_reported_applied">
       <input type="hidden" name="next" value="{{ next_url or ('/profiles/' ~ profile.id ~ '/inbox?job=' ~ item.job.id) }}">
@@ -123,7 +129,7 @@
     </form>
   </section>
   {% endif %}
-  <form method="post" action="/profiles/{{ profile.id }}/jobs/{{ item.job.id }}/draft" class="stack mt-3">
+  <form method="post" novalidate action="/profiles/{{ profile.id }}/jobs/{{ item.job.id }}/draft" class="stack mt-3">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if profile.llm_settings.enabled and profile.llm_settings.allow_profile_data %}
     <div class="checkbox-field">

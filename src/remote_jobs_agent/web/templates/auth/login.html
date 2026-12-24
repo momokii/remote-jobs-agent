@@ -5,24 +5,26 @@
   <h1>{{ t('auth.login.title') }}</h1>
   {% if errors %}
   <div class="danger-box" role="alert">
+    <div id="login-error">
     <p class="alert-title">{{ t(error_title or 'auth.login.failed_title') }}</p>
     {% if errors|length == 1 %}
     <p class="alert-body">{{ t(errors[0]) }}</p>
     {% else %}
     <ul>{% for error in errors %}<li>{{ t(error) }}</li>{% endfor %}</ul>
     {% endif %}
+    </div>
   </div>
   {% endif %}
-  <form method="post" action="/login" class="stack">
+  <form method="post" novalidate action="/login" class="stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="next" value="{{ next or '/' }}">
     <div class="field">
       <label for="email">{{ t('auth.form.email') }}</label>
-      <input id="email" name="email" type="email" required autocomplete="username" value="{{ form.email or '' }}" {% if errors %}data-focus-error{% endif %}>
+      <input id="email" name="email" type="email" required autocomplete="username" value="{{ form.email or '' }}" {% if errors %}data-focus-error aria-invalid="true" aria-describedby="login-error"{% endif %}>
     </div>
     <div class="field">
       <label for="password">{{ t('auth.form.password') }}</label>
-      <input id="password" name="password" type="password" required autocomplete="current-password">
+      <input id="password" name="password" type="password" required autocomplete="current-password" {% if errors %}aria-invalid="true" aria-describedby="login-error"{% endif %}>
     </div>
     <div class="form-actions">
       <button type="submit">{{ t('auth.login.submit') }}</button>

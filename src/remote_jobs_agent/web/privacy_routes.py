@@ -49,7 +49,14 @@ def _privacy_error_payload(messages: list[str]) -> dict:
                     break
         if field:
             items.append({"field": field, "message": message})
-    return {"error_items": items, "focus_field": items[0]["field"] if items else ""}
+    field_errors: dict[str, str] = {}
+    for item in items:
+        field_errors.setdefault(item["field"], item["message"])
+    return {
+        "error_items": items,
+        "field_errors": field_errors,
+        "focus_field": items[0]["field"] if items else "",
+    }
 
 
 def _privacy_context(
@@ -98,23 +105,64 @@ async def retention_update_async(
     form = await request.form()
     try:
         raw: dict[str, int] = {}
+        field_errors: dict[str, str] = {}
+        items: list[dict[str, str]] = []
         for key in DEFAULT_RETENTION:
             value = str(form.get(key, "")).strip()
             if not value:
-                raise ValidationError(f"{key} is required")
+                field_errors[f"retention_{key}"] = "privacy.retention.error.required"
+                items.append(
+                    {"field": f"retention_{key}", "message": "privacy.retention.error.required"}
+                )
+                continue
             try:
                 raw[key] = int(value)
-            except ValueError as exc:
-                raise ValidationError(f"{key} must be an integer") from exc
+            except ValueError:
+                field_errors[f"retention_{key}"] = "privacy.retention.error.integer"
+                items.append(
+                    {"field": f"retention_{key}", "message": "privacy.retention.error.integer"}
+                )
+        retention_preview = {
+            key: str(form.get(key, "")).strip() for key in DEFAULT_RETENTION
+        }
+        if items:
+            messages = [item["message"] for item in items]
+            return _privacy_context(
+                request,
+                account,
+                errors=messages,
+                status_code=400,
+                error_items=items,
+                field_errors=field_errors,
+                focus_field=items[0]["field"],
+                retention=retention_preview,
+            )
         services.retention.update_settings(account.id, raw)
     except ValidationError as exc:
         messages = error_messages(exc)
+        items = []
+        field_errors = {}
+        for message in messages:
+            for key in DEFAULT_RETENTION:
+                if message.startswith(key):
+                    items.append(
+                        {"field": f"retention_{key}", "message": "privacy.retention.error.range"}
+                    )
+                    field_errors.setdefault(f"retention_{key}", "privacy.retention.error.range")
+                    break
+        if not items:
+            items = [{"field": "", "message": "privacy.error.generic"}]
         return _privacy_context(
             request,
             account,
             errors=messages,
             status_code=400,
-            **_privacy_error_payload(messages),
+            error_items=[item for item in items if item["field"]],
+            field_errors=field_errors,
+            focus_field=next((item["field"] for item in items if item["field"]), ""),
+            retention={
+                key: str(form.get(key, "")).strip() for key in DEFAULT_RETENTION
+            },
         )
     return redirect(redirect_with_notice("/settings/data-privacy", "privacy.retention.saved"))
 

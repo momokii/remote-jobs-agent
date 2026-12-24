@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "partials/form_macros.html" import invalid_attr, field_error with context %}
 {% block title %}{{ t('auth.account.title') }} — {{ t('app.name') }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -11,18 +12,20 @@
 <div class="stack narrow-md">
   <section class="panel">
     <h2>{{ t('auth.form.display_name') }} &amp; {{ t('auth.form.locale') }}</h2>
-    <form method="post" action="/account/profile" class="stack">
+    <form method="post" novalidate action="/account/profile" class="stack">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="field">
         <label for="display_name">{{ t('auth.form.display_name') }}</label>
-        <input id="display_name" name="display_name" type="text" required autocomplete="name" value="{{ form.display_name or '' }}">
+        <input id="display_name" name="display_name" type="text" required autocomplete="name" value="{{ form.display_name or '' }}"{{ invalid_attr('display_name', field_errors, focus_field) }}>
+        {{ field_error('display_name', field_errors) }}
       </div>
       <div class="field">
         <label for="locale">{{ t('auth.form.locale') }}</label>
-        <select id="locale" name="locale">
+        <select id="locale" name="locale"{{ invalid_attr('locale', field_errors, focus_field) }}>
           <option value="en" {% if (form.locale or account.locale) == 'en' %}selected{% endif %}>English</option>
           <option value="id" {% if (form.locale or account.locale) == 'id' %}selected{% endif %}>Bahasa Indonesia</option>
         </select>
+        {{ field_error('locale', field_errors) }}
       </div>
       <div class="form-actions">
         <button type="submit">{{ t('common.save_changes') }}</button>
@@ -31,20 +34,23 @@
   </section>
   <section class="panel">
     <h2>{{ t('auth.form.new_password') }}</h2>
-    <form method="post" action="/account/password" class="stack">
+    <form method="post" novalidate action="/account/password" class="stack">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="field">
         <label for="current_password">{{ t('auth.form.current_password') }}</label>
-        <input id="current_password" name="current_password" type="password" required autocomplete="current-password">
+        <input id="current_password" name="current_password" type="password" required autocomplete="current-password"{{ invalid_attr('current_password', field_errors, focus_field) }}>
+        {{ field_error('current_password', field_errors) }}
       </div>
       <div class="field">
         <label for="new_password">{{ t('auth.form.new_password') }}</label>
-        <input id="new_password" name="new_password" type="password" required autocomplete="new-password" minlength="12">
+        <input id="new_password" name="new_password" type="password" required autocomplete="new-password" minlength="12"{{ invalid_attr('new_password', field_errors, focus_field) }}>
+        {{ field_error('new_password', field_errors) }}
         <span class="help">{{ t('auth.form.password_help') }}</span>
       </div>
       <div class="field">
         <label for="password_confirm">{{ t('auth.form.password_confirm') }}</label>
-        <input id="password_confirm" name="password_confirm" type="password" required autocomplete="new-password" minlength="12">
+        <input id="password_confirm" name="password_confirm" type="password" required autocomplete="new-password" minlength="12"{{ invalid_attr('password_confirm', field_errors, focus_field) }}>
+        {{ field_error('password_confirm', field_errors) }}
       </div>
       <div class="form-actions">
         <button type="submit">{{ t('common.save_changes') }}</button>

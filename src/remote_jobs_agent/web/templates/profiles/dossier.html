@@ -8,7 +8,7 @@
     <h1>{{ profile.name }}</h1>
     <p>{{ t('profiles.dossier.title') }} · <a href="/profiles/{{ profile.id }}/inbox">{{ t('review.open_inbox') }}</a> · <a href="/profiles/{{ profile.id }}/tracker">{{ t('tracker.title') }}</a> · <a href="/profiles/{{ profile.id }}/digests">{{ t('delivery.digests.title') }}</a></p>
   </div>
-  <form id="top-scan" class="inline-form" method="post" action="/profiles/{{ profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
+  <form id="top-scan" class="inline-form" method="post" novalidate action="/profiles/{{ profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <button type="submit">{{ t('scan.now') }}</button>
   </form>
@@ -28,13 +28,14 @@
   <div class="stack">
     <section class="panel" id="identity">
       <h2>{{ t('profiles.section.identity') }}</h2>
-      <form method="post" action="/profiles/{{ profile.id }}/rename" class="cluster mb-4">
+      <form method="post" novalidate action="/profiles/{{ profile.id }}/rename" class="cluster mb-4">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <label for="profile_name">{{ t('profiles.field.name') }}</label>
-        <input id="profile_name" name="name" type="text" required maxlength="80" value="{{ profile.name }}">
+        <input id="profile_name" name="name" type="text" required maxlength="80" value="{{ profile.name }}"{{ invalid('profile_name') }}>
+        {{ field_error('profile_name') }}
         <button type="submit" class="btn-secondary btn-small">{{ t('profiles.rename.submit') }}</button>
       </form>
-      <form method="post" action="/profiles/{{ profile.id }}/identity" class="form-grid">
+      <form method="post" novalidate action="/profiles/{{ profile.id }}/identity" class="form-grid">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="field">
           <label for="full_name">{{ t('profiles.field.full_name') }}</label>
@@ -107,29 +108,29 @@
     <section class="panel" id="criteria">
       <h2>{{ t('profiles.section.criteria') }}</h2>
       <p class="muted">{{ t('profiles.criteria.intro') }}</p>
-      <form method="post" action="/profiles/{{ profile.id }}/criteria" class="form-grid">
+      <form method="post" novalidate action="/profiles/{{ profile.id }}/criteria" class="form-grid">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <fieldset class="criteria-group">
           <legend>{{ t('profiles.criteria.group.what') }}</legend>
           <p class="criteria-support">{{ t('profiles.criteria.group.what_help') }}</p>
           <div class="field">
             <label for="titles_any">{{ t('profiles.field.titles_any') }}</label>
-            <input id="titles_any" name="titles_any" type="text" value="{{ criteria_form.titles_any }}"{{ invalid('titles_any') }} placeholder="e.g. Backend Engineer, Data Analyst">
+            <input id="titles_any" name="titles_any" type="text" value="{{ criteria_form.titles_any }}"{{ invalid('titles_any') }} placeholder="{{ t('profiles.placeholder.titles_any') }}">
 {{ field_error('titles_any') }}
           </div>
           <div class="field">
             <label for="titles_exclude">{{ t('profiles.field.titles_exclude') }}</label>
-            <input id="titles_exclude" name="titles_exclude" type="text" value="{{ criteria_form.titles_exclude }}"{{ invalid('titles_exclude') }} placeholder="e.g. Sales, Intern">
+            <input id="titles_exclude" name="titles_exclude" type="text" value="{{ criteria_form.titles_exclude }}"{{ invalid('titles_exclude') }} placeholder="{{ t('profiles.placeholder.titles_exclude') }}">
 {{ field_error('titles_exclude') }}
           </div>
           <div class="field">
             <label for="skills_any">{{ t('profiles.field.skills_any') }}</label>
-            <input id="skills_any" name="skills_any" type="text" value="{{ criteria_form.skills_any }}"{{ invalid('skills_any') }} placeholder="e.g. python, sql">
+            <input id="skills_any" name="skills_any" type="text" value="{{ criteria_form.skills_any }}"{{ invalid('skills_any') }} placeholder="{{ t('profiles.placeholder.skills_any') }}">
 {{ field_error('skills_any') }}
           </div>
           <div class="field">
             <label for="skills_all">{{ t('profiles.field.skills_all') }}</label>
-            <input id="skills_all" name="skills_all" type="text" value="{{ criteria_form.skills_all }}"{{ invalid('skills_all') }} placeholder="e.g. go">
+            <input id="skills_all" name="skills_all" type="text" value="{{ criteria_form.skills_all }}"{{ invalid('skills_all') }} placeholder="{{ t('profiles.placeholder.skills_all') }}">
 {{ field_error('skills_all') }}
           </div>
           <div class="field" id="seniority">
@@ -148,12 +149,24 @@
           <p class="criteria-support">{{ t('profiles.criteria.group.where_help') }}</p>
           <div class="field">
             <label for="countries">{{ t('profiles.field.countries') }}</label>
-            <input id="countries" name="countries" type="text" value="{{ criteria_form.countries }}"{{ invalid('countries') }} placeholder="e.g. ID, SG">
+            <input id="countries" name="countries" type="text" list="countries-list" value="{{ criteria_form.countries }}"{{ invalid('countries') }} placeholder="{{ t('profiles.placeholder.countries') }}">
+            <datalist id="countries-list">
+              {% for code, name in [('ID','Indonesia'),('SG','Singapore'),('MY','Malaysia'),('AU','Australia'),('US','United States'),('GB','United Kingdom'),('CA','Canada'),('DE','Germany'),('NL','Netherlands'),('IN','India'),('PH','Philippines'),('VN','Vietnam'),('TH','Thailand'),('JP','Japan'),('KR','South Korea'),('AE','United Arab Emirates'),('SA','Saudi Arabia'),('NZ','New Zealand'),('IE','Ireland'),('ES','Spain'),('FR','France'),('PL','Poland'),('BR','Brazil'),('MX','Mexico'),('ZA','South Africa'),('NG','Nigeria'),('KE','Kenya')] %}
+              <option value="{{ code }}">{{ name }}</option>
+              {% endfor %}
+            </datalist>
+            <span class="help">{{ t('profiles.field.countries_help') }}</span>
 {{ field_error('countries') }}
           </div>
           <div class="field">
             <label for="regions">{{ t('profiles.field.regions') }}</label>
-            <input id="regions" name="regions" type="text" value="{{ criteria_form.regions }}"{{ invalid('regions') }} placeholder="e.g. apac">
+            <input id="regions" name="regions" type="text" list="regions-list" value="{{ criteria_form.regions }}"{{ invalid('regions') }} placeholder="{{ t('profiles.placeholder.regions') }}">
+            <datalist id="regions-list">
+              {% for region in ['global','apac','eu','uk','latam','north_america','mena','africa','cis'] %}
+              <option value="{{ region }}"></option>
+              {% endfor %}
+            </datalist>
+            <span class="help">{{ t('profiles.field.regions_help') }}</span>
 {{ field_error('regions') }}
           </div>
           <div class="field">
@@ -162,7 +175,7 @@
 {{ field_error('max_age_days') }}
           </div>
           <div class="checkbox-field">
-            <input id="worldwide_only" name="worldwide_only" type="checkbox" value="1" {% if criteria_form.worldwide_only %}checked{% endif %}>
+            <input id="worldwide_only" name="worldwide_only" type="checkbox" value="1" {% if criteria_form.worldwide_only %}checked{% endif %}{{ invalid('worldwide_only') }}>
 {{ field_error('worldwide_only') }}
             <label for="worldwide_only">{{ t('profiles.field.worldwide_only') }}</label>
           </div>
@@ -178,7 +191,16 @@
           </div>
           <div class="field">
             <label for="salary_currency">{{ t('profiles.field.salary_currency') }}</label>
-            <input id="salary_currency" name="salary_currency" type="text" maxlength="3" autocomplete="off" value="{{ criteria_form.salary_currency }}"{{ invalid('salary_currency') }} placeholder="e.g. USD">
+            <select id="salary_currency" name="salary_currency"{{ invalid('salary_currency') }}>
+              <option value="">{{ t('profiles.field.currency_any') }}</option>
+              {% for currency in ['USD','EUR','GBP','IDR','SGD','MYR','AUD','CAD','INR','JPY','RUB'] %}
+              <option value="{{ currency }}" {% if (criteria_form.salary_currency or '')|upper == currency %}selected{% endif %}>{{ currency }}</option>
+              {% endfor %}
+              {% if criteria_form.salary_currency and (criteria_form.salary_currency|upper) not in ['USD','EUR','GBP','IDR','SGD','MYR','AUD','CAD','INR','JPY','RUB'] %}
+              <option value="{{ criteria_form.salary_currency }}" selected>{{ criteria_form.salary_currency }}</option>
+              {% endif %}
+            </select>
+            <span class="help">{{ t('profiles.field.salary_currency_help') }}</span>
 {{ field_error('salary_currency') }}
           </div>
           <div class="field" id="employment_type">
@@ -233,10 +255,11 @@
           <a class="btn btn-secondary" href="/profiles/{{ profile.id }}/criteria/export">{{ t('profiles.export_criteria') }}</a>
         </div>
       </form>
-      <form method="post" action="/profiles/{{ profile.id }}/criteria/import" enctype="multipart/form-data" class="cluster">
+      <form method="post" novalidate action="/profiles/{{ profile.id }}/criteria/import" enctype="multipart/form-data" class="cluster">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <label for="criteria_file">{{ t('profiles.import_criteria') }}</label>
-        <input id="criteria_file" name="criteria_file" type="file" accept="application/json,.json" required>
+        <input id="criteria_file" name="criteria_file" type="file" accept="application/json,.json" required{{ invalid('criteria_file') }}>
+        {{ field_error('criteria_file') }}
         <button type="submit" class="btn-secondary">{{ t('profiles.import_criteria') }}</button>
       </form>
     </section>
@@ -246,7 +269,7 @@
       {% if resume_info %}
       <p>{{ t('profiles.resume.current', content_type=resume_info.content_type, size_kb=(resume_info.size_bytes / 1024) | round(1)) }}</p>
       <div class="cluster">
-        <form class="inline-form" method="post" action="/profiles/{{ profile.id }}/resume/delete" data-confirm="{{ t('profiles.delete_resume') }}?">
+        <form class="inline-form" method="post" novalidate action="/profiles/{{ profile.id }}/resume/delete" data-confirm="{{ t('profiles.delete_resume') }}?">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <button type="submit" class="btn-danger">{{ t('profiles.delete_resume') }}</button>
         </form>
@@ -254,10 +277,11 @@
       {% else %}
       <p class="muted">{{ t('profiles.resume.none') }}</p>
       {% endif %}
-      <form method="post" action="/profiles/{{ profile.id }}/resume" enctype="multipart/form-data" class="cluster">
+      <form method="post" novalidate action="/profiles/{{ profile.id }}/resume" enctype="multipart/form-data" class="cluster">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <label for="resume">{{ t('profiles.field.resume') }}</label>
-        <input id="resume" name="resume" type="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" required>
+        <input id="resume" name="resume" type="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" required{{ invalid('resume') }}>
+        {{ field_error('resume') }}
         <button type="submit">{{ t('profiles.upload_resume') }}</button>
       </form>
     </section>
@@ -271,7 +295,7 @@
       {% if llm_status.available %}
       <p class="muted small-note">{{ t('profiles.llm.usage', calls=llm_usage.calls, cached=llm_usage.cached) }}</p>
       {% endif %}
-      <form method="post" action="/profiles/{{ profile.id }}/llm" class="stack">
+      <form method="post" novalidate action="/profiles/{{ profile.id }}/llm" class="stack">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="checkbox-field">
           <input id="llm_enabled" name="enabled" type="checkbox" value="1" {% if llm_settings.enabled %}checked{% endif %}{{ invalid('llm_enabled') }}>
@@ -315,7 +339,7 @@
     <section class="panel" id="schedule">
       <h2>{{ t('profiles.section.schedule') }}</h2>
       <p class="muted">{% if next_run_at %}<strong>{{ t('scan.next_run') }}:</strong> <time datetime="{{ next_run_at }}" data-intl-datetime="medium">{{ next_run_at }}</time>{% else %}{{ t('profiles.schedule.no_next_run') }}{% endif %}</p>
-      <form method="post" action="/profiles/{{ profile.id }}/schedule" class="form-grid">
+      <form method="post" novalidate action="/profiles/{{ profile.id }}/schedule" class="form-grid">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="field">
           <label for="schedule_mode">{{ t('profiles.field.schedule_mode') }}</label>
@@ -361,7 +385,7 @@
       <hr>
       <h3>{{ t('nav.delivery') }}</h3>
       <p class="muted small-note">{{ t('delivery.clarity.body') }}</p>
-      <form method="post" action="/profiles/{{ profile.id }}/delivery" class="stack">
+      <form method="post" novalidate action="/profiles/{{ profile.id }}/delivery" class="stack">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="checkbox-field">
           <input id="delivery_in_app" type="checkbox" checked disabled>
@@ -387,12 +411,12 @@
     <section class="panel danger-box" id="danger">
       <h2>{{ t('profiles.section.danger') }}</h2>
       <div class="cluster">
-        <form class="inline-form" method="post" action="/profiles/{{ profile.id }}/archive">
+        <form class="inline-form" method="post" novalidate action="/profiles/{{ profile.id }}/archive">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="archived" value="{{ '0' if profile.archived_at else '1' }}">
           <button type="submit" class="btn-secondary">{{ t('profiles.unarchive') if profile.archived_at else t('profiles.archive') }}</button>
         </form>
-        <form class="inline-form" method="post" action="/profiles/{{ profile.id }}/delete" data-confirm="{{ t('profiles.delete_confirm') }}">
+        <form class="inline-form" method="post" novalidate action="/profiles/{{ profile.id }}/delete" data-confirm="{{ t('profiles.delete_confirm') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <button type="submit" class="btn-danger">{{ t('profiles.delete') }}</button>
         </form>

@@ -24,8 +24,41 @@
   </ul>
 </details>
 {% endif %}
+<section class="panel">
+  <h2>{{ t('delivery.digest.matches_title', count=digest.matches|length) }}</h2>
+  <p class="muted">{{ t('delivery.digest.stats', shortlisted=digest.stats.get('shortlisted', 0), excluded=digest.stats.get('excluded', 0), duplicates=digest.stats.get('duplicates', 0)) }}</p>
+  {% if digest.warnings %}
+  <p class="warning-box">{{ t('scan.warnings_count', count=digest.warnings|length) }}</p>
+  {% endif %}
+  {% if digest.matches %}
+  <ul class="match-list">
+    {% for match in digest.matches %}
+    <li class="match-row">
+      <div class="match-main">
+        <p class="match-title">{{ match.title }}</p>
+        <p class="match-meta">
+          {{ match.company }}{% if match.location %} · {{ match.location }}{% endif %}
+          {% if match.age_days is not none %} · {{ t('review.age_days', days=match.age_days) }}{% endif %}
+          · {{ t('review.link_kind.' ~ (match.link_kind or 'unknown')) }}
+        </p>
+        {% if match.flags %}
+        <ul class="tag-list">
+          {% for flag in match.flags %}
+          {% set info = flag_info(flag) %}
+          <li><span class="tag" title="{{ t(info.help_key) }}">{{ t(info.label_key) }}</span></li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">{{ t('delivery.digest.no_matches') }}</p>
+  {% endif %}
+</section>
 <details class="details-panel">
-  <summary>{{ t('review.draft.text_version') }}</summary>
+  <summary>{{ t('delivery.digest.text_version') }}</summary>
   <pre class="draft-content">{{ digest.content_text }}</pre>
 </details>
 {% endblock %}

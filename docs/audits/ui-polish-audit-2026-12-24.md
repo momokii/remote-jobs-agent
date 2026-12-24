@@ -1,0 +1,79 @@
+# UI polish audit — 2026-12-24
+
+Scope: final non-technical UI polish in `spec/SPEC-ui-polish.md` — server-side
+validation without native bubbles, field-level errors everywhere, friendly
+country/region/currency inputs, mobile back-to-results, structured localized
+digests, Indonesian consistency pass. Research basis:
+`docs/research/ui-polish-validation-i18n-2026-12-24.md`.
+
+## Automated verification (fresh, 2026-12-24)
+
+- `uv run ruff check .` → **All checks passed**
+- `uv run pytest` → **198 passed, 2 skipped** (live network tests opt-in; summary via `uv run pytest -o addopts=""`, default `uv run pytest` exits 0)
+  - New `tests/web/test_ui_polish.py` covers: every POST form has `novalidate`;
+    setup/invite/account field errors and EN/ID wording; privacy retention
+    required-field error + value preservation + open disclosure; export wrong
+    password; delivery invalid port opens email details and links the field;
+    profile create consent error links `#consent`; dossier countries/regions
+    datalists, currency select, invalid criteria field errors; mobile back link
+    preserves filters and targets `#matches-list`; digest structured matches and
+    collapsed raw text; localized Indonesian dossier labels/placeholders.
+
+## Browser + axe evidence (headless Chromium, synthetic fixture account)
+
+Harness: `/tmp/rja_browser_server.py` (127.0.0.1:8891, synthetic owner, six
+fixture matches, one digest) + `/tmp/rja_browser_audit.mjs` and
+`/tmp/rja_polish_browser_check.mjs` (Playwright + axe-core, `bypassCSP` only for
+axe injection; production CSP unchanged).
+
+Standard pages (desktop 1440×960, mobile 390×844):
+
+| Page | axe violations | Notes |
+|---|---:|---|
+| Dashboard | 0 | mobile overflow `false`; nav min height 44; brand 40; header static |
+| Inbox | 0 | 6 matches; mobile overflow `false`; flow min height 44; pagination min 44 |
+| Inbox + evidence | 0 | focus lands on `evidence-title` |
+| Dossier | 0 | |
+| Data & Privacy | 0 | |
+| Delivery settings | 0 | |
+| Digest detail | 0 | |
+
+Console errors on standard pages: `[]`. Total axe violations: `[]`.
+
+Polish checks (including deliberate server-validation submissions):
+
+- All rendered POST forms report `noValidate: true`; privacy retention form
+  `novalidate: true`.
+- Retention error state: summary link `#retention_job_cache_days`, inline text
+  “Enter a number of days.”, `aria-describedby="error-retention_job_cache_days"`,
+  `aria-invalid="true"`, `<details open>`, focus on the input; axe 0.
+- Delivery invalid-port error state: summary link `#email_port`, inline text
+  “Email port is invalid.”, `aria-describedby="error-email_port"`, email
+  `<details open>`, focus on the input; axe 0.
+- Indonesian dossier (`<html lang="id">`): label “Mata uang (opsional)”,
+  country help in Indonesian, `datalist#countries-list` present, currency is a
+  `<select>`; axe 0.
+- Mobile evidence (390×844): “Back to results” visible, href preserves
+  `status=new&per_page=20` and targets `#matches-list`, no horizontal overflow;
+  axe 0.
+- Digest detail: structured heading “Matches in this digest (6)”, stats
+  “Kept 6 · skipped 2 · removed 0 duplicates”, 6 match rows, friendly tag labels
+  (“Redirect page”, “Age is approximate”, “Remote needs checking”, …), no raw
+  flag codes in the primary card, raw text version collapsed; axe 0.
+- Console errors after filtering expected intentional 400 validation responses:
+  `[]`; axe violations across error/ID/digest states: `[]`.
+
+## What this does not prove
+
+- Headless Chromium + axe + scripted checks only: no real screen-reader
+  pass (NVDA/VoiceOver), no human usability test with non-technical job seekers,
+  no native Indonesian speaker sign-off.
+- Synthetic fixture data and local HTTP; no live external SMTP/webhook/TLS test
+  (separate `scripts/live_transport_smoke.py` covers SMTP STARTTLS + HTTPS
+  webhook HMAC locally).
+- ISO country/currency inputs are suggestion-backed (`datalist`/`select`) rather
+  than strict ISO-membership validation; the server keeps its existing
+  documented 2-letter/3-letter criteria contract and gives localized corrective
+  errors. Fully enumerating ISO membership remains a possible follow-up.
+- No auto-submission path added; raw digest text remains available for email
+  copy, now collapsed and labeled accurately.

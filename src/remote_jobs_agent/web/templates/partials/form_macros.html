@@ -1,0 +1,2 @@
+{% macro invalid_attr(field, field_errors, focus_field) %}{% if focus_field == field %} data-focus-error aria-invalid="true" aria-describedby="error-{{ field }}"{% elif field_errors and field_errors.get(field) %} aria-invalid="true" aria-describedby="error-{{ field }}"{% endif %}{% endmacro %}
+{% macro field_error(field, field_errors) %}{% if field_errors and field_errors.get(field) %}<p class="error-text" id="error-{{ field }}">{{ t(field_errors[field]) }}</p>{% endif %}{% endmacro %}

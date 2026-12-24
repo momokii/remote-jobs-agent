@@ -1289,3 +1289,10 @@ section[id],
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Mobile-only back link to the results list when the evidence sheet is shown first. */
+.back-to-results { display: none; margin-bottom: var(--space-2); }
+@media (max-width: 900px) {
+  .back-to-results { display: block; }
+}

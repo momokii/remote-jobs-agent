@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "partials/form_macros.html" import invalid_attr, field_error with context %}
 {% block title %}{{ t('auth.accounts.title') }} — {{ t('app.name') }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -36,12 +37,12 @@
             <td>{% if item.disabled_at %}<span class="tag">{{ t('auth.account.disabled') }}</span>{% else %}<span class="tag tag-primary">{{ t('auth.account.active') }}</span>{% endif %}</td>
             <td>
               {% if item.id != account.id and not item.disabled_at %}
-              <form class="inline-form" method="post" action="/accounts/{{ item.id }}/disable" data-confirm="{{ t('auth.form.disable') }}?">
+              <form class="inline-form" method="post" novalidate action="/accounts/{{ item.id }}/disable" data-confirm="{{ t('auth.form.disable') }}?">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <button type="submit" class="btn-danger btn-small">{{ t('auth.form.disable') }}</button>
               </form>
               {% elif item.disabled_at %}
-              <form class="inline-form" method="post" action="/accounts/{{ item.id }}/enable">
+              <form class="inline-form" method="post" novalidate action="/accounts/{{ item.id }}/enable">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <button type="submit" class="btn-secondary btn-small">{{ t('auth.account.enable') }}</button>
               </form>
@@ -73,7 +74,7 @@
             <td>{{ t('auth.role.' ~ pending.role) }}</td>
             <td><time datetime="{{ pending.expires_at }}" data-intl-datetime="medium">{{ pending.expires_at }}</time></td>
             <td>
-              <form class="inline-form" method="post" action="/accounts/invites/{{ pending.id }}/revoke" data-confirm="{{ t('auth.pending_invites.revoke') }}?">
+              <form class="inline-form" method="post" novalidate action="/accounts/invites/{{ pending.id }}/revoke" data-confirm="{{ t('auth.pending_invites.revoke') }}?">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <button type="submit" class="btn-secondary btn-small">{{ t('auth.pending_invites.revoke') }}</button>
               </form>
@@ -89,18 +90,20 @@
   </section>
   <section class="panel narrow-md">
     <h2>{{ t('auth.form.create_invite') }}</h2>
-    <form method="post" action="/accounts/invites" class="stack">
+    <form method="post" novalidate action="/accounts/invites" class="stack">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="field">
         <label for="invite_email">{{ t('auth.form.invite_email') }}</label>
-        <input id="invite_email" name="email" type="email" required autocomplete="off">
+        <input id="invite_email" name="email" type="email" required autocomplete="off"{{ invalid_attr('invite_email', field_errors, focus_field) }}>
+        {{ field_error('invite_email', field_errors) }}
       </div>
       <div class="field">
         <label for="invite_role">{{ t('auth.form.invite_role') }}</label>
-        <select id="invite_role" name="role">
+        <select id="invite_role" name="role"{{ invalid_attr('invite_role', field_errors, focus_field) }}>
           <option value="member">{{ t('auth.form.role_member') }}</option>
           <option value="owner">{{ t('auth.form.role_owner') }}</option>
         </select>
+        {{ field_error('invite_role', field_errors) }}
       </div>
       <div class="form-actions">
         <button type="submit">{{ t('auth.form.create_invite') }}</button>

@@ -83,7 +83,14 @@ def _delivery_error_payload(kind: str, messages: list[str]) -> dict:
         else:
             field = "webhook_secret" if "secret" in low else "webhook_url"
         items.append({"field": field, "message": message})
-    return {"error_items": items, "focus_field": items[0]["field"] if items else ""}
+    field_errors: dict[str, str] = {}
+    for item in items:
+        field_errors.setdefault(item["field"], item["message"])
+    return {
+        "error_items": items,
+        "field_errors": field_errors,
+        "focus_field": items[0]["field"] if items else "",
+    }
 
 
 def _delivery_context(

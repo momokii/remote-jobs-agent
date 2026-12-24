@@ -161,9 +161,14 @@ def require_owner(account: Account = Depends(get_current_account)) -> Account:
 
 def _auth_error_payload(messages: list[str], *, default_field: str) -> dict:
     items: list[dict[str, str]] = []
+    field_errors: dict[str, str] = {}
     for message in messages:
         low = message.lower()
-        if "email" in low or "invite" in low or "account already" in low:
+        if "email" in low:
+            field = "email"
+        elif "invite" in low:
+            field = "invite_email" if default_field == "invite_email" else default_field
+        elif "account already" in low:
             field = "email"
         elif "display name" in low:
             field = "display_name"
@@ -176,9 +181,36 @@ def _auth_error_payload(messages: list[str], *, default_field: str) -> dict:
         else:
             field = default_field
         items.append({"field": field, "message": message})
+        field_errors.setdefault(field, message)
     return {
         "error_items": items,
-        "field_errors": {items[0]["field"]: items[0]["message"]} if items else {},
+        "field_errors": field_errors,
+        "focus_field": items[0]["field"] if items else default_field,
+    }
+
+
+def _account_error_payload(messages: list[str], *, default_field: str) -> dict:
+    items: list[dict[str, str]] = []
+    field_errors: dict[str, str] = {}
+    for message in messages:
+        low = message.lower()
+        if "current password" in low:
+            field = "current_password"
+        elif "password" in low and ("confirm" in low or "match" in low):
+            field = "password_confirm"
+        elif "password" in low:
+            field = "new_password"
+        elif "display name" in low:
+            field = "display_name"
+        elif "locale" in low:
+            field = "locale"
+        else:
+            field = default_field
+        items.append({"field": field, "message": message})
+        field_errors.setdefault(field, message)
+    return {
+        "error_items": items,
+        "field_errors": field_errors,
         "focus_field": items[0]["field"] if items else default_field,
     }
 
@@ -490,12 +522,14 @@ def account_profile_submit(
         updated = services.accounts.update_display_name(actor=account, display_name=display_name)
         updated = services.accounts.set_locale(actor=updated, locale=locale)
     except (ValidationError, ForbiddenError) as exc:
+        messages = error_messages(exc)
         return render_template(
             request,
             "auth/account.html",
             {
                 "form": {"display_name": display_name, "locale": locale},
-                "errors": error_messages(exc),
+                "errors": messages,
+                **_account_error_payload(messages, default_field="display_name"),
             },
             status_code=400,
         )
@@ -532,12 +566,14 @@ def account_password_submit(
             new_password=new_password,
         )
     except (ValidationError, ForbiddenError) as exc:
+        messages = error_messages(exc)
         return render_template(
             request,
             "auth/account.html",
             {
                 "form": {"display_name": account.display_name, "locale": account.locale},
-                "errors": error_messages(exc),
+                "errors": messages,
+                **_account_error_payload(messages, default_field="current_password"),
             },
             status_code=400,
         )

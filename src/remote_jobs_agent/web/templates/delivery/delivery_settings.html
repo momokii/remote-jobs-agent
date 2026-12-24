@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "partials/form_macros.html" import invalid_attr, field_error with context %}
 {% block title %}{{ t('delivery.settings.title') }} — {{ t('app.name') }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -19,41 +20,48 @@
       {% if email_status.configured %}{{ t('delivery.channel.configured') }}{% else %}{{ t('delivery.channel.not_configured') }}{% endif %}
       · {% if email_status.enabled %}{{ t('delivery.channel.enabled') }}{% else %}{{ t('delivery.channel.disabled') }}{% endif %}
     </p>
-    <details class="details-panel">
+    <details class="details-panel"{% if has_field_errors(field_errors, 'email_') %} open{% endif %}>
       <summary>{{ t('delivery.form.email_advanced') }}</summary>
-    <form method="post" action="/settings/delivery/email" class="form-grid">
+    <form method="post" novalidate action="/settings/delivery/email" class="form-grid">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="field">
         <label for="email_host">{{ t('delivery.form.host') }}</label>
-        <input id="email_host" name="host" type="text" required autocomplete="off" value="{{ email_config.get('host', '') }}">
+        <input id="email_host" name="host" type="text" required autocomplete="off" value="{{ email_config.get('host', '') }}"{{ invalid_attr('email_host', field_errors, focus_field) }}>
+        {{ field_error('email_host', field_errors) }}
       </div>
       <div class="field">
         <label for="email_port">{{ t('delivery.form.port') }}</label>
-        <input id="email_port" name="port" type="number" min="1" max="65535" value="{{ email_config.get('port', 587) }}" inputmode="numeric" required>
+        <input id="email_port" name="port" type="number" min="1" max="65535" value="{{ email_config.get('port', 587) }}" inputmode="numeric" required{{ invalid_attr('email_port', field_errors, focus_field) }}>
+        {{ field_error('email_port', field_errors) }}
       </div>
       <div class="field">
         <label for="email_security">{{ t('delivery.form.security') }}</label>
-        <select id="email_security" name="security">
+        <select id="email_security" name="security"{{ invalid_attr('email_security', field_errors, focus_field) }}>
           <option value="starttls" {% if email_config.get('security', 'starttls') == 'starttls' %}selected{% endif %}>STARTTLS</option>
           <option value="ssl" {% if email_config.get('security') == 'ssl' %}selected{% endif %}>SSL/TLS</option>
         </select>
+        {{ field_error('email_security', field_errors) }}
       </div>
       <div class="field">
         <label for="email_username">{{ t('delivery.form.username') }}</label>
-        <input id="email_username" name="username" type="text" autocomplete="off" value="{{ email_config.get('username', '') }}">
+        <input id="email_username" name="username" type="text" autocomplete="off" value="{{ email_config.get('username', '') }}"{{ invalid_attr('email_username', field_errors, focus_field) }}>
+        {{ field_error('email_username', field_errors) }}
       </div>
       <div class="field">
         <label for="email_password">{{ t('delivery.form.password') }}</label>
-        <input id="email_password" name="password" type="password" autocomplete="new-password">
+        <input id="email_password" name="password" type="password" autocomplete="new-password"{{ invalid_attr('email_password', field_errors, focus_field) }}>
+        {{ field_error('email_password', field_errors) }}
         <span class="help">{{ t('delivery.form.password_keep') }}</span>
       </div>
       <div class="field">
         <label for="email_from">{{ t('delivery.form.from_address') }}</label>
-        <input id="email_from" name="from_address" type="email" required autocomplete="off" spellcheck="false" value="{{ email_config.get('from_address', '') }}">
+        <input id="email_from" name="from_address" type="email" required autocomplete="off" spellcheck="false" value="{{ email_config.get('from_address', '') }}"{{ invalid_attr('email_from', field_errors, focus_field) }}>
+        {{ field_error('email_from', field_errors) }}
       </div>
       <div class="field">
         <label for="email_to">{{ t('delivery.form.to_address') }}</label>
-        <input id="email_to" name="to_address" type="email" required autocomplete="off" spellcheck="false" value="{{ email_config.get('to_address', '') }}">
+        <input id="email_to" name="to_address" type="email" required autocomplete="off" spellcheck="false" value="{{ email_config.get('to_address', '') }}"{{ invalid_attr('email_to', field_errors, focus_field) }}>
+        {{ field_error('email_to', field_errors) }}
       </div>
       <div class="checkbox-field">
         <input id="email_enabled" name="enabled" type="checkbox" value="1" {% if email_config.get('enabled', email_status.enabled) %}checked{% endif %}>
@@ -66,12 +74,12 @@
     </details>
     {% if email_status.configured %}
     <div class="cluster">
-      <form class="inline-form" method="post" action="/settings/delivery/email/toggle">
+      <form class="inline-form" method="post" novalidate action="/settings/delivery/email/toggle">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="enabled" value="{{ '0' if email_status.enabled else '1' }}">
         <button type="submit" class="btn-secondary btn-small">{{ t('delivery.channel.toggle') }}</button>
       </form>
-      <form class="inline-form" method="post" action="/settings/delivery/email/test">
+      <form class="inline-form" method="post" novalidate action="/settings/delivery/email/test">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit" class="btn-secondary btn-small">{{ t('delivery.channel.test') }}</button>
       </form>
@@ -85,17 +93,19 @@
       {% if webhook_status.configured %}{{ t('delivery.channel.configured') }}{% else %}{{ t('delivery.channel.not_configured') }}{% endif %}
       · {% if webhook_status.enabled %}{{ t('delivery.channel.enabled') }}{% else %}{{ t('delivery.channel.disabled') }}{% endif %}
     </p>
-    <details class="details-panel">
+    <details class="details-panel"{% if has_field_errors(field_errors, 'webhook_') %} open{% endif %}>
       <summary>{{ t('delivery.form.webhook_advanced') }}</summary>
-    <form method="post" action="/settings/delivery/webhook" class="form-grid">
+    <form method="post" novalidate action="/settings/delivery/webhook" class="form-grid">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="field full">
         <label for="webhook_url">{{ t('delivery.form.url') }}</label>
-        <input id="webhook_url" name="url" type="url" required autocomplete="off" spellcheck="false" value="{{ webhook_config.get('url', '') }}">
+        <input id="webhook_url" name="url" type="url" required autocomplete="off" spellcheck="false" value="{{ webhook_config.get('url', '') }}"{{ invalid_attr('webhook_url', field_errors, focus_field) }}>
+        {{ field_error('webhook_url', field_errors) }}
       </div>
       <div class="field full">
         <label for="webhook_secret">{{ t('delivery.form.secret') }}</label>
-        <input id="webhook_secret" name="secret" type="password" autocomplete="new-password" minlength="16">
+        <input id="webhook_secret" name="secret" type="password" autocomplete="new-password" minlength="16"{{ invalid_attr('webhook_secret', field_errors, focus_field) }}>
+        {{ field_error('webhook_secret', field_errors) }}
         <span class="help">{{ t('delivery.form.password_keep') }}</span>
       </div>
       <div class="checkbox-field">
@@ -109,12 +119,12 @@
     </details>
     {% if webhook_status.configured %}
     <div class="cluster">
-      <form class="inline-form" method="post" action="/settings/delivery/webhook/toggle">
+      <form class="inline-form" method="post" novalidate action="/settings/delivery/webhook/toggle">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="enabled" value="{{ '0' if webhook_status.enabled else '1' }}">
         <button type="submit" class="btn-secondary btn-small">{{ t('delivery.channel.toggle') }}</button>
       </form>
-      <form class="inline-form" method="post" action="/settings/delivery/webhook/test">
+      <form class="inline-form" method="post" novalidate action="/settings/delivery/webhook/test">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit" class="btn-secondary btn-small">{{ t('delivery.channel.test') }}</button>
       </form>

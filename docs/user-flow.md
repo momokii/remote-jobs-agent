@@ -229,7 +229,29 @@ redirect, bukan link employer langsung.
 - Data lokal di `data/` (gitignored) atau path `RJA_DATA_DIR`; jangan commit
   `.env`, key, CV, atau data lamaran. Export/delete butuh password re-auth.
 
-## 8. Troubleshooting cepat
+## 8. Input, error, dan tampilan yang ramah
+
+- **Validasi selalu dari server, pesan selalu tertaut.** Semua form POST memakai
+  `novalidate` (tanpa bubble bawaan browser). Kalau ada isian salah, kotak
+  ringkasan di atas menampilkan pesan yang bisa diklik ke kolomnya; kolom itu
+  menampilkan pesan yang sama, `aria-invalid`, dan `aria-describedby`, lalu fokus
+  pindah ke kolom pertama yang bermasalah. Bagian dalam `<details>` (retensi,
+  email/webhook, preferensi lanjutan) otomatis terbuka saat error. Nilai yang
+  sudah diketik (non-rahasia) dipertahankan.
+- **Pilihan kode yang lebih mudah.** Negara dan wilayah punya saran datalist
+  (kode ISO tetap diterima, beberapa nilai dipisah koma); mata uang memakai
+  dropdown umum (USD, EUR, GBP, IDR, SGD, MYR, AUD, CAD, INR, JPY, RUB) dan
+  tetap menyimpan nilai lain yang sudah ada. Placeholder mengikuti bahasa UI.
+- **Kembali ke hasil di ponsel.** Saat detail lowongan dibuka di layar sempit,
+  tombol “Kembali ke daftar” / “Back to results” membawa kembali ke daftar hasil
+  dengan filter dan halaman yang sama (`#matches-list`).
+- **Ringkasan pencarian terbaca.** Halaman digest menampilkan jumlah yang
+  disimpan/dilewati/duplikat, daftar lowongan dengan umur, jenis tautan, dan
+  label catatan yang ramah; teks mentah untuk email disimpan di bagian
+  “Lihat versi teks mentah” yang tertutup. Kode mentah hanya ada di detail
+  teknis/legenda.
+
+## 9. Troubleshooting cepat
 
 | Gejala | Artinya / tindakan |
 |---|---|

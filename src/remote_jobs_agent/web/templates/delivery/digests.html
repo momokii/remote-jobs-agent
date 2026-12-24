@@ -38,7 +38,7 @@
 {% else %}
 <div class="empty-state">
   <h2>{{ t('delivery.digests.empty') }}</h2>
-  <form method="post" action="/profiles/{{ profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
+  <form method="post" novalidate action="/profiles/{{ profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <button type="submit">{{ t('scan.now') }}</button>
   </form>

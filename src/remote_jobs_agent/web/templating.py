@@ -23,6 +23,11 @@ from remote_jobs_agent.web.presentation import (
     warning_info,
 )
 
+
+def has_field_errors(field_errors: dict | None, prefix: str) -> bool:
+    return any(str(key).startswith(prefix) for key in (field_errors or {}))
+
+
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 ASSET_VERSION = "1"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -112,6 +117,7 @@ def render_template(
         "asset_version": ASSET_VERSION,
         "update_query": update_query,
         "error_code_info": error_code_info,
+        "has_field_errors": has_field_errors,
         "flag_info": flag_info,
         "missing_field_key": missing_field_key,
         "present_flags": present_flags,

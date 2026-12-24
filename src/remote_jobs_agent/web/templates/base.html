@@ -44,7 +44,7 @@
             <span class="account-name">{{ account.display_name }}</span>
             <span class="account-role">{{ t('auth.role.' ~ account.role) }}</span>
           </span>
-          <form class="inline-form" action="/logout" method="post">
+          <form class="inline-form" action="/logout" method="post" novalidate>
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button type="submit" class="btn-secondary btn-small account-logout">{{ t('nav.logout') }}</button>
           </form>

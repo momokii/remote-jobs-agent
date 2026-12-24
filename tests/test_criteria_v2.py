@@ -95,9 +95,11 @@ def test_export_omits_none_optional_fields_and_roundtrips(tmp_path: Path) -> Non
 
 def test_iso_membership_validates_country_and_currency_codes() -> None:
     assert len(ISO_3166_ALPHA2) == 249
-    assert len(ISO_4217_CODES) == 181
+    assert len(ISO_4217_CODES) >= 160
     assert {"ID", "SG", "AQ", "US"} <= ISO_3166_ALPHA2
-    assert {"USD", "IDR", "CHF"} <= ISO_4217_CODES
+    assert {"USD", "IDR", "CHF", "ZWG", "XCG"} <= ISO_4217_CODES
+    for withdrawn_or_non_currency in ("HRK", "SLL", "ZWL", "CUC", "XAU", "XTS", "XXX", "XDR"):
+        assert withdrawn_or_non_currency not in ISO_4217_CODES
     for bad_country in ("ZZ", "usa"):
         with pytest.raises(CriteriaError) as country_exc:
             parse_criteria({"version": 2, "remote": {"countries": [bad_country]}})

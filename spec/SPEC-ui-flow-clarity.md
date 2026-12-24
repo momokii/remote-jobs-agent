@@ -206,3 +206,15 @@ source adapters, ranking, LLM behavior, delivery, or privacy behavior changes.
   technical setup forms.
 - Tests updated/added for locale persistence, localized criteria errors, simplified
   inbox controls, evidence/draft structure, and docs tables; browser/axe re-run clean.
+
+
+## Final non-technical follow-ups (2026-12-24)
+
+- GOV.UK-style error recovery: summary title + links to fields, field-level error
+  text with `aria-invalid`/`aria-describedby` on dossier forms, shared
+  `partials/error_summary.html` across auth/form pages, focus moves to first
+  invalid field; localized criteria errors map to their fields.
+- Preference inputs: seniority and employment type use checkbox groups; preferences
+  form handles repeated form values; mobile evidence renders before pagination via
+  flex ordering and dossier nav becomes a horizontal scroll strip on narrow screens.
+- Regression tests updated; browser/axe audit re-run clean (0 violations desktop/mobile).

@@ -174,3 +174,10 @@ Research: `docs/research/nontechnical-flow-ux-2026-12-23.md`.
       action, rendered draft HTML, collapsed tracker guide
 - [x] Dashboard/run/digest/privacy/delivery plain summaries & progressive technical detail
 - [x] Tests + browser/axe re-run clean (`docs/audits/browser-ui-audit-2026-12-23.md`)
+
+## Final error/mobile follow-ups (2026-12-24 DONE)
+
+- [x] Shared error summary partial with field links; field-level errors + aria wiring
+- [x] Seniority/employment checkbox groups + repeated-form parsing; localized labels
+- [x] Mobile evidence-before-pagination ordering + horizontal dossier nav
+- [x] Browser/axe audit clean; tests updated

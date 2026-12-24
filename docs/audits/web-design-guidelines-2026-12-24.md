@@ -38,3 +38,14 @@ feedback.
   spacing and flow hint visually verified.
 - No `transition: all`, focus-visible preserved, targets remain ≥40/44px, no
   horizontal overflow at 390px (previous browser/axe audit still applies).
+
+
+## Final error/mobile addendum
+
+- `partials/error_summary.html` + `profiles/dossier.html` — error summary links
+  to fields, field-level `.error-text` with `aria-invalid`/`aria-describedby`
+  (resolves GOV.UK error-summary/error-message patterns).
+- `profiles/dossier.html` seniority/employment_type — free-text replaced with
+  checkbox groups with localized labels and unchanged server validation.
+- `app.css` / `inbox.html` — on ≤900px the selected evidence sheet is ordered before
+  pagination via flex order; dossier nav becomes a horizontal scroll strip.

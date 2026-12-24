@@ -50,7 +50,9 @@ preview, scan run detail, dan tracker. Langkah aktif ditandai
   **AI assistance** (opt-in; butuh `enabled` + `allow_profile_data` untuk
   draft AI; label budget diterjemahkan), schedule & delivery.
 - Kriteria menentukan filter lokal: title/skill/seniority/location/age/
-  salary/employment/company/keyword; pipeline tetap otoritatif.
+  salary/employment/company/keyword; pipeline tetap otoritatif. Seniority dan
+  employment type dipilih lewat checkbox (bukan teks bebas); error preferensi
+  menampilkan ringkasan bertaut ke field + pesan di bawah field terkait.
 
 ### 2) Find jobs (`Scan Now` di Dossier/Inbox/Dashboard)
 - Sumber V1: freehire public JSON API (`/api/v1/jobs/search`, hanya
@@ -73,7 +75,9 @@ preview, scan run detail, dan tracker. Langkah aktif ditandai
   halaman tersebut, lengkap dengan kode aslinya.
 - Banner scan strip menampilkan status run, waktu, next run, ringkasan stats,
   warning, dan link ke run detail.
-- **Pilih match** untuk membuka Evidence Sheet (deep-link `?job=...`). Panel
+- **Pilih match** untuk membuka Evidence Sheet (deep-link `?job=...`). Di layar
+  kecil, panel evidence tampil sebelum pagination (di bawah daftar lowongan),
+  dan perubahan urutan/fokus tetap membawa pengguna ke heading yang tepat. Panel
   evidence kosong memberi orientasi 3 langkah dan tombol "Open the first
   match". Setelah match dipilih, fokus keyboard berpindah ke heading Evidence;
   detail teknis (source_id, URL, skills, matched fields, LLM, provenance)

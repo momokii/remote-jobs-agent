@@ -19,7 +19,7 @@ Chromium/axe audits 0 violations, service `/healthz` OK. Documentation map:
 - [x] Git repo, README, AGENTS.md, CONTEXT, architecture, SPEC-v0, research snapshots
 - [x] Python 3.12 + uv project metadata, package stub, pytest/ruff config, CI workflow (`.github/workflows/ci.yml`: uv sync --locked, ruff, pytest)
 - [x] `.gitignore` blocks secrets/PII/data; synthetic tests only
-- Acceptance: `uv sync && uv run pytest && uv run ruff check .` passes locally
+- Acceptance: `uv sync --locked && uv run pytest && uv run ruff check .` passes locally
 
 ## T2 — Data models + criteria validation (DONE)
 

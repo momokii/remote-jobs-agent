@@ -47,19 +47,25 @@ def test_readme_migration_count_matches_repository() -> None:
     readme = _text("README.md")
     assert f"{len(migrations)} ordered SQL migrations" in readme
     assert "9 ordered migrations" not in readme.lower()
-    assert f"migrations/{len(migrations)}" in readme or "001" in readme
 
 
 def test_current_docs_do_not_mark_specs_proposed_and_links_resolve() -> None:
-    for rel in CURRENT_DOCS:
-        text = _text(rel)
+    markdown_files = [
+        *(REPO / rel for rel in CURRENT_DOCS),
+        *(REPO / "spec").glob("*.md"),
+        REPO / "tasks/plan.md",
+        *(REPO / "docs").rglob("*.md"),
+    ]
+    for path in sorted(set(markdown_files)):
+        rel = path.relative_to(REPO).as_posix()
+        text = path.read_text(encoding="utf-8")
         for href in LINK_RE.findall(text):
             if href.startswith(("http://", "https://", "mailto:", "#")):
                 continue
             target = unquote(href.split("#", 1)[0])
             if not target:
                 continue
-            resolved = ((REPO / rel).parent / target).resolve()
+            resolved = (path.parent / target).resolve()
             assert resolved.exists(), (rel, href)
     for spec in (REPO / "spec").glob("SPEC-*.md"):
         assert "Proposed — awaiting human review" not in spec.read_text(encoding="utf-8"), spec.name

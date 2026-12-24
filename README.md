@@ -249,7 +249,8 @@ Check & prepare → My applications**. The same flow in detail:
   channel configs, and all other accounts; it has a 100 MiB safety cap and is not a
   full backup. Retention defaults: job cache 30 days, LLM cache 7 days, digests 30
   days, delivery outbox 30 days, LLM usage 90 days, security events 90 days, all
-  configurable in bounded ranges (LLM cache allows 0; others 1–365, job cache 1–365).
+  configurable in bounded ranges (job cache 1–365; LLM cache 0–365; the rest
+  1–365).
 
 ### Error recovery
 

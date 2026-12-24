@@ -28,7 +28,7 @@ Menyediakan pondasi aplikasi web lokal yang aman dan konsisten untuk semua modul
 ## 2. Tech Stack
 
 - Python 3.12, `uv`, runtime stdlib-first.
-- Dependency runtime baru yang dibenarkan: `fastapi`, `uvicorn`, `jinja2`, `python-multipart`, `argon2-cffi` (identity), `cryptography` (vault). Foundation hanya membutuhkan `fastapi`, `uvicorn`, `jinja2`; modul lain menambah sesuai spec-nya. Test: `pytest`, `ruff`, `httpx` (untuk TestClient; dev dependency).
+- Dependency runtime baru yang dibenarkan: `fastapi`, `uvicorn`, `jinja2`, `python-multipart`, `argon2-cffi` (identity), `cryptography` (vault). Foundation hanya membutuhkan `fastapi`, `uvicorn`, `jinja2`; modul lain menambah sesuai spec-nya. Test: `pytest`, `ruff`, `httpx2` (untuk TestClient; dev dependency).
 - Tidak ada Node build step/CDN eksternal; aset lokal (CSS/JS/gambar) di-host di `static/`. Font memakai token stack dengan fallback sistem (V1 tidak membundel file woff2; tidak ada CDN).
 - SQLite via stdlib `sqlite3`; migration berupa file SQL bernomor.
 
@@ -137,7 +137,7 @@ class Database:
 def create_app(settings: Settings | None = None) -> FastAPI: ...
 ```
 
-- `create_app` melakukan: load settings → buat data dir & DB → `migrate()` → setup Jinja (`autoescape=True`, globals `t`, `csrf_token`, `format_*`, `url_for` helper) → mount static `/static` → middleware security headers + request size ceiling (6 MiB `MAX_BODY_BYTES`; upload profil tetap dibatasi 5 MiB di `profiles`) → daftar router modul (identity, profiles, scan, agent, review, scheduler, privacy) → exception handlers HTML/JSON → `/healthz`.
+- `create_app` melakukan: load settings → buat data dir & DB → `migrate()` → setup Jinja (`autoescape=True`, globals `t`, `csrf_token`, `format_*`, `url_for` helper) → mount static `/static` → middleware security headers + request size ceiling (6 MiB `MAX_BODY_BYTES`; upload profil tetap dibatasi 5 MiB di `profiles`) → daftar router modul (auth, profiles, scan, review, delivery, privacy) → exception handlers HTML/JSON → `/healthz`.
 - `GET /healthz` → `200` JSON `{"status":"ok","version":"0.1.0","db":"ok"}`; DB check `SELECT 1`; error DB → `503`.
 - Header wajib pada semua response dinamis:
   - `Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`
@@ -242,7 +242,7 @@ def healthz(request: Request) -> JSONResponse:
 
 ## 7. Testing Strategy
 
-- Framework: `pytest`; `TestClient` FastAPI via `httpx` dev dependency; temp data dir (`tmp_path`) + fresh SQLite per test; tidak ada network.
+- Framework: `pytest`; `TestClient` FastAPI via `httpx2` dev dependency; temp data dir (`tmp_path`) + fresh SQLite per test; tidak ada network.
 - Test unit: Settings env/validation; Database migration idempotent/rollback/PRAGMA; headers/security middleware; i18n key parity/fallback/params/locale resolution; pagination math/validation/HTML partial; token CSS memuat token wajib; base template punya skip link/main/aria-live; tidak ada inline script/style di template.
 - Test integrasi: `create_app` start di temp data dir, `/healthz` 200, static file terserved dengan header benar, 404/500 error page format; CLI `web --help`/`maintenance --once` (tanpa start server nyata).
 - Accessibility/guideline: template tests memastikan `lang`, skip link, `aria-label` nav, `aria-current`, no inline handler; review `web-design-guidelines` sebelum merge (fresh `command.md`, output `file:line`).

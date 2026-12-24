@@ -114,7 +114,7 @@ Two-axis review of `7796019...071ce08` surfaced and the follow-up commit fixed:
 
 Re-run at the post-review commit: `uv run ruff check .` → All checks passed;
 `uv run pytest -o addopts=""` → **200 passed, 2 skipped** at that commit (final
-follow-up baseline below is 210 passed, 2 skipped (206 at the follow-up code commit plus 4 final docs-consistency tests)); standard and polish
+follow-up baseline below is 206 passed, 2 skipped; final docs/repo verification with 210 passed is recorded in `docs-and-repo-verification-2026-12-24.md`); standard and polish
 browser/axe scripts → **0 axe violations, 0 unexpected console errors** on all
 listed pages/states.
 
@@ -152,7 +152,7 @@ usability/screen-reader/native Indonesian review still manual.
 Verification at this follow-up (fresh):
 
 - `uv run ruff check .` → All checks passed
-- `uv run pytest -o addopts=""` → **210 passed, 2 skipped** (final docs state; 4 docs-consistency tests added after follow-up code commits)
+- `uv run pytest -o addopts=""` → **206 passed, 2 skipped** (at the follow-up code commit; final docs baseline: see `docs-and-repo-verification-2026-12-24.md`)
 - Follow-up browser check (headless Chromium, synthetic fixture):
   - `dossier_followup`: summary present, 10 regions, 5 sources, delete confirm
     field present, salary details closed; summary `#salary_min` link opens

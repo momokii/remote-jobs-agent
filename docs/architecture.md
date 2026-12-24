@@ -3,7 +3,7 @@
 **Status:** V0 dry-run CLI + local-first multi-account web app v1 implemented, with
 UI clarity (V1.1), UI polish (V1.2), and follow-up hardening (V1.3) deltas. There is
 **no application submission path**. Current baseline verification: `ruff` clean,
-206 passed + 2 skipped offline tests; browser/axe audits 0 violations. Dates and
+210 passed + 2 skipped offline tests; browser/axe audits 0 violations. Dates and
 numeric snapshots live in [`docs/audits/`](audits/).
 
 ```text
@@ -65,7 +65,7 @@ CSRF + same-origin checks and return 404 across accounts.
   `POST /account/profile`, `POST /account/password`, owner-only `GET /accounts`,
   `POST /accounts/invites`, `POST /accounts/invites/{id}/revoke`,
   `POST /accounts/{id}/enable`, `POST /accounts/{id}/disable`.
-- Profiles: `GET /profiles`, `GET/POST /profiles`, `GET /profiles/{id}`,
+- Profiles: `GET /profiles`, `GET /profiles/new`, `POST /profiles`, `GET /profiles/{id}`,
   `POST /profiles/{id}/{rename,identity,criteria,criteria/import,llm,schedule,delivery,resume,resume/delete,archive,delete}`,
   `GET /profiles/{id}/criteria/export`.
 - Review: `GET /` (home), `GET /profiles/{id}/inbox`, `GET /profiles/{id}/jobs/{job_id}`,

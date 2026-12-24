@@ -160,7 +160,7 @@ Personal files (`criteria.json`, profile/CV, out data) are gitignored; fixtures 
 
 ## 8. Acceptance criteria for V0
 
-1. `uv sync && uv run pytest` passes with **0 network calls** (tests use fixtures).
+1. `uv sync --locked && uv run pytest` passes with **0 network calls** (tests use fixtures).
 2. `uv run ruff check .` passes.
 3. Criteria validation rejects malformed files with clear messages and supports the schema above.
 4. Freehire adapter parses fixture into `Job`s, preserves provenance/aggregator-redirect flag,

@@ -54,6 +54,7 @@ record results at that date/commit and may have lower test counts than today.
 - [`audits/browser-ui-audit-2026-12-23.md`](audits/browser-ui-audit-2026-12-23.md)
 - [`audits/ui-polish-audit-2026-12-24.md`](audits/ui-polish-audit-2026-12-24.md) — includes post-review fixes and follow-up hardening
 - [`audits/web-design-guidelines-2026-12-24.md`](audits/web-design-guidelines-2026-12-24.md)
+- [`audits/docs-and-repo-verification-2026-12-24.md`](audits/docs-and-repo-verification-2026-12-24.md) — docs link/env/migration/flag consistency and repository publication checks
 
 ## Historical research and plans (dated snapshots — not current contracts)
 
@@ -88,6 +89,11 @@ pass); use the current guides above for present behavior.
   flow steps have bilingual copy, `docs/user-flow.md` covers every flag and step
   heading/keywords, and static error/dynamic validation messages have bilingual
   catalog entries.
+- `tests/test_docs_consistency.py` checks: README documents every config env var
+  and flag, migration count matches the repository, local Markdown file links in
+  current docs/specs/tasks/historical snapshots resolve, module specs are not
+  left in "Proposed" state, and dated research/plans/audits carry a historical
+  snapshot banner. (Anchor-only `#fragment` targets are not machine-checked.)
 - Documentation changes should be verified against actual commands/routes/tests before
   committing; deployment-specific paths/IPs and secrets must never be committed —
   use placeholders from `docs/operations.md`.

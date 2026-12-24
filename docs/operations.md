@@ -78,10 +78,12 @@ Never commit backups, `.master.key`, env files, or PII-bearing data. Prefer stop
 the service briefly for a consistent SQLite copy:
 
 ```bash
-# Backup
+# Backup (DATA_DIR_PARENT/DATA_DIR_NAME describe RJA_DATA_DIR; default <repo>/data)
 systemctl --user stop remote-jobs-agent.service
 STAMP=$(date +%Y%m%d-%H%M%S)
-tar -C <repo> -czf /path/secure/rja-data-$STAMP.tgz data
+DATA_DIR_PARENT="$(dirname "<data-dir>")"
+DATA_DIR_NAME="$(basename "<data-dir>")"
+tar -C "$DATA_DIR_PARENT" -czf /path/secure/rja-data-$STAMP.tgz "$DATA_DIR_NAME"
 tar -C ~/.config/remote-jobs-agent -czf /path/secure/rja-config-$STAMP.tgz \
   opencode-go.env service.env
 chmod 600 /path/secure/rja-data-$STAMP.tgz /path/secure/rja-config-$STAMP.tgz
@@ -98,7 +100,9 @@ other accounts, and logs.
 ```bash
 # Restore (stop first; extract env files outside the repo)
 systemctl --user stop remote-jobs-agent.service
-tar -C <repo> -xzf /path/secure/rja-data-YYYYMMDD-HHMMSS.tgz
+DATA_DIR_PARENT="$(dirname "<data-dir>")"
+DATA_DIR_NAME="$(basename "<data-dir>")"
+tar -C "$DATA_DIR_PARENT" -xzf /path/secure/rja-data-YYYYMMDD-HHMMSS.tgz
 mkdir -p ~/.config/remote-jobs-agent
 tar -C ~/.config/remote-jobs-agent -xzf /path/secure/rja-config-YYYYMMDD-HHMMSS.tgz
 chmod 700 ~/.config/remote-jobs-agent

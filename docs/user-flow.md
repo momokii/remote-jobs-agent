@@ -48,7 +48,7 @@ preview, scan run detail, dan tracker. Langkah aktif ditandai
   yang dikelompokkan menjadi **What you want / Where & job age / Pay & type
   (optional) / More preferences (optional) / Advanced filters (optional)**
   (titles/skills/seniority/remote/max age/salary/employment/exclusions), resume
-  (PDF/DOCX/TXT ≤ 5 MB, terenkripsi), **AI help (optional)** (butuh `enabled` +
+  (PDF/DOCX/TXT ≤ 5 MiB, terenkripsi), **AI help (optional)** (butuh `enabled` +
   `allow_profile_data` untuk draft AI; budget label diterjemahkan), jadwal
   pencarian, dan preferensi delivery.
 - Kriteria menentukan filter lokal: title/skill/seniority/location/age/

@@ -49,7 +49,7 @@ from remote_jobs_agent.web.auth_routes import RedirectToLogin
 from remote_jobs_agent.web.auth_routes import router as auth_router
 from remote_jobs_agent.web.config import Settings
 from remote_jobs_agent.web.headers import SecurityHeadersMiddleware
-from remote_jobs_agent.web.i18n import get_translator
+from remote_jobs_agent.web.i18n import get_translator, resolve_locale
 from remote_jobs_agent.web.templating import render_template, safe_next
 
 logger = logging.getLogger(__name__)
@@ -124,6 +124,16 @@ def _wants_json(request: Request) -> bool:
     return request.url.path.startswith("/api") or "application/json" in accept
 
 
+def safe_error_detail(translator: object, locale: str, detail: str | None) -> str | None:
+    """Return a detail only when it is a known bilingual catalog key."""
+    if not detail:
+        return None
+    has_key = getattr(translator, "has_key", None)
+    if callable(has_key) and (has_key(locale, detail) or has_key("en", detail)):
+        return detail
+    return None
+
+
 def _error_response(
     request: Request,
     *,
@@ -133,24 +143,29 @@ def _error_response(
     detail: str | None = None,
     code: str | None = None,
 ) -> Response:
+    account = getattr(request.state, "account", None)
+    locale = getattr(request.state, "locale", None) or resolve_locale(
+        account_locale=getattr(account, "locale", None),
+        cookie_locale=request.cookies.get("rja_locale"),
+        accept_language=request.headers.get("accept-language"),
+    )
+    translator = request.app.state.services.translator
+    visible_detail = safe_error_detail(translator, locale, detail)
     if _wants_json(request):
         body: dict[str, object] = {
             "error": {
                 "code": code or f"http_{status_code}",
-                "message": detail or message_key,
+                "message": visible_detail or message_key,
             }
         }
         return JSONResponse(body, status_code=status_code)
-    account = getattr(request.state, "account", None)
-    locale = getattr(request.state, "locale", None) or "en"
-    translator = request.app.state.services.translator
     html = render_template(
         request,
         "errors/error.html",
         {
             "title_key": title_key,
             "message_key": message_key,
-            "detail": detail,
+            "detail": visible_detail,
             "account": account,
             "locale": locale,
             "t": translator.bind(locale),

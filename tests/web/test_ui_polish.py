@@ -533,3 +533,33 @@ def test_login_validation_error_uses_linked_summary_and_field_error(app_env) -> 
     assert 'aria-invalid="true"' in response.text
     assert 'aria-describedby="error-email"' in response.text
     assert '<div class="danger-box" role="alert">' not in response.text
+
+
+def test_unknown_error_details_are_hidden_but_known_keys_localize(app_env) -> None:
+    from remote_jobs_agent.web.app import safe_error_detail
+    from remote_jobs_agent.web.i18n import get_translator
+
+    client = app_env.client
+    missing = client.get("/no-such-page")
+    assert missing.status_code == 404
+    assert "Page not found" in missing.text
+    assert "Not Found" not in missing.text
+
+    missing_json = client.get("/no-such-page", headers={"accept": "application/json"})
+    assert missing_json.status_code == 404
+    assert "Not Found" not in str(missing_json.json())
+
+    translator = get_translator()
+    assert safe_error_detail(translator, "en", "raw internal detail: token=abc") is None
+    assert (
+        safe_error_detail(translator, "en", "locale is not supported")
+        == "locale is not supported"
+    )
+
+    localized = client.get("/locale/fr")
+    assert localized.status_code == 400
+    assert "Language is not supported." in localized.text
+    client.cookies.set("rja_locale", "id")
+    localized_id = client.get("/locale/fr")
+    assert localized_id.status_code == 400
+    assert "Bahasa tidak didukung." in localized_id.text

@@ -48,7 +48,7 @@
     {% include "review/_scan_strip.html" %}
     {% set action = lane.next_action %}
     <p class="muted">{{ t(action.hint_key) }}</p>
-    <div class="cluster">
+    <div class="cluster lane-actions">
       {% if action.kind == 'scan' %}
       <form class="inline-form" method="post" action="/profiles/{{ lane.profile.id }}/scan" data-scan-form data-scanning-label="{{ t('scan.scanning') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

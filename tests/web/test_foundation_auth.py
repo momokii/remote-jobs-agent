@@ -685,3 +685,52 @@ def test_language_switch_and_setup_locale_persist(app_env) -> None:
     assert "Langkah Anda" in dashboard.text
     bad = client.get("/locale/xx?next=/setup", follow_redirects=False)
     assert bad.status_code == 400
+
+
+def test_logged_in_language_switch_logout_notice_and_header_polish(logged_in) -> None:
+    env = logged_in
+    client = env.client
+    switched = client.get("/locale/id?next=/", follow_redirects=False)
+    assert switched.status_code == 303
+    assert env.services.accounts.get_account(env.owner.id).locale == "id"
+    home = client.get("/")
+    assert '<html lang="id">' in home.text
+    assert "Beranda" in home.text
+    assert 'class="flow-hint-label">Sekarang:</strong>' in home.text
+    assert 'class="header-actions"' in home.text
+    assert "account-identity" in home.text and "account-logout" in home.text
+    switched_back = client.get("/locale/en?next=/", follow_redirects=False)
+    assert switched_back.status_code == 303
+    assert env.services.accounts.get_account(env.owner.id).locale == "en"
+    home = client.get("/")
+    assert '<html lang="en">' in home.text
+    token = csrf_from(home.text)
+    logout = client.post("/logout", data={"csrf_token": token}, follow_redirects=False)
+    assert logout.status_code == 303
+    assert logout.headers["location"].startswith("/login?notice=auth.logout.done")
+    login_after = client.get(logout.headers["location"])
+    assert "You have been signed out." in login_after.text
+
+
+def test_login_error_alert_has_title_and_body(app_env) -> None:
+    client = app_env.client
+    app_env.services.accounts.setup_owner(
+        email="owner@example.invalid",
+        display_name="Owner",
+        password="longpassword123",
+        consent_accepted=True,
+    )
+    page = client.get("/login")
+    token = csrf_from(page.text)
+    response = client.post(
+        "/login",
+        data={
+            "email": "owner@example.invalid",
+            "password": "wrongpassword123",
+            "csrf_token": token,
+        },
+    )
+    assert response.status_code == 401
+    assert "Could not sign in" in response.text
+    assert "Email or password is incorrect." in response.text
+    assert '<div class="danger-box" role="alert">' in response.text

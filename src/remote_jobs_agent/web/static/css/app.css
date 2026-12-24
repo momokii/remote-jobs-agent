@@ -235,11 +235,53 @@ button:disabled,
   background: var(--color-mist);
 }
 
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .account-menu {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  padding-left: var(--space-3);
+  border-left: var(--line-width) solid var(--color-line);
   font-size: var(--text-sm);
+}
+
+.account-identity {
+  display: grid;
+  gap: 2px;
+  line-height: 1.15;
+}
+
+.account-name {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.account-role {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+.account-menu .account-logout {
+  background: transparent;
+  color: var(--color-ink);
+  border-color: var(--color-line);
+  min-height: 40px;
+}
+
+.account-menu .account-logout:hover {
+  background: var(--color-mist);
+  border-color: var(--color-line);
+  color: var(--color-ink);
+}
+
+.site-header-inner .header-actions {
+  margin-left: 0;
 }
 
 .locale-switch {
@@ -343,30 +385,85 @@ main {
   min-width: 0;
 }
 
-.notice {
+.notice,
+.warning-box,
+.danger-box {
   background: var(--color-surface);
-  border: var(--line-width) solid var(--color-petrol);
-  border-left: 4px solid var(--color-petrol);
+  border: var(--line-width) solid var(--color-line);
+  border-left-width: 4px;
+  border-left-style: solid;
   border-radius: var(--radius-control);
   padding: var(--space-3) var(--space-4);
   margin-bottom: var(--space-4);
+  display: flow-root;
+}
+
+.notice {
+  border-color: var(--color-petrol);
+  border-left-color: var(--color-petrol);
 }
 
 .warning-box {
-  background: var(--color-surface);
-  border: var(--line-width) solid var(--color-ochre);
-  border-left: 4px solid var(--color-ochre);
-  border-radius: var(--radius-control);
-  padding: var(--space-3) var(--space-4);
-  margin-bottom: var(--space-4);
+  border-color: var(--color-ochre);
+  border-left-color: var(--color-ochre);
 }
 
 .danger-box {
-  background: var(--color-surface);
-  border: var(--line-width) solid var(--color-madder);
-  border-left: 4px solid var(--color-madder);
-  border-radius: var(--radius-control);
-  padding: var(--space-3) var(--space-4);
+  border-color: var(--color-madder);
+  border-left-color: var(--color-madder);
+}
+
+.notice ul,
+.warning-box ul,
+.danger-box ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.notice p,
+.warning-box p,
+.danger-box p {
+  margin: 0;
+}
+
+.notice p + p,
+.warning-box p + p,
+.danger-box p + p,
+.notice p + ul,
+.warning-box p + ul,
+.danger-box p + ul {
+  margin-top: var(--space-2);
+}
+
+.alert-title {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--text-lg);
+  line-height: 1.25;
+  color: var(--color-ink);
+}
+
+.alert-body {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+}
+
+.danger-box .alert-body,
+.warning-box .alert-body {
+  max-width: var(--prose-max);
+}
+
+.danger-box .alert-title {
+  color: var(--color-madder-dark);
+}
+
+.error-text {
+  color: var(--color-madder-dark);
+  font-size: var(--text-sm);
 }
 
 .tag {
@@ -465,11 +562,6 @@ input[type="radio"] {
   font-weight: 400;
 }
 
-.error-text {
-  color: var(--color-madder-dark);
-  font-size: var(--text-sm);
-}
-
 .form-actions {
   display: flex;
   flex-wrap: wrap;
@@ -552,6 +644,14 @@ th.num {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: var(--space-4);
+}
+
+.board-lanes .lane-actions {
+  margin-bottom: var(--space-4);
+}
+
+.board-lanes .match-list {
+  margin-top: var(--space-3);
 }
 
 .split-layout {
@@ -829,6 +929,11 @@ th.num {
   max-width: var(--prose-max);
 }
 
+.flow-hint-label {
+  color: var(--color-petrol-dark);
+  font-weight: 600;
+}
+
 .flag-legend {
   padding: var(--space-3) var(--space-4);
   margin-bottom: var(--space-4);
@@ -1091,6 +1196,14 @@ section[id],
   }
   .site-header-inner {
     align-items: flex-start;
+  }
+  .header-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .account-menu {
+    padding-left: 0;
+    border-left: 0;
   }
   section[id],
   :target {

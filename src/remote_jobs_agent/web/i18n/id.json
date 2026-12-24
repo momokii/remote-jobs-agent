@@ -92,7 +92,7 @@
   "auth.form.invite_link": "Tautan undangan (ditampilkan sekali)",
   "auth.form.disable": "Nonaktifkan",
   "auth.form.password_help": "Gunakan minimal 12 karakter.",
-  "auth.role.owner": "Admin (pemilik)",
+  "auth.role.owner": "Admin",
   "auth.role.member": "Anggota",
   "auth.account.saved": "Akun diperbarui.",
   "auth.account.password_saved": "Kata sandi diubah.",
@@ -827,5 +827,10 @@
   "criteria.error.max_age": "Masukkan jumlah hari bulat, 0 atau lebih.",
   "review.draft.apply_guide": "Gunakan draft ini sebagai panduan saat melamar di situs perusahaan. Belum ada yang dikirim.",
   "review.filter.q_placeholder": "Coba “backend”, “desainer”, atau nama perusahaan",
-  "scan.warnings_count": "{count} catatan sumber — lihat detail pencarian"
+  "scan.warnings_count": "{count} catatan sumber — lihat detail pencarian",
+  "auth.login.failed_title": "Tidak bisa masuk",
+  "auth.login.throttled_title": "Masuk dijeda sebentar",
+  "errors.check_title": "Periksa kembali isian Anda",
+  "nav.main": "Menu utama",
+  "auth.logout.done": "Anda sudah keluar."
 }

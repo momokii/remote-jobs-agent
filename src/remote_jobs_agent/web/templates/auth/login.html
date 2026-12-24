@@ -5,7 +5,12 @@
   <h1>{{ t('auth.login.title') }}</h1>
   {% if errors %}
   <div class="danger-box" role="alert">
+    <p class="alert-title">{{ t(error_title or 'auth.login.failed_title') }}</p>
+    {% if errors|length == 1 %}
+    <p class="alert-body">{{ t(errors[0]) }}</p>
+    {% else %}
     <ul>{% for error in errors %}<li>{{ t(error) }}</li>{% endfor %}</ul>
+    {% endif %}
   </div>
   {% endif %}
   <form method="post" action="/login" class="stack">

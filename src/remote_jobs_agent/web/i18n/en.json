@@ -92,7 +92,7 @@
   "auth.form.invite_link": "Invite link (shown once)",
   "auth.form.disable": "Disable",
   "auth.form.password_help": "Use at least 12 characters.",
-  "auth.role.owner": "Admin (owner)",
+  "auth.role.owner": "Admin",
   "auth.role.member": "Member",
   "auth.account.saved": "Account updated.",
   "auth.account.password_saved": "Password changed.",
@@ -827,5 +827,10 @@
   "criteria.error.max_age": "Enter a whole number of days, 0 or more.",
   "review.draft.apply_guide": "Use this draft as a guide when applying on the company's site. Nothing has been sent.",
   "review.filter.q_placeholder": "Try “backend”, “designer”, or a company name",
-  "scan.warnings_count": "{count} source note(s) — see search details"
+  "scan.warnings_count": "{count} source note(s) — see search details",
+  "auth.login.failed_title": "Could not sign in",
+  "auth.login.throttled_title": "Sign-in paused",
+  "errors.check_title": "Please check the form",
+  "nav.main": "Main",
+  "auth.logout.done": "You have been signed out."
 }

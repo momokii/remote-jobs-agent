@@ -22,7 +22,7 @@
         <span class="brand-word">{{ t('app.name') }}</span>
       </a>
       {% if account %}
-      <nav class="site-nav" aria-label="{{ t('nav.dashboard') }}">
+      <nav class="site-nav" aria-label="{{ t('nav.main') }}">
         <a href="/" {% if current_path == '/' %}aria-current="page"{% endif %}>{{ t('nav.dashboard') }}</a>
         <a href="/profiles" {% if current_path.startswith('/profiles') %}aria-current="page"{% endif %}>{{ t('nav.profiles') }}</a>
         <a href="/settings/delivery" {% if current_path.startswith('/settings/delivery') %}aria-current="page"{% endif %}>{{ t('nav.delivery') }}</a>
@@ -32,23 +32,25 @@
         {% endif %}
         <a href="/account" {% if current_path == '/account' %}aria-current="page"{% endif %}>{{ t('nav.account') }}</a>
       </nav>
-      <nav class="locale-switch" aria-label="{{ t('nav.language') }}">
-        <a href="/locale/en?next={{ current_path }}" {% if locale == 'en' %}aria-current="true"{% endif %}>EN</a>
-        <a href="/locale/id?next={{ current_path }}" {% if locale == 'id' %}aria-current="true"{% endif %}>ID</a>
-      </nav>
-      <div class="account-menu">
-        <span class="muted">{{ account.display_name }} ({{ t('auth.role.' ~ account.role) }})</span>
-        <form class="inline-form" action="/logout" method="post">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit" class="btn-secondary btn-small">{{ t('nav.logout') }}</button>
-        </form>
-      </div>
-      {% else %}
-      <nav class="locale-switch" aria-label="{{ t('nav.language') }}">
-        <a href="/locale/en?next={{ current_path }}" {% if locale == 'en' %}aria-current="true"{% endif %}>EN</a>
-        <a href="/locale/id?next={{ current_path }}" {% if locale == 'id' %}aria-current="true"{% endif %}>ID</a>
-      </nav>
       {% endif %}
+      <div class="header-actions">
+        <nav class="locale-switch" aria-label="{{ t('nav.language') }}">
+          <a href="/locale/en?next={{ current_path }}" {% if locale == 'en' %}aria-current="true"{% endif %} lang="en">EN</a>
+          <a href="/locale/id?next={{ current_path }}" {% if locale == 'id' %}aria-current="true"{% endif %} lang="id">ID</a>
+        </nav>
+        {% if account %}
+        <div class="account-menu">
+          <span class="account-identity">
+            <span class="account-name">{{ account.display_name }}</span>
+            <span class="account-role">{{ t('auth.role.' ~ account.role) }}</span>
+          </span>
+          <form class="inline-form" action="/logout" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="btn-secondary btn-small account-logout">{{ t('nav.logout') }}</button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
     </div>
   </header>
   <div id="scan-status" class="visually-hidden" role="status" aria-live="polite"></div>

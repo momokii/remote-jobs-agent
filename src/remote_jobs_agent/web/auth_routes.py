@@ -187,6 +187,11 @@ def _redirect_if_logged_in(request: Request) -> RedirectResponse | None:
 def switch_locale(request: Request, locale: str, next: str = "/") -> RedirectResponse:
     if locale not in {"en", "id"}:
         raise ValidationError("locale is not supported")
+    services = request.app.state.services
+    session = get_session(services.db, request.cookies.get(SESSION_COOKIE))
+    if session is not None:
+        account = services.accounts.get_account(session.account_id)
+        services.accounts.set_locale(actor=account, locale=locale)
     response = redirect(safe_next(next))
     response.set_cookie(
         "rja_locale",
@@ -293,6 +298,7 @@ def login_submit(
             {
                 "form": {"email": email},
                 "errors": ["auth.login.throttled"],
+                "error_title": "auth.login.throttled_title",
                 "next": safe_next(next),
             },
             status_code=429,
@@ -307,6 +313,7 @@ def login_submit(
             {
                 "form": {"email": email},
                 "errors": ["auth.login.invalid"],
+                "error_title": "auth.login.failed_title",
                 "next": safe_next(next),
             },
             status_code=401,
@@ -340,7 +347,7 @@ def logout(
     services = request.app.state.services
     session = request.state.session
     revoke_session(services.db, session.id)
-    response = redirect("/login")
+    response = redirect(redirect_with_notice("/login", "auth.logout.done"))
     _clear_session_cookie(response)
     return response
 

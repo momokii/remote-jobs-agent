@@ -31,7 +31,7 @@ V2_EXTRA_KEYS = {
 }
 ALLOWED_TOP_LEVEL_KEYS_V2 = ALLOWED_TOP_LEVEL_KEYS_V1 | V2_EXTRA_KEYS
 ALLOWED_REMOTE_KEYS = {"worldwide_only", "countries", "regions"}
-SENIORITY_VALUES = {
+SENIORITY_ORDER = (
     "intern",
     "junior",
     "middle",
@@ -40,7 +40,8 @@ SENIORITY_VALUES = {
     "staff",
     "principal",
     "c_level",
-}
+)
+SENIORITY_VALUES = set(SENIORITY_ORDER)
 SENIORITY_ALIASES = {"mid": "middle"}
 REGION_VALUES = {
     "global",
@@ -55,14 +56,15 @@ REGION_VALUES = {
     "none",
 }
 SOURCE_TYPE_VALUES = {"ats", "company", "aggregator", "social", "unknown"}
-EMPLOYMENT_TYPE_VALUES = {
+EMPLOYMENT_TYPE_ORDER = (
     "full_time",
     "part_time",
     "contract",
     "internship",
     "fellowship",
     "freelance",
-}
+)
+EMPLOYMENT_TYPE_VALUES = set(EMPLOYMENT_TYPE_ORDER)
 _COUNTRY_CODE_RE = re.compile(r"^[A-Za-z]{2}$")
 _CURRENCY_RE = re.compile(r"^[A-Za-z]{3}$")
 

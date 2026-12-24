@@ -132,11 +132,12 @@
             <input id="skills_all" name="skills_all" type="text" value="{{ criteria_form.skills_all }}"{{ invalid('skills_all') }} placeholder="e.g. go">
 {{ field_error('skills_all') }}
           </div>
-          <div class="field">
+          <div class="field" id="seniority">
             <span class="label">{{ t('profiles.field.seniority') }}</span>
-            <div class="checkbox-group" role="group" aria-label="{{ t('profiles.field.seniority') }}">
-              {% for value in ['intern', 'junior', 'mid', 'senior', 'lead', 'staff', 'principal'] %}
-              <label class="checkbox-option"><input type="checkbox" name="seniority" value="{{ value }}" {% if value in criteria_form.seniority_values %}checked{% endif %}> {{ t('profiles.seniority.' ~ value) }}</label>
+            <div class="checkbox-group" role="group" aria-labelledby="seniority-label">
+              <span class="visually-hidden" id="seniority-label">{{ t('profiles.field.seniority') }}</span>
+              {% for value in seniority_options %}
+              <label class="checkbox-option"><input type="checkbox" name="seniority" value="{{ value }}" {% if value in criteria_form.seniority_values %}checked{% endif %}{{ invalid('seniority') }}> {{ t('profiles.seniority.' ~ value) }}</label>
               {% endfor %}
             </div>
             {{ field_error('seniority') }}
@@ -180,11 +181,12 @@
             <input id="salary_currency" name="salary_currency" type="text" maxlength="3" autocomplete="off" value="{{ criteria_form.salary_currency }}"{{ invalid('salary_currency') }} placeholder="e.g. USD">
 {{ field_error('salary_currency') }}
           </div>
-          <div class="field">
+          <div class="field" id="employment_type">
             <span class="label">{{ t('profiles.field.employment_type') }}</span>
-            <div class="checkbox-group" role="group" aria-label="{{ t('profiles.field.employment_type') }}">
-              {% for value in ['full_time', 'part_time', 'contract', 'internship', 'freelance'] %}
-              <label class="checkbox-option"><input type="checkbox" name="employment_type" value="{{ value }}" {% if value in criteria_form.employment_type_values %}checked{% endif %}> {{ t('profiles.employment.' ~ value) }}</label>
+            <div class="checkbox-group" role="group" aria-labelledby="employment-type-label">
+              <span class="visually-hidden" id="employment-type-label">{{ t('profiles.field.employment_type') }}</span>
+              {% for value in employment_options %}
+              <label class="checkbox-option"><input type="checkbox" name="employment_type" value="{{ value }}" {% if value in criteria_form.employment_type_values %}checked{% endif %}{{ invalid('employment_type') }}> {{ t('profiles.employment.' ~ value) }}</label>
               {% endfor %}
             </div>
             {{ field_error('employment_type') }}
@@ -272,16 +274,19 @@
       <form method="post" action="/profiles/{{ profile.id }}/llm" class="stack">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="checkbox-field">
-          <input id="llm_enabled" name="enabled" type="checkbox" value="1" {% if llm_settings.enabled %}checked{% endif %} {% if error_section == 'llm' %}data-focus-error aria-invalid="true"{% endif %}>
+          <input id="llm_enabled" name="enabled" type="checkbox" value="1" {% if llm_settings.enabled %}checked{% endif %}{{ invalid('llm_enabled') }}>
           <label for="llm_enabled">{{ t('profiles.field.llm_enabled') }}</label>
+          {{ field_error('llm_enabled') }}
         </div>
         <div class="checkbox-field">
-          <input id="llm_allow_profile_data" name="allow_profile_data" type="checkbox" value="1" {% if llm_settings.allow_profile_data %}checked{% endif %}>
+          <input id="llm_allow_profile_data" name="allow_profile_data" type="checkbox" value="1" {% if llm_settings.allow_profile_data %}checked{% endif %}{{ invalid('llm_allow_profile_data') }}>
           <label for="llm_allow_profile_data">{{ t('profiles.field.llm_allow_profile_data') }}</label>
+          {{ field_error('llm_allow_profile_data') }}
         </div>
         <div class="checkbox-field">
-          <input id="llm_ranking_enabled" name="ranking_enabled" type="checkbox" value="1" {% if llm_settings.ranking_enabled %}checked{% endif %}>
+          <input id="llm_ranking_enabled" name="ranking_enabled" type="checkbox" value="1" {% if llm_settings.ranking_enabled %}checked{% endif %}{{ invalid('llm_ranking_enabled') }}>
           <label for="llm_ranking_enabled">{{ t('profiles.field.llm_ranking_enabled') }}</label>
+          {{ field_error('llm_ranking_enabled') }}
         </div>
         <details class="details-panel"{% if error_section == 'llm' and focus_field in ['max_calls_per_run', 'max_tokens_per_run', 'max_tokens_per_call'] %} open{% endif %}>
           <summary>{{ t('profiles.llm.limits') }}</summary>
@@ -320,6 +325,7 @@
             <option value="daily" {% if schedule.mode == 'daily' %}selected{% endif %}>{{ t('profiles.schedule.daily') }}</option>
             <option value="weekly" {% if schedule.mode == 'weekly' %}selected{% endif %}>{{ t('profiles.schedule.weekly') }}</option>
           </select>
+          {{ field_error('schedule_mode') }}
         </div>
         <div class="field" data-schedule-field="timezone"{% if schedule.mode == 'manual' %} hidden{% endif %}>
           <label for="schedule_timezone">{{ t('profiles.field.schedule_timezone') }}</label>
@@ -343,6 +349,7 @@
             <option value="{{ idx }}" {% if (schedule.weekday if schedule.weekday is defined and schedule.weekday is not none else 0) == idx %}selected{% endif %}>{{ t(key) }}</option>
             {% endfor %}
           </select>
+          {{ field_error('schedule_weekday') }}
         </div>
         <div class="checkbox-field" data-schedule-field="enabled"{% if schedule.mode == 'manual' %} hidden{% endif %}>
           <input id="schedule_enabled" name="enabled" type="checkbox" value="1" {% if schedule.mode != 'manual' and schedule.enabled %}checked{% endif %}{{ invalid('schedule_enabled') }}>

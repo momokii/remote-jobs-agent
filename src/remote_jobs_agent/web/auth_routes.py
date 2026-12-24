@@ -159,6 +159,30 @@ def require_owner(account: Account = Depends(get_current_account)) -> Account:
     return account
 
 
+def _auth_error_payload(messages: list[str], *, default_field: str) -> dict:
+    items: list[dict[str, str]] = []
+    for message in messages:
+        low = message.lower()
+        if "email" in low or "invite" in low or "account already" in low:
+            field = "email"
+        elif "display name" in low:
+            field = "display_name"
+        elif "password" in low:
+            field = "password_confirm" if "confirm" in low or "match" in low else "password"
+        elif "consent" in low:
+            field = "consent"
+        elif "role" in low:
+            field = "invite_role"
+        else:
+            field = default_field
+        items.append({"field": field, "message": message})
+    return {
+        "error_items": items,
+        "field_errors": {items[0]["field"]: items[0]["message"]} if items else {},
+        "focus_field": items[0]["field"] if items else default_field,
+    }
+
+
 def _render_auth_page(
     request: Request,
     template: str,
@@ -247,10 +271,15 @@ def setup_submit(
     except ConflictError:
         return redirect(redirect_with_notice("/login", "auth.setup.exists"))
     except ValidationError as exc:
+        messages = error_messages(exc)
         return _render_auth_page(
             request,
             "auth/setup.html",
-            {"form": {"email": email, "display_name": display_name}, "errors": error_messages(exc)},
+            {
+                "form": {"email": email, "display_name": display_name},
+                "errors": messages,
+                **_auth_error_payload(messages, default_field="email"),
+            },
             status_code=400,
         )
     delete_pre_auth(services.db, preauth.id)
@@ -423,6 +452,7 @@ def invite_submit(
                 "token": token,
                 "form": {"display_name": display_name},
                 "errors": error_messages(exc),
+                **_auth_error_payload(error_messages(exc), default_field="display_name"),
             },
             status_code=400,
         )
@@ -565,10 +595,12 @@ def accounts_invite_submit(
     try:
         invite = services.accounts.create_invite(actor=account, email=email, role=role)
     except (ValidationError, ConflictError, ForbiddenError) as exc:
+        messages = error_messages(exc)
         return render_template(
             request,
             "auth/accounts.html",
-            _accounts_context(request, services, account, errors=error_messages(exc)),
+            _accounts_context(request, services, account, errors=messages)
+            | _auth_error_payload(messages, default_field="invite_email"),
             status_code=400,
         )
     return render_template(
@@ -613,10 +645,12 @@ def accounts_enable(
     except NotFoundError:
         raise
     except (ValidationError, ConflictError, ForbiddenError) as exc:
+        messages = error_messages(exc)
         return render_template(
             request,
             "auth/accounts.html",
-            _accounts_context(request, services, account, errors=error_messages(exc)),
+            _accounts_context(request, services, account, errors=messages)
+            | _auth_error_payload(messages, default_field="invite_email"),
             status_code=400,
         )
     return redirect(redirect_with_notice("/accounts", "auth.account.saved"))

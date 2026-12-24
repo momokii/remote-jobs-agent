@@ -128,10 +128,10 @@
   "profiles.field.titles_exclude": "Job titles to avoid (comma-separated)",
   "profiles.field.skills_any": "Skills you have (at least one, comma-separated)",
   "profiles.field.skills_all": "Skills every job must require (comma-separated)",
-  "profiles.field.seniority": "Experience level (comma-separated)",
+  "profiles.field.seniority": "Experience level",
   "profiles.field.salary_min": "Minimum salary (optional)",
   "profiles.field.salary_currency": "Currency (3-letter code, e.g. USD)",
-  "profiles.field.employment_type": "Employment type (comma-separated)",
+  "profiles.field.employment_type": "Employment type",
   "profiles.field.exclude_companies": "Companies to avoid",
   "profiles.field.exclude_keywords": "Words to avoid in a job",
   "profiles.field.countries": "Countries you can work from (2-letter codes, e.g. ID, SG)",
@@ -844,5 +844,12 @@
   "profiles.employment.part_time": "Part-time",
   "profiles.employment.contract": "Contract",
   "profiles.employment.internship": "Internship",
-  "profiles.employment.freelance": "Freelance"
+  "profiles.employment.freelance": "Freelance",
+  "profiles.seniority.middle": "Mid-level",
+  "profiles.seniority.c_level": "Leadership (C-level)",
+  "profiles.employment.fellowship": "Fellowship",
+  "criteria.error.salary_min": "Minimum salary must be a whole number, 0 or more.",
+  "criteria.error.limit": "How many jobs to keep must be a whole number between 1 and 100.",
+  "criteria.error.exclude_sources": "Use source types like ats, company, aggregator, or social.",
+  "criteria.error.currency_requires_min": "Enter a minimum salary before choosing a currency."
 }

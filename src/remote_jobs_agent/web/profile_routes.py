@@ -8,7 +8,12 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 
-from remote_jobs_agent.criteria import CriteriaError, parse_criteria
+from remote_jobs_agent.criteria import (
+    EMPLOYMENT_TYPE_ORDER,
+    SENIORITY_ORDER,
+    CriteriaError,
+    parse_criteria,
+)
 from remote_jobs_agent.errors import ValidationError, error_messages
 from remote_jobs_agent.models import Criteria
 from remote_jobs_agent.services.accounts import Account
@@ -52,7 +57,6 @@ def _criteria_form_values(criteria: Criteria) -> dict[str, Any]:
         "titles_exclude": ", ".join(criteria.titles_exclude),
         "skills_any": ", ".join(criteria.skills_any),
         "skills_all": ", ".join(criteria.skills_all),
-        "seniority": ", ".join(criteria.seniority),
         "seniority_values": list(criteria.seniority),
         "exclude_sources": ", ".join(criteria.exclude_sources),
         "countries": ", ".join(criteria.remote.countries),
@@ -63,7 +67,6 @@ def _criteria_form_values(criteria: Criteria) -> dict[str, Any]:
         "exclude_agencies": criteria.exclude_agencies,
         "salary_min": "" if criteria.salary_min is None else criteria.salary_min,
         "salary_currency": criteria.salary_currency or "",
-        "employment_type": ", ".join(criteria.employment_type),
         "employment_type_values": list(criteria.employment_type),
         "exclude_companies": ", ".join(criteria.exclude_companies),
         "exclude_keywords": ", ".join(criteria.exclude_keywords),
@@ -149,6 +152,8 @@ def _profile_context(services: Any, profile: Profile, **extra: Any) -> dict[str,
             profile.profile_data.get("standard_answers") or {}, indent=2
         ),
         "criteria_form": _criteria_form_values(profile.criteria),
+        "seniority_options": SENIORITY_ORDER,
+        "employment_options": EMPLOYMENT_TYPE_ORDER,
         "criteria_json": json.dumps(
             services.profiles.export_criteria(profile.account_id, profile.id), indent=2
         ),
@@ -174,7 +179,6 @@ def _criteria_form_preview(form: Any) -> dict[str, Any]:
         "titles_exclude": form.get("titles_exclude", ""),
         "skills_any": form.get("skills_any", ""),
         "skills_all": form.get("skills_all", ""),
-        "seniority": form.get("seniority", ""),
         "exclude_sources": form.get("exclude_sources", ""),
         "countries": form.get("countries", ""),
         "regions": form.get("regions", ""),
@@ -184,7 +188,6 @@ def _criteria_form_preview(form: Any) -> dict[str, Any]:
         "exclude_agencies": form.get("exclude_agencies") is not None,
         "salary_min": form.get("salary_min", ""),
         "salary_currency": form.get("salary_currency", ""),
-        "employment_type": form.get("employment_type", ""),
         "seniority_values": _form_csv(form, "seniority"),
         "employment_type_values": _form_csv(form, "employment_type"),
         "exclude_companies": form.get("exclude_companies", ""),
@@ -298,12 +301,20 @@ def _localize_criteria_errors(errors: list[str]) -> list[str]:
             localized.append("criteria.error.seniority")
         elif "employment_type" in error:
             localized.append("criteria.error.employment_type")
+        elif "salary_currency requires salary_min" in error:
+            localized.append("criteria.error.currency_requires_min")
         elif "salary_currency" in error:
             localized.append("criteria.error.currency")
+        elif "salary_min" in error:
+            localized.append("criteria.error.salary_min")
+        elif "exclude_sources" in error:
+            localized.append("criteria.error.exclude_sources")
         elif "regions" in error:
             localized.append("criteria.error.region")
         elif "max_age_days" in error:
             localized.append("criteria.error.max_age")
+        elif "limit" in error:
+            localized.append("criteria.error.limit")
         else:
             localized.append(error)
     return localized
@@ -359,8 +370,12 @@ _CRITERIA_ERROR_FIELDS = {
     "criteria.error.seniority": "seniority",
     "criteria.error.employment_type": "employment_type",
     "criteria.error.currency": "salary_currency",
+    "criteria.error.currency_requires_min": "salary_min",
+    "criteria.error.salary_min": "salary_min",
+    "criteria.error.exclude_sources": "exclude_sources",
     "criteria.error.region": "regions",
     "criteria.error.max_age": "max_age_days",
+    "criteria.error.limit": "limit",
 }
 
 
@@ -527,8 +542,15 @@ def profile_rename(
     try:
         services.profiles.update_profile(account.id, profile_id, name=name)
     except ValidationError as exc:
+        messages = error_messages(exc)
         return _render_dossier(
-            request, account, profile, errors=error_messages(exc), status_code=400
+            request,
+            account,
+            profile,
+            errors=messages,
+            status_code=400,
+            error_items=[{"field": "profile_name", "message": messages[0]}],
+            focus_field="profile_name",
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.renamed"))
 
@@ -596,7 +618,7 @@ async def profile_criteria_update(
             focus_field=next(iter(field_errors), "titles_any"),
         )
     except ValidationError as exc:
-        messages = error_messages(exc)
+        messages = _localize_criteria_errors(error_messages(exc))
         field_errors, error_items = _field_errors_for("criteria", messages)
         return _render_dossier(
             request,
@@ -632,8 +654,15 @@ async def profile_criteria_import(
             raise ValidationError("criteria file is too large")
         services.profiles.import_criteria(account.id, profile_id, data)
     except ValidationError as exc:
+        messages = error_messages(exc)
         return _render_dossier(
-            request, account, profile, errors=error_messages(exc), status_code=400
+            request,
+            account,
+            profile,
+            errors=messages,
+            status_code=400,
+            error_items=[{"field": "criteria_file", "message": messages[0]}],
+            focus_field="criteria_file",
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.criteria_imported"))
 
@@ -836,8 +865,15 @@ async def profile_resume_upload(
             data=data,
         )
     except ValidationError as exc:
+        messages = error_messages(exc)
         return _render_dossier(
-            request, account, profile, errors=error_messages(exc), status_code=400
+            request,
+            account,
+            profile,
+            errors=messages,
+            status_code=400,
+            error_items=[{"field": "resume", "message": messages[0]}],
+            focus_field="resume",
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.resume_uploaded"))
 

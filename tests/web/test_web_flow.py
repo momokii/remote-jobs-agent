@@ -539,6 +539,9 @@ def test_nontechnical_copy_progressive_ui_and_localized_criteria_errors(logged_i
     assert "More about you (optional)" in dossier.text
     assert 'type="checkbox" name="seniority"' in dossier.text
     assert 'type="checkbox" name="employment_type"' in dossier.text
+    assert 'id="seniority"' in dossier.text and 'id="employment_type"' in dossier.text
+    assert 'value="middle"' in dossier.text and 'value="c_level"' in dossier.text
+    assert 'value="fellowship"' in dossier.text
     token = csrf_from(dossier.text)
     from urllib.parse import urlencode
 

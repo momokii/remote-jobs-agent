@@ -27,12 +27,38 @@ from remote_jobs_agent.web.templating import redirect, redirect_with_notice, ren
 router = APIRouter()
 
 
+def _privacy_error_payload(messages: list[str]) -> dict:
+    items: list[dict[str, str]] = []
+    for message in messages:
+        field = ""
+        if message.startswith("privacy.export."):
+            field = "export_password"
+        elif message.startswith("privacy.delete."):
+            field = "delete_confirm" if "confirm" in message else "delete_password"
+        elif message.endswith(" is required") or " must be " in message:
+            for key in (
+                "job_cache_days",
+                "llm_cache_days",
+                "digest_days",
+                "delivery_outbox_days",
+                "llm_usage_days",
+                "security_log_days",
+            ):
+                if message.startswith(key):
+                    field = f"retention_{key}"
+                    break
+        if field:
+            items.append({"field": field, "message": message})
+    return {"error_items": items, "focus_field": items[0]["field"] if items else ""}
+
+
 def _privacy_context(
     request: Request,
     account: Account,
     *,
     errors: list[str] | None = None,
     status_code: int = 200,
+    **extra: object,
 ) -> HTMLResponse:
     services = request.app.state.services
     context = {
@@ -48,6 +74,7 @@ def _privacy_context(
         "retention_bounds": RETENTION_BOUNDS,
         "profiles": services.profiles.list_profiles(account.id),
         "errors": errors or [],
+        **extra,
     }
     return render_template(request, "privacy/data_privacy.html", context, status_code=status_code)
 
@@ -81,7 +108,14 @@ async def retention_update_async(
                 raise ValidationError(f"{key} must be an integer") from exc
         services.retention.update_settings(account.id, raw)
     except ValidationError as exc:
-        return _privacy_context(request, account, errors=error_messages(exc), status_code=400)
+        messages = error_messages(exc)
+        return _privacy_context(
+            request,
+            account,
+            errors=messages,
+            status_code=400,
+            **_privacy_error_payload(messages),
+        )
     return redirect(redirect_with_notice("/settings/data-privacy", "privacy.retention.saved"))
 
 
@@ -100,6 +134,7 @@ def export_data(
             account,
             errors=["privacy.export.invalid_password"],
             status_code=403,
+            **_privacy_error_payload(["privacy.export.invalid_password"]),
         )
     try:
         archive = services.export.export_account(account.id)
@@ -136,6 +171,7 @@ def delete_account(
             account,
             errors=["privacy.delete.invalid_password"],
             status_code=403,
+            **_privacy_error_payload(["privacy.delete.invalid_password"]),
         )
     if confirm_text.strip() != "DELETE":
         return _privacy_context(
@@ -143,6 +179,7 @@ def delete_account(
             account,
             errors=["privacy.delete.confirm_mismatch"],
             status_code=400,
+            **_privacy_error_payload(["privacy.delete.confirm_mismatch"]),
         )
     try:
         services.delete.delete_account(account.id)

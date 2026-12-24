@@ -61,6 +61,31 @@ def digest_detail(
     )
 
 
+def _delivery_error_payload(kind: str, messages: list[str]) -> dict:
+    items: list[dict[str, str]] = []
+    for message in messages:
+        low = message.lower()
+        if kind == "email":
+            if "port" in low:
+                field = "email_port"
+            elif "password" in low:
+                field = "email_password"
+            elif "username" in low:
+                field = "email_username"
+            elif "from" in low:
+                field = "email_from"
+            elif "to" in low or "recipient" in low:
+                field = "email_to"
+            elif "security" in low or "starttls" in low or "ssl" in low:
+                field = "email_security"
+            else:
+                field = "email_host"
+        else:
+            field = "webhook_secret" if "secret" in low else "webhook_url"
+        items.append({"field": field, "message": message})
+    return {"error_items": items, "focus_field": items[0]["field"] if items else ""}
+
+
 def _delivery_context(
     request: Request,
     account: Account,
@@ -68,6 +93,7 @@ def _delivery_context(
     *,
     email_form: dict | None = None,
     webhook_form: dict | None = None,
+    **extra: object,
 ) -> dict:
     services = request.app.state.services
     email_config = services.delivery.get_channel_public_config(account.id, "email")
@@ -82,6 +108,7 @@ def _delivery_context(
         "email_config": email_config,
         "webhook_config": webhook_config,
         "errors": errors or [],
+        **extra,
     }
 
 
@@ -129,6 +156,7 @@ async def configure_email_channel(
                 request,
                 account,
                 errors=error_messages(exc),
+                **_delivery_error_payload("email", error_messages(exc)),
                 email_form={
                     "host": str(form.get("host", "")),
                     "port": str(form.get("port", "587")),
@@ -169,6 +197,7 @@ async def configure_webhook_channel(
                 request,
                 account,
                 errors=error_messages(exc),
+                **_delivery_error_payload("webhook", error_messages(exc)),
                 webhook_form={
                     "url": str(form.get("url", "")),
                     "enabled": form.get("enabled") is not None,

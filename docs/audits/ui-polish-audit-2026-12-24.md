@@ -9,7 +9,7 @@ digests, Indonesian consistency pass. Research basis:
 ## Automated verification (fresh, 2026-12-24)
 
 - `uv run ruff check .` → **All checks passed**
-- `uv run pytest` → **199 passed, 2 skipped** (live network tests opt-in; summary via `uv run pytest -o addopts=""`, default `uv run pytest` exits 0)
+- `uv run pytest` → **200 passed, 2 skipped** (live network tests opt-in; summary via `uv run pytest -o addopts=""`, default `uv run pytest` exits 0)
   - New `tests/web/test_ui_polish.py` covers: every POST form has `novalidate`;
     setup/invite/account field errors and EN/ID wording; privacy retention
     required-field error + value preservation + open disclosure; export wrong
@@ -100,14 +100,19 @@ Two-axis review of `7796019...071ce08` surfaced and the follow-up commit fixed:
   values are preserved on error.
 - Tests strengthened: primary digest card asserted free of raw flag codes in EN
   and ID; digest warning localization asserted; ID placeholder/datalist checks;
-  privacy retention value preservation.
+  privacy retention value preservation; ID datalist option localized; unknown
+  digest warning fallback localized without raw code in the primary view; login
+  validation summary/field test added.
 
 Re-run after fixes: `uv run ruff check .` → All checks passed; `uv run pytest -o
-addopts=""` → **199 passed, 2 skipped**; standard and polish browser/axe scripts
+addopts=""` → **200 passed, 2 skipped**; standard and polish browser/axe scripts
 → **0 axe violations, 0 unexpected console errors** on all listed pages/states.
 
 Remaining follow-ups (not regressions): strict ISO-membership validation for
 country/currency codes; server-side confirmation for profile deletion (WCAG
-3.3.4); summary-vs-field initial focus convention is intentionally first invalid
-field (documented in `docs/user-flow.md`); human usability/screen-reader/native
-Indonesian review still manual.
+3.3.4); action-level privacy failures (rate limit, last-owner delete, consent
+withdraw) intentionally render a localized summary alert without a field link
+because no single field is wrong (see spec criterion); summary-vs-field initial
+focus convention is intentionally first invalid field (documented in
+`docs/user-flow.md`); human usability/screen-reader/native Indonesian review
+still manual.

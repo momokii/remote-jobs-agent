@@ -161,7 +161,11 @@ def require_owner(account: Account = Depends(get_current_account)) -> Account:
 
 
 def _auth_error_payload(
-    messages: list[str], *, default_field: str, email_field: str = "email"
+    messages: list[str],
+    *,
+    default_field: str,
+    email_field: str = "email",
+    password_confirm_field: str = "password_confirm",
 ) -> dict:
     items: list[dict[str, str]] = []
     for message in messages:
@@ -171,13 +175,15 @@ def _auth_error_payload(
         elif "display name" in low:
             field = "display_name"
         elif "password" in low:
-            field = "password_confirm" if "confirm" in low or "match" in low else "password"
+            field = (
+                password_confirm_field
+                if "confirm" in low or "match" in low
+                else "password"
+            )
         elif "consent" in low:
             field = "consent"
         elif "role" in low:
             field = "invite_role"
-        elif "invite" in low:
-            field = default_field
         else:
             field = default_field
         items.append({"field": field, "message": message})
@@ -370,13 +376,6 @@ def login_submit(
         )
     except ValidationError as exc:
         messages = error_messages(exc)
-        items = [
-            {
-                "field": "email" if "email" in message.lower() else "password",
-                "message": message,
-            }
-            for message in messages
-        ]
         return _render_auth_page(
             request,
             "auth/login.html",
@@ -384,7 +383,12 @@ def login_submit(
                 "form": {"email": email},
                 "errors": messages,
                 "next": safe_next(next),
-                **build_error_payload(items),
+                **_auth_error_payload(
+                    messages,
+                    default_field="password",
+                    email_field="email",
+                    password_confirm_field="password",
+                ),
             },
             status_code=400,
         )

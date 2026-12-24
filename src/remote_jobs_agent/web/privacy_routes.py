@@ -38,11 +38,6 @@ def _privacy_error_payload(messages: list[str]) -> dict:
             field = "export_password"
         elif message.startswith("privacy.delete."):
             field = "delete_confirm" if "confirm" in message else "delete_password"
-        elif message.endswith(" is required") or " must be " in message:
-            for key in DEFAULT_RETENTION:
-                if message.startswith(key):
-                    field = f"retention_{key}"
-                    break
         if field:
             items.append({"field": field, "message": message})
     return build_error_payload(items)

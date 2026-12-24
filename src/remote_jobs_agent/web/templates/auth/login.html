@@ -4,7 +4,9 @@
 {% block content %}
 <section class="panel narrow-sm">
   <h1>{{ t('auth.login.title') }}</h1>
-  {% if errors %}
+  {% if error_items %}
+  {% include "partials/error_summary.html" %}
+  {% elif errors %}
   <div class="danger-box" role="alert">
     <div id="login-error">
     <p class="alert-title">{{ t(error_title or 'auth.login.failed_title') }}</p>

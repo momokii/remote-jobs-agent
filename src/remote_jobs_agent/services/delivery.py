@@ -441,7 +441,7 @@ class DeliveryService:
         stats = json.loads(run_profile["stats_json"] or "{}")
         warnings = json.loads(run_profile["warnings_json"] or "[]")
         copy = _DIGEST_COPY.get(profile["locale"] or "en", _DIGEST_COPY["en"])
-        matches: list[DigestMatch] = []
+        matches: list[dict[str, Any]] = []
         lines = [
             f"# {copy['title']} — {profile['name']}",
             "",
@@ -663,7 +663,7 @@ class DeliveryService:
             ).fetchone()
         legend_flags: list[str] = []
         legend_link_kinds: list[str] = []
-        matches: list[dict[str, Any]] = []
+        matches: list[DigestMatch] = []
         for match_row in match_rows:
             flags = json.loads(match_row["flags_json"] or "[]")
             for flag in flags:

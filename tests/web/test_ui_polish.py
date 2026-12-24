@@ -355,6 +355,15 @@ def test_mobile_back_link_and_structured_localized_digest(logged_in) -> None:
     assert "aggregator_redirect" not in id_card.group(0)
     assert "age_weak" not in id_card.group(0)
 
+    with env.services.db.transaction(immediate=True) as conn:
+        conn.execute(
+            "UPDATE scan_run_profiles SET warnings_json = ? WHERE run_id = ? AND profile_id = ?",
+            (json.dumps(["mystery_source_note"]), run_id, profile_id),
+        )
+    unknown_warning = client.get(f"/profiles/{profile_id}/digests/{digest.digest_id}")
+    assert "Ada catatan tambahan dari sumber" in unknown_warning.text
+    assert "mystery_source_note" not in unknown_warning.text.split("<pre", 1)[0]
+
 
 def test_indonesian_inputs_placeholders_and_plain_language(logged_in) -> None:
     client = logged_in.client
@@ -368,3 +377,32 @@ def test_indonesian_inputs_placeholders_and_plain_language(logged_in) -> None:
     assert "e.g." not in dossier.text
     assert "Negara tempat Anda bisa bekerja" in dossier.text
     assert "Wilayah (opsional)" in dossier.text
+    assert '<datalist id="countries-list">' in dossier.text
+    assert '<option value="SG">Singapura</option>' in dossier.text
+
+
+def test_login_validation_error_uses_linked_summary_and_field_error(app_env) -> None:
+    client = app_env.client
+    app_env.services.accounts.setup_owner(
+        email="owner@example.invalid",
+        display_name="Owner",
+        password="longpassword123",
+        consent_accepted=True,
+    )
+    page = client.get("/login")
+    token = csrf_from(page.text)
+    response = client.post(
+        "/login",
+        data={
+            "email": "not-an-email",
+            "password": "wrongpassword123",
+            "csrf_token": token,
+        },
+    )
+    assert response.status_code == 400
+    assert "novalidate" in response.text
+    assert 'href="#email"' in response.text
+    assert 'id="error-email"' in response.text
+    assert 'aria-invalid="true"' in response.text
+    assert 'aria-describedby="error-email"' in response.text
+    assert '<div class="danger-box" role="alert">' not in response.text

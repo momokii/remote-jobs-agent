@@ -74,10 +74,12 @@ everywhere in the main journey — not only on the Dossier/Inbox sample screens.
 
 - No `<form method="post">` retains native browser validation in primary flows;
   templates include `novalidate`.
-- Every failure path on auth/setup/invite/account, profile create/rename/resume/
-  import, Dossier, privacy, and delivery returns field-level error markup with
-  `id="error-<field>"` and matching summary links; tests cover sample errors in
-  EN and ID.
+- Every field-validation failure path on auth/setup/invite/login/account,
+  profile create/rename/resume/import, Dossier, privacy, and delivery returns
+  field-level error markup with `id="error-<field>"` and matching summary links;
+  action-level failures not tied to one field (rate limit, last-owner delete,
+  consent state) use a localized summary alert without inventing a field link.
+  Tests cover sample errors in EN and ID.
 - Countries/regions have datalists and currency is a select; invalid values
   still return localized errors and preserve submitted values.
 - Mobile evidence has a visible back link (hidden on desktop via CSS) targeting

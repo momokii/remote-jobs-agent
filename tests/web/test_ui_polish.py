@@ -362,6 +362,39 @@ def test_region_source_checkboxes_and_preference_summary(logged_in) -> None:
     assert "Singapura (SG)" in localized.text
 
 
+def test_profile_delete_requires_typed_server_side_confirmation(logged_in) -> None:
+    env = logged_in
+    client = env.client
+    profile_id = _create_profile(client, "Delete Confirm Test")
+    dossier = client.get(f"/profiles/{profile_id}")
+    assert 'name="confirm_text"' in dossier.text
+    assert 'data-confirm="Delete this profile' not in dossier.text
+    token = csrf_from(dossier.text)
+    missing = client.post(
+        f"/profiles/{profile_id}/delete",
+        data={"csrf_token": token, "confirm_text": "delete"},
+        follow_redirects=False,
+    )
+    assert missing.status_code == 400
+    assert 'id="error-delete_confirm"' in missing.text
+    assert 'href="#delete_confirm"' in missing.text
+    assert 'aria-invalid="true"' in missing.text
+    assert 'aria-describedby="error-delete_confirm"' in missing.text
+    assert 'value="delete"' in missing.text
+    assert "Type DELETE exactly" in missing.text
+    assert env.services.profiles.get_profile(env.owner.id, profile_id) is not None
+
+    token = csrf_from(missing.text)
+    deleted = client.post(
+        f"/profiles/{profile_id}/delete",
+        data={"csrf_token": token, "confirm_text": "DELETE"},
+        follow_redirects=False,
+    )
+    assert deleted.status_code == 303
+    assert deleted.headers["location"].startswith("/profiles?notice=profiles.deleted")
+    assert client.get(f"/profiles/{profile_id}").status_code == 404
+
+
 def test_mobile_back_link_and_structured_localized_digest(logged_in) -> None:
     env = logged_in
     client = env.client

@@ -323,7 +323,7 @@ def test_full_web_flow_from_profile_to_draft_and_privacy(logged_in) -> None:
     token = csrf_from(client.get(f"/profiles/{profile_id}").text)
     deleted = client.post(
         f"/profiles/{profile_id}/delete",
-        data={"csrf_token": token},
+        data={"csrf_token": token, "confirm_text": "DELETE"},
         follow_redirects=False,
     )
     assert deleted.status_code == 303

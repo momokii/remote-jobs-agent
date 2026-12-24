@@ -930,5 +930,8 @@
   "profiles.source_type.company": "Company page",
   "profiles.source_type.aggregator": "Job board / aggregator",
   "profiles.source_type.social": "Social / community",
-  "profiles.source_type.unknown": "Unknown source"
+  "profiles.source_type.unknown": "Unknown source",
+  "profiles.delete.confirm_label": "Type DELETE to confirm",
+  "profiles.delete.confirm_help": "This permanently removes the profile, its matches, drafts, digests, and resume from this computer.",
+  "profiles.delete.confirm_mismatch": "Type DELETE exactly to confirm profile deletion."
 }

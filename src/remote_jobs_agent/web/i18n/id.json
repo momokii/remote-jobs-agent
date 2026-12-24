@@ -930,5 +930,8 @@
   "profiles.source_type.company": "Halaman perusahaan",
   "profiles.source_type.aggregator": "Papan lowongan / agregator",
   "profiles.source_type.social": "Sosial / komunitas",
-  "profiles.source_type.unknown": "Sumber tidak diketahui"
+  "profiles.source_type.unknown": "Sumber tidak diketahui",
+  "profiles.delete.confirm_label": "Ketik DELETE untuk mengonfirmasi",
+  "profiles.delete.confirm_help": "Tindakan ini menghapus permanen profil, hasil match, draf, ringkasan, dan resume dari komputer ini.",
+  "profiles.delete.confirm_mismatch": "Ketik DELETE persis untuk mengonfirmasi penghapusan profil."
 }

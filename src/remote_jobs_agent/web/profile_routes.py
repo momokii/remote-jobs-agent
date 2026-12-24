@@ -929,9 +929,26 @@ def profile_delete(
     request: Request,
     profile_id: str,
     csrf_token: str = Form(""),
+    confirm_text: str = Form(""),
     account: Account = Depends(get_current_account),
 ) -> Response:
     validate_session_csrf(request, csrf_token)
     services = request.app.state.services
+    profile = services.profiles.get_profile(account.id, profile_id)
+    if confirm_text.strip() != "DELETE":
+        return _render_dossier(
+            request,
+            account,
+            profile,
+            errors=["profiles.delete.confirm_mismatch"],
+            status_code=400,
+            error_items=[
+                {"field": "delete_confirm", "message": "profiles.delete.confirm_mismatch"}
+            ],
+            field_errors={"delete_confirm": "profiles.delete.confirm_mismatch"},
+            focus_field="delete_confirm",
+            error_section="danger",
+            delete_confirm_value=confirm_text,
+        )
     services.delete.delete_profile(account.id, profile_id)
     return redirect(redirect_with_notice("/profiles", "profiles.deleted"))

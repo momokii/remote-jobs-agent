@@ -489,9 +489,18 @@
           <input type="hidden" name="archived" value="{{ '0' if profile.archived_at else '1' }}">
           <button type="submit" class="btn-secondary">{{ t('profiles.unarchive') if profile.archived_at else t('profiles.archive') }}</button>
         </form>
-        <form class="inline-form" method="post" novalidate action="/profiles/{{ profile.id }}/delete" data-confirm="{{ t('profiles.delete_confirm') }}">
+        <form class="stack" method="post" novalidate action="/profiles/{{ profile.id }}/delete">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit" class="btn-danger">{{ t('profiles.delete') }}</button>
+          <p class="warning-box">{{ t('profiles.delete_confirm') }}</p>
+          <div class="field">
+            <label for="delete_confirm">{{ t('profiles.delete.confirm_label') }}</label>
+            <input id="delete_confirm" name="confirm_text" type="text" required autocomplete="off" value="{{ delete_confirm_value or '' }}"{{ invalid('delete_confirm') }}>
+            <span class="help">{{ t('profiles.delete.confirm_help') }}</span>
+            {{ field_error('delete_confirm') }}
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn-danger">{{ t('profiles.delete') }}</button>
+          </div>
         </form>
       </div>
     </section>

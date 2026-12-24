@@ -1,7 +1,7 @@
 # Spec: llm-agent — Web App v1 (OpenCode Go, `deepseek-v4.1-flash`)
 
 **Module id:** `llm-agent` (capability map: `spec/capability-map.md`)
-**Status:** Proposed — awaiting human review/approval.
+**Status:** Implemented — Web App v1, verified 2026-12-24. Code and tests are authoritative; see delta specs `SPEC-ui-flow-clarity.md`, `SPEC-ui-polish.md`, `SPEC-followup-hardening.md` for post-v1 changes.
 **Version:** Web App v1 (Phase 2/3)
 **Depends on:** `foundation`, `vault`, `profiles`
 
@@ -35,10 +35,9 @@ Menambahkan **agent LLM** sebagai bagian utama pencarian lowongan tanpa mengorba
 
 ```bash
 uv sync --locked
-uv run pytest tests/test_llm_agent.py tests/web/test_llm_routes.py -q
+uv run pytest tests/test_llm_agent.py tests/web/test_ui_flow.py -q
 uv run ruff check .
-# Manual live smoke only (opt-in, tidak di CI; butuh env OpenCode Go valid):
-REMOTE_JOBS_AGENT_LIVE_LLM_SMOKE=1 uv run pytest tests/test_llm_live_smoke.py -q
+# Runtime web app (AI stays off without env config; deterministic fallback):
 uv run remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/
 ```
 
@@ -53,16 +52,14 @@ src/remote_jobs_agent/
       __init__.py
       schemas.py        # QueryPlan, MatchInsight, DraftSuggestion, validators
       provider.py       # LLMProvider Protocol, LLMCompletion, errors
-      opencode_go.py    # OpenCodeGoProvider (model pin, HTTP, response parsing)
-      budget.py         # budget/cache/usage helpers
-      service.py        # AgentService facade
+      opencode_go.py    # OpenCodeGoProvider (model pin, x-opencode-session, HTTP, parsing)
+      provider.py       # protocol, PINNED_MODEL, completion/error types
+      schemas.py        # strict JSON schemas/validators
+      service.py        # AgentService, budget/cache/usage, prompts
   storage/migrations/005_llm_agent.sql
 tests/
   test_llm_agent.py
-  test_llm_schemas.py
-  test_llm_provider.py
-  test_llm_live_smoke.py   # skipped default
-  web/test_llm_routes.py
+  web/test_ui_flow.py
 ```
 
 ---
@@ -233,7 +230,7 @@ def parse_match_insight(payload: dict, allowed_job_ids: set[str]) -> MatchInsigh
 - Schemas: validator QueryPlan menolak source/keys/nilai invalid/URL/q/extra; MatchInsight menolak job_id asing/duplikat/extra/range salah/evidence field invalid; DraftSuggestion menolak topik sensitif/extra/panjang, `missing_inputs` benar; malformed JSON/code fence ditolak; JSON valid tanpa extra keys diterima.
 - `AgentService`: consent off → tidak memanggil provider; `suggest_draft` butuh `allow_profile_data`; budget limit stops calls; cache hit (provider call count tidak bertambah, ciphertext di DB bukan plaintext); encrypt via vault; usage recorded; fallback returns None/empty on invalid/error; payload tidak mengandung email/phone/CV; profile isolation (profile akun lain → 404/None); ranking_relevance hanya aktif bila setting.
 - Routes/UI: settings LLM section hanya menampilkan configured/masked, tidak pernah nilai key; toggle consent/cek budget; aksi `Generate with AI` memanggil draft dan menampilkan banner review-required; error fallback i18n; audit `web-design-guidelines`.
-- Live smoke opt-in `tests/test_llm_live_smoke.py` skip default (butuh env, model `deepseek-v4.1-flash`, satu permintaan kecil, tanpa PII); tidak di CI.
+- Implementasi terverifikasi: `OPENCODE_GO_BASE_URL` wajib HTTPS (kecuali flag loopback dev), model terpin `deepseek-v4.1-flash`, header `x-opencode-session` dikirim, `max_tokens` 200–4000 (default 3000), strict JSON menolak code fence, cache per akun, fallback deterministik. Live LLM verification is manual only (no opt-in live LLM pytest file in repo); default/CI tests never call network.
 
 ---
 

@@ -1,7 +1,7 @@
 # Spec: sources-scan — Web App v1 (sumber gratis, allowlist, orchestrator, pipeline v2)
 
 **Module id:** `sources-scan` (capability map: `spec/capability-map.md`)
-**Status:** Proposed — awaiting human review/approval.
+**Status:** Implemented — Web App v1, verified 2026-12-24. Code and tests are authoritative; see delta specs `SPEC-ui-flow-clarity.md`, `SPEC-ui-polish.md`, `SPEC-followup-hardening.md` for post-v1 changes.
 **Version:** Web App v1 (Phase 2/3)
 **Depends on:** `foundation`, `profiles`, `llm-agent`
 
@@ -34,7 +34,7 @@ Menjalankan scan lowongan read-only dari sumber gratis yang terdokumentasi untuk
 
 ```bash
 uv sync --locked
-uv run pytest tests/test_sources_scan.py tests/test_allowlist.py tests/web/test_scan_routes.py -q
+uv run pytest tests/test_sources_scan.py tests/test_sources_freehire.py tests/test_sources_zeroghostjobs.py tests/test_pipeline.py -q
 uv run ruff check .
 uv run remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/ --demo
 # optional manual live read-only smoke (opt-in, tidak di CI):
@@ -49,25 +49,23 @@ REMOTE_JOBS_AGENT_LIVE_SMOKE=1 uv run pytest tests/test_live_smoke.py -q
 src/remote_jobs_agent/
   sources/
     allowlist.py       # validate_outbound_url, DNS/IP guard, response size/type rules
-    registry.py        # SourceCapabilities, SourceRegistry (freehire, zeroghostjobs)
+    registry.py        # SourceCapabilities, query validation/build (freehire, zeroghostjobs)
     rate_limit.py      # token bucket per source, injectable clock, 429 cooldown
-    freehire.py        # existing + fetch_query(params, limit) / capabilities; V0 fetch(criteria, limit) preserved
-    zeroghostjobs.py   # existing + registry entry; shared fetch per run
-    http.py            # existing no-redirect GET; integrate allowlist/size/content-type checks
+    freehire.py        # public /api/v1/jobs/search adapter, fixture/offline mode
+    zeroghostjobs.py   # jobs.json watchlist adapter, link classification/caveats
+    http.py            # no-redirect GET helper
+    base.py, links.py
   services/
-    scan.py            # ScanService/ScanOrchestrator, fetch plan, coalescing, matches + LLM assist
+    scan.py            # ScanService, shared fetch/cache/coalescing, per-profile pipeline + optional LLM
   pipeline.py          # criteria v2 filters + flags
-  models.py            # Flag adds: salary_unknown, salary_below_min, employment_type_mismatch,
-                       # employment_type_unknown, company_excluded, keyword_excluded
+  models.py            # Flag definitions
   web/
     scan_routes.py     # POST /profiles/{id}/scan, POST /profiles/scan-all, GET /runs/{id}
-    templates/scan/run_detail.html, _scan_summary.html
+    templates/scan/run_detail.html
   storage/migrations/006_sources_scan.sql
 tests/
-  test_allowlist.py
-  test_sources_scan.py
-  test_pipeline_v2.py
-  web/test_scan_routes.py
+  test_sources_scan.py, test_sources_freehire.py, test_sources_zeroghostjobs.py
+  test_pipeline.py, test_live_smoke.py (opt-in skipped), web/test_ui_flow.py, web/test_web_flow.py
 ```
 
 ---
@@ -252,7 +250,7 @@ body = fetch_limited(http_get, url, caps, timeout=20)
 
 ## 11. Out of Scope (Deferred)
 
-- Adapter read-only ATS publik (Greenhouse/Ashby/Lever/SmartRecruiters) penuh — Phase 5 setelah spec delta/adapter terpisah.
+- Adapter read-only ATS publik tambahan (Greenhouse/Ashby/Lever/SmartRecruiters) — deferred sampai spec delta/adapter terpisah; saat ini hanya freehire + zeroghostjobs.
 - Pagination multi-halaman freehire/offset crawling (V1 single bounded page per query; `offset` nginx limit dihindari).
 - Background job queue/worker async di luar scheduler; streaming progress; browser automation; submit.
 - Scraping HTML/aggregator selain API publik; paid freehire plan.

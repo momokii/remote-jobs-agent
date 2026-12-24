@@ -6,6 +6,12 @@ inputs and explicit approval.
 **Non-goal:** any real application submission; V0 is read-only/dry-run only.
 **Related:** `docs/CONTEXT.md`, `docs/architecture.md`, `docs/research/*`, `tasks/plan.md`.
 
+> **Current implementation note (2026-12-24):** V0 CLI behavior below remains
+> implemented. The web app additionally accepts criteria v2 (strict ISO
+> 3166-1/4217 validation), provides the local multi-account workbench, and has no
+> submission path. The source adapters map `max_age_days` to `open_within_days`
+> and never call freehire `/api/v1/go/` or paid `/data/jobs/*`.
+
 ## 1. Objective
 
 Build a deterministic Python CLI/library that helps find remote jobs matching user-provided
@@ -63,8 +69,9 @@ File is user-local (`criteria.json` or `profiles/criteria.json`, gitignored). Ex
 
 Validation rules:
 
-- `version` must be `1`; unknown top-level keys fail validation (or are rejected with explicit
-  error, never silently ignored).
+- `version` must be `1` in the V0 schema; the current implementation also accepts
+  `version: 2` (see `SPEC-profiles.md` / `SPEC-followup-hardening.md`). Unknown
+  top-level keys fail validation with an explicit error, never silently ignored.
 - Lists accept missing/empty; at least one positive criterion is recommended but not mandatory
   (warn if empty).
 - `max_age_days` integer >= 0; `limit` integer 1–100.

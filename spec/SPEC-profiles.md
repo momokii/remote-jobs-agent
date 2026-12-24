@@ -1,7 +1,7 @@
 # Spec: profiles — Web App v1 (Account → banyak Profile, criteria v2, data terenkripsi)
 
 **Module id:** `profiles` (capability map: `spec/capability-map.md`)
-**Status:** Proposed — awaiting human review/approval.
+**Status:** Implemented — Web App v1, verified 2026-12-24. Code and tests are authoritative; see delta specs `SPEC-ui-flow-clarity.md`, `SPEC-ui-polish.md`, `SPEC-followup-hardening.md` for post-v1 changes.
 **Version:** Web App v1 (Phase 2/3)
 **Depends on:** `foundation`, `identity`, `vault`
 
@@ -25,7 +25,7 @@ Menyediakan pengelolaan **banyak Profile per akun**. Setiap Profile menyimpan id
 
 ## 2. Tech Stack
 
-- FastAPI/Jinja2/HTMX + `foundation`; SQLite via `storage/db.py`; `vault` untuk enkripsi field/file; `criteria.py` diperluas untuk v2; `python-multipart` untuk upload form.
+- FastAPI/Jinja2 + minimal JS + `foundation`; SQLite via `storage/db.py`; `vault` untuk enkripsi field/file; `criteria.py` diperluas untuk v2 + ISO 3166-1/4217 ketat; `python-multipart` untuk upload form.
 - Migration `storage/migrations/004_profiles.sql`.
 - Tidak ada parsing PDF/DOCX/LLM di modul ini.
 
@@ -35,7 +35,7 @@ Menyediakan pengelolaan **banyak Profile per akun**. Setiap Profile menyimpan id
 
 ```bash
 uv sync --locked
-uv run pytest tests/test_profiles.py tests/test_criteria_v2.py tests/web/test_profiles_routes.py -q
+uv run pytest tests/test_profiles.py tests/test_criteria_v2.py tests/web/test_ui_polish.py tests/web/test_web_flow.py -q
 uv run ruff check .
 uv run remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/ --demo
 ```
@@ -53,19 +53,24 @@ src/remote_jobs_agent/
   web/
     profile_routes.py         # /profiles, /profiles/new, /profiles/{id}/* actions
     templates/profiles/
-      list.html, new.html, dossier.html, _identity_section.html,
-      _criteria_section.html, _resume_section.html, _llm_section.html,
-      _schedule_delivery_section.html
+      list.html, new.html, dossier.html (sections inline)
   storage/migrations/004_profiles.sql
 examples/
-  profile.seed.json           # synthetic seed (tanpa PII nyata)
+  candidate_profile.example.json  # synthetic preview-draft profile
+  criteria.example.json           # v1 example
 tests/
   test_criteria_v2.py
   test_profiles.py
-  web/test_profiles_routes.py
+  web/test_ui_polish.py, web/test_web_flow.py
 ```
 
 ---
+
+> **Post-v1 delta:** strict ISO country/currency validation, 10-region/5-source
+> checkbox groups, check-answers preference summary, localized placeholders, and
+> server-side typed `DELETE` profile confirmation are implemented in
+> `SPEC-followup-hardening.md` / `SPEC-ui-polish.md` and tested in
+> `tests/web/test_ui_polish.py`.
 
 ## 5. Data Schema (`004_profiles.sql`)
 
@@ -185,7 +190,7 @@ class ProfileService:
 - `GET /profiles`: daftar profile milik akun (paginated memakai `foundation` Page; default 25); tombol New Profile; arsip.
 - `GET /profiles/new` + `POST /profiles`: form nama + (opsional) import criteria JSON/file; validasi inline i18n; sukses redirect dossier.
 - `GET /profiles/{profile_id}`: halaman **Profile Dossier** (section nav kiri: Identity, Criteria, Sources/Schedule, Delivery, Answer bank, LLM & Consent; form kanan; brief preview ringkas di kanan atas); semua data PII dirender dari service (autoescape; tidak pernah di log).
-- `POST /profiles/{profile_id}/identity`: update `profile_data`; `POST /profiles/{profile_id}/criteria`: update criteria via form (atau import file); `POST /profiles/{profile_id}/criteria/import`; `GET /profiles/{profile_id}/criteria/export` JSON download `application/json` attachment; `POST /profiles/{profile_id}/llm`; `POST /profiles/{profile_id}/schedule`; `POST /profiles/{profile_id}/delivery`; `POST /profiles/{profile_id}/resume` (multipart upload ≤5 MiB); `POST /profiles/{profile_id}/resume/delete`; `POST /profiles/{profile_id}/archive`; `POST /profiles/{profile_id}/delete` (confirm modal + CSRF; hapus).
+- `POST /profiles/{profile_id}/identity`: update `profile_data`; `POST /profiles/{profile_id}/criteria`: update criteria via form (atau import file); `POST /profiles/{profile_id}/criteria/import`; `GET /profiles/{profile_id}/criteria/export` JSON download `application/json` attachment; `POST /profiles/{profile_id}/llm`; `POST /profiles/{profile_id}/schedule`; `POST /profiles/{profile_id}/delivery`; `POST /profiles/{profile_id}/resume` (multipart upload ≤5 MiB); `POST /profiles/{profile_id}/resume/delete`; `POST /profiles/{profile_id}/archive`; `POST /profiles/{profile_id}/delete` (CSRF + wajib ketik persis `DELETE`; mismatch → 400 field error, sukses → hapus).
 - Semua POST butuh session + CSRF dari `identity`; unauthorized → login redirect; profile milik akun lain → 404; validasi error → render ulang form dengan error inline + fokus error pertama (tanpa kehilangan input non-sensitive), status 400/422; sukses redirect 303/flash `aria-live`.
 - Form fields: label eksplisit, `autocomplete` semantik untuk kontak (`name`, `email`, `tel`, `url`), `type`/`inputmode` tepat, `autocomplete="off"` untuk answer bank/notes, `spellCheck=false` untuk email/URL; textarea panjang punya batas/tampilan count; tombol aksi jelas (`Save Changes`, `Upload Resume`, `Delete Profile`); destructive pakai `ConfirmDialog`/konfirmasi.
 - Halaman menampilkan notice **Data & Privacy**: link ke `/settings/data-privacy`, dan penanda field missing. Tidak ada field yang diisi otomatis; LLM settings default off.

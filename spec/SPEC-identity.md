@@ -1,7 +1,7 @@
 # Spec: identity — Web App v1 (multi-account auth & isolation)
 
 **Module id:** `identity` (capability map: `spec/capability-map.md`)
-**Status:** Proposed — awaiting human review/approval.
+**Status:** Implemented — Web App v1, verified 2026-12-24. Code and tests are authoritative; see delta specs `SPEC-ui-flow-clarity.md`, `SPEC-ui-polish.md`, `SPEC-followup-hardening.md` for post-v1 changes.
 **Version:** Web App v1 (Phase 2/3)
 **Depends on:** `foundation` (`spec/SPEC-foundation.md`)
 
@@ -35,7 +35,7 @@ Menyediakan multi-akun yang aman untuk web app: first-run owner setup, login/log
 
 ```bash
 uv sync --locked
-uv run pytest tests/web/test_identity.py tests/web/test_auth_flow.py tests/web/test_isolation.py -q
+uv run pytest tests/web/test_foundation_auth.py tests/web/test_web_flow.py tests/web/test_ui_polish.py -q
 uv run ruff check .
 uv run remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/
 ```
@@ -50,19 +50,17 @@ src/remote_jobs_agent/
     __init__.py
     passwords.py          # hash_password, verify_password, password policy
     sessions.py           # session create/lookup/touch/revoke, cookie helpers
-    csrf.py               # pre-auth + session CSRF validate/issue
     throttles.py          # login failure throttle (DB-backed, fake clock injectable)
   services/
     accounts.py           # AccountService: setup_owner, invite_member, accept_invite,
                           # authenticate, change_password, list/disable accounts, roles
   web/
-    auth_routes.py        # /setup, /login, /logout, /invite/{token}, /account/*
+    auth_routes.py        # /locale/{locale}, /setup, /login, /logout, /invite/{token}, /account/*, /accounts/*
     templates/auth/
-      setup.html, login.html, invite.html, account.html, accounts_admin.html
+      setup.html, login.html, invite.html, account.html, accounts.html
   storage/migrations/002_identity.sql
 tests/
-  web/test_identity.py, test_auth_flow.py, test_isolation.py
-  test_passwords.py, test_sessions.py
+  web/test_foundation_auth.py, test_web_flow.py, test_ui_polish.py
 ```
 
 ---
@@ -100,7 +98,7 @@ def validate_password_policy(password: str) -> None: ...           # raise Valid
 - Panjang password minimal **12 karakter**, maksimal 256; tolak kosong/whitespace-only; tidak ada aturan komposisi kaku yang mengganggu passphrase; pesan error i18n.
 - Hash hanya lewat Argon2id; password plaintext tidak pernah disimpan/log/return; test memastikan hash tidak mengandung plaintext dan verify benar/salah.
 
-### 6.2 Session & CSRF (`auth/sessions.py`, `auth/csrf.py`)
+### 6.2 Session & CSRF (`auth/sessions.py`, `web/auth_routes.py`)
 
 - Cookie `rja_session`: nilai token acak 32 bytes `secrets.token_urlsafe(32)`; DB menyimpan `SHA-256(token)`; atribut `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` bila `settings.cookie_secure` atau request HTTPS; `Max-Age` sesuai expiry absolut.
 - Expiry: idle **12 jam** (update `last_seen_at` maksimal tiap 5 menit), absolut **7 hari**; sesi expired/revoked/di-disable → hapus cookie + redirect login.
@@ -139,19 +137,19 @@ class AccountService:
 
 ### 6.4 Routes (`web/auth_routes.py`)
 
-- `GET /setup` + `POST /setup`: buat owner bila belum ada akun; jika sudah ada redirect `/login`; form email/display_name/password/confirm + checkbox consent; CSRF pre-auth; sukses → session login → redirect `/` (Dispatch Board).
+- `GET /setup` + `POST /setup`: buat owner bila belum ada akun; jika sudah ada redirect `/login`; form email/display_name/password/confirm + checkbox consent; CSRF pre-auth; sukses → session login → redirect `/` (Home dashboard).
 - `GET /login` + `POST /login`: form email/password + CSRF pre-auth; sukses rotasi sesi → redirect `/`; gagal redirect/render error generik; 429 saat locked.
 - `POST /logout`: butuh sesi + CSRF; revoke sesi; hapus cookie; redirect `/login`.
 - `GET /invite/{token}` + `POST /invite/{token}`: validasi token (invalid/expired/used → 404/410 page); form display_name/password/confirm + consent; sukses buat akun + session → `/`.
 - `GET /account` + `POST /account/profile` (display_name/locale), `POST /account/password`: butuh sesi + CSRF; form i18n; sukses flash `aria-live`; error inline.
 - `GET /accounts` (owner only): daftar akun + form buat invite (`POST /accounts/invites`), tombol disable (`POST /accounts/{id}/disable`, CSRF); menampilkan URL invite sekali setelah dibuat.
-- Semua route mengembalikan HTML Jinja; untuk HTMX/JSON request error konsisten format API foundation; cookie/session behavior sesuai §6.2.
+- Semua route mengembalikan HTML Jinja; request JSON memakai format error foundation; cookie/session behavior sesuai §6.2. Catatan implementasi: CSRF pre-auth/session ada di `auth_routes.py` (`_validate_preauth`/`validate_session_csrf`), bukan file `csrf.py` terpisah; error field tertaut memakai `web/form_errors.py` + `partials/error_summary.html`.
 
 ### 6.5 Isolation contract (wajib untuk semua modul)
 
 - Semua tabel modul data menyimpan `account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE` dan index; semua query publik repository menerima `account_id` dari sesi (bukan dari payload user).
 - `get_profile(account_id, profile_id)`, `get_job_state(...)`, `get_draft(...)`, `get_run(...)`, `get_tracker_events(...)` mengembalikan 404/None bila resource milik akun lain (bukan 403).
-- Test `tests/web/test_isolation.py` membuat 2 akun + profile masing-masing, memastikan semua route/profile/draft/tracker/export/scan menolak akses lintas akun dengan 404 dan tidak membocorkan data di HTML/JSON.
+- Test isolasi (`tests/web/test_foundation_auth.py`, `tests/web/test_web_flow.py`) membuat 2 akun + profile masing-masing, memastikan route/profile/draft/tracker/export/scan menolak akses lintas akun dengan 404 dan tidak membocorkan data di HTML/JSON.
 - Owner tidak otomatis bisa membaca data profile akun member; tidak ada impersonation di V1.
 
 ---

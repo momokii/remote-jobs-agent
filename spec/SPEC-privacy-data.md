@@ -1,7 +1,7 @@
 # Spec: privacy-data — Web App v1 (Data Inventory, consent, export, delete, retention)
 
 **Module id:** `privacy-data` (capability map: `spec/capability-map.md`)
-**Status:** Proposed — awaiting human review/approval.
+**Status:** Implemented — Web App v1, verified 2026-12-24. Code and tests are authoritative; see delta specs `SPEC-ui-flow-clarity.md`, `SPEC-ui-polish.md`, `SPEC-followup-hardening.md` for post-v1 changes.
 **Version:** Web App v1 (Phase 2–4)
 **Depends on:** `foundation`, `identity`, `vault`, `profiles`, `llm-agent`, `sources-scan`, `review-tracker`, `scheduler-delivery`
 
@@ -23,7 +23,7 @@ Memenuhi kebutuhan transparansi dan kontrol data user:
 
 ## 2. Tech Stack
 
-- Python stdlib `zipfile`, `io`, `json`, `hashlib`, `shutil`, `pathlib`, `logging`; FastAPI/Jinja2/HTMX + `foundation`; SQLite via `storage/db.py`; `vault`; semua service modul (identity, profiles, llm-agent, sources-scan, review-tracker, scheduler-delivery).
+- Python stdlib `zipfile`, `io`, `json`, `hashlib`, `shutil`, `pathlib`, `logging`; FastAPI/Jinja2 + minimal JS + `foundation`; SQLite via `storage/db.py`; `vault`; semua service modul (identity, profiles, llm-agent, sources-scan, review-tracker, scheduler-delivery).
 - Migration `storage/migrations/009_privacy_data.sql`.
 - Tidak ada dependency baru.
 
@@ -33,13 +33,13 @@ Memenuhi kebutuhan transparansi dan kontrol data user:
 
 ```bash
 uv sync --locked
-uv run pytest tests/test_privacy_data.py tests/web/test_data_privacy.py -q
+uv run pytest tests/test_privacy_data.py tests/web/test_web_flow.py tests/web/test_ui_polish.py -q
 uv run ruff check .
 uv run remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/
 uv run remote-jobs-agent maintenance --once --data-dir data/
 ```
 
-- `maintenance --once` menjalankan `RetentionService.cleanup(now=UTC now)` dan print ringkasan COUNT tanpa PII; exit 0; error → exit 1.
+- `maintenance --once` menjalankan `RetentionService.cleanup(now=UTC now)` dan print ringkasan COUNT tanpa PII; exit 0; error → exit 1. Worker scheduler juga memanggil cleanup periodik. Export ZIP dibatasi 100 MiB dan dikecualikan dari backup penuh; password re-auth wajib untuk export/delete.
 
 ---
 
@@ -52,15 +52,12 @@ src/remote_jobs_agent/
   web/
     privacy_routes.py   # /settings/data-privacy, export, delete-account, retention, consent withdraw
     templates/privacy/
-      data_privacy.html, _inventory_table.html, _delete_account_dialog.html, _export_dialog.html
-  logging_redaction.py? # atau di services/privacy.py; filter dipasang foundation/app startup
+      data_privacy.html
+  services/privacy.py   # includes install_log_redaction() installed at app startup
   storage/migrations/009_privacy_data.sql
 tests/
   test_privacy_data.py
-  test_retention.py
-  test_export.py
-  test_log_redaction.py
-  web/test_data_privacy.py
+  web/test_web_flow.py, web/test_ui_polish.py
 ```
 
 ---
@@ -165,7 +162,7 @@ class ExportService:
 
 ### 6.4 Delete (`DeleteService` / routes)
 
-- **Delete profile:** route existing `POST /profiles/{profile_id}/delete` (milik `profiles`, confirm modal + CSRF) memanggil `ProfileService.delete_profile`; memastikan:
+- **Delete profile:** route `POST /profiles/{profile_id}/delete` (milik `profiles`; CSRF + ketik persis `DELETE`, cek server-side) memanggil `DeleteService.delete_profile`; memastikan:
   - file CV terenkripsi dihapus (file & direktori kosong bila perlu);
   - row `profiles` terhapus → FK cascade: `profile_resumes`, `profile_matches`, `profile_job_state`, `draft_packets`, `tracker_events`, `digests`, `delivery_outbox`, `consent_records` profile, `llm_usage` profile cascade; `schedule_state` cascade; `delivery_channels`/`account_keys` tetap milik akun;
   - vault values yang terkait profile hanya ada di baris DB terenkripsi (sudah cascade) atau file resume (dihapus); tidak ada orphan file;
@@ -198,7 +195,7 @@ class RetentionService:
 - `RetentionReport`: counts per kategori/table (tanpa PII); dicatat log info non-PII; test fake clock dengan baris sebelum/sesudah batas; update_settings validasi bounds; default row dibuat lazy saat akun dibuat/first read.
 - Test `maintenance --once` CLI memanggil cleanup, exit 0, output counts.
 
-### 6.6 Log redaction (`logging_redaction.py` / privacy)
+### 6.6 Log redaction (`services/privacy.py` `install_log_redaction`)
 
 - `install_log_redaction()` dipanggil `create_app` (foundation) atau `privacy_routes` saat startup; logging filter pada handler/logger aplikasi:
   - Redaksi nilai untuk key sensitif: `password`, `passwd`, `secret`, `token`, `api_key`, `authorization`, `cookie`, `set-cookie`, `csrf`, `session`, `private_key`, `master_key`, `answer_bank`, `work_authorization`, `salary_expectation`, `cv`, `resume`.
@@ -214,7 +211,7 @@ class RetentionService:
 - `POST /settings/data/export` (CSRF + password field `current_password`): verifikasi; sukses kirim ZIP download (`Content-Type: application/zip`, `Content-Disposition`, `Cache-Control: no-store`); wrong password 403 generik; rate limit.
 - `POST /settings/data/delete-account` (CSRF + password + `confirm_text="DELETE"`): validasi + last-owner rule; hapus; redirect `/login` dengan cookie dihapus; error inline.
 - `POST /settings/data/consent/withdraw` (CSRF; field `consent_type`, optional `profile_id`): panggil `ConsentService.withdraw`; flash + record; invalid type 400; hanya milik akun.
-- `POST /settings/retention`/export/delete tidak bisa lintas akun; semua CSRF; audit `web-design-guidelines` (forms label/autocomplete current-password? `autocomplete="current-password"`, error/focus, confirm modal destructive, empty states, i18n, responsive).
+- `POST /settings/retention`/export/delete tidak bisa lintas akun; semua CSRF; audit `web-design-guidelines` (forms label/autocomplete current-password? `autocomplete="current-password"`, error/focus, konfirmasi ketik `DELETE` server-side, empty states, i18n, responsive).
 
 ---
 

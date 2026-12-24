@@ -1,8 +1,8 @@
 # Spec: foundation — Web App v1 (local-first, multi-account)
 
 **Module id:** `foundation` (capability map: `spec/capability-map.md`)
-**Status:** Proposed — awaiting human review/approval before implementation.
-**Version:** Web App v1 (Phase 1–4 of `docs/plans/web-app-design-engineering-plan-2026-12-19.md`); V0 CLI remains baseline (`spec/SPEC-v0.md`).
+**Status:** Implemented — Web App v1, verified 2026-12-24. Code and tests are authoritative; see delta specs `SPEC-ui-flow-clarity.md`, `SPEC-ui-polish.md`, `SPEC-followup-hardening.md` for post-v1 changes.
+**Version:** Web App v1 (implemented; baseline `spec/SPEC-v0.md` plus deltas `SPEC-ui-flow-clarity.md`, `SPEC-ui-polish.md`, `SPEC-followup-hardening.md`).
 **Depends on:** —
 
 ---
@@ -12,7 +12,7 @@
 Menyediakan pondasi aplikasi web lokal yang aman dan konsisten untuk semua modul lain: app factory FastAPI, konfigurasi, SQLite/migration runner, security headers, i18n bilingual `en`/`id`, design tokens CSS, komponen HTML dasar (base shell, error/empty/loading, pagination), serta command `remote-jobs-agent web` dan `maintenance` dasar.
 
 **Yang termasuk (in scope):**
-- App runtime lokal (FastAPI + Uvicorn + Jinja2 + HTMX/minimal JS), bind default `127.0.0.1`.
+- App runtime lokal: FastAPI + Uvicorn + Jinja2 + minimal vanilla JS (no HTMX), bind default `127.0.0.1`.
 - Konfigurasi `Settings` dari env/CLI, validasi host/port/data dir.
 - SQLite connection/migration runner (`storage/db.py`, `storage/migrations/`), WAL/FK/busy timeout, file permission data dir/DB.
 - Security headers middleware, request size limit, generic error handling.
@@ -29,7 +29,7 @@ Menyediakan pondasi aplikasi web lokal yang aman dan konsisten untuk semua modul
 
 - Python 3.12, `uv`, runtime stdlib-first.
 - Dependency runtime baru yang dibenarkan: `fastapi`, `uvicorn`, `jinja2`, `python-multipart`, `argon2-cffi` (identity), `cryptography` (vault). Foundation hanya membutuhkan `fastapi`, `uvicorn`, `jinja2`; modul lain menambah sesuai spec-nya. Test: `pytest`, `ruff`, `httpx` (untuk TestClient; dev dependency).
-- Tidak ada Node build step/CDN eksternal; HTMX/aset lokal di-host di `static/`. Font memakai token stack dengan fallback sistem (V1 tidak membundel file woff2; tidak ada CDN).
+- Tidak ada Node build step/CDN eksternal; aset lokal (CSS/JS/gambar) di-host di `static/`. Font memakai token stack dengan fallback sistem (V1 tidak membundel file woff2; tidak ada CDN).
 - SQLite via stdlib `sqlite3`; migration berupa file SQL bernomor.
 
 ---
@@ -38,7 +38,7 @@ Menyediakan pondasi aplikasi web lokal yang aman dan konsisten untuk semua modul
 
 ```bash
 uv sync --locked
-uv run pytest tests/web/test_foundation.py tests/web/test_i18n.py tests/web/test_pagination.py -q
+uv run pytest tests/web/test_foundation_auth.py tests/test_scaffold.py -q
 uv run ruff check .
 uv run remote-jobs-agent --help
 uv run remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/
@@ -50,55 +50,44 @@ uv run remote-jobs-agent maintenance --once --data-dir data/
 - `web` harus menolak start jika `data_dir` tidak bisa dibuat/aman; membuat data dir mode `0700`.
 - `--no-scheduler` menonaktifkan worker scheduler (modul `scheduler-delivery`); default scheduler aktif setelah modul itu ada.
 - `--demo` hanya untuk dev/test: memicu seed sintetis eksplisit (modul `profiles`), tidak pernah default.
-- `maintenance --once` menjalankan retention cleanup (modul `privacy-data`); bila modul belum terpasang, exit 0 dengan pesan "no maintenance tasks".
+- `maintenance --once` menjalankan retention cleanup (`privacy-data`), mencetak ringkasan count tanpa PII, dan exit non-zero saat error.
 
 ---
 
-## 4. Project Structure (shared baseline untuk semua modul)
+## 4. Project Structure (current shared baseline)
 
 ```text
 src/remote_jobs_agent/
   __init__.py
-  cli.py                      # + subcommand web, maintenance (delegasi ke modul)
+  cli.py                      # subcommands validate-criteria, search, preview-draft, web, maintenance
   web/
     __init__.py
-    app.py                    # create_app(settings) -> FastAPI; lifespan; router registration
-    config.py                 # Settings, env parsing, validasi
-    headers.py                # security headers + request size middleware
-    i18n.py                   # Translator, resolve_locale, format helpers
-    templating.py             # Jinja env, globals (t, csrf_token, url helpers, pagination macro)
+    app.py                    # create_app(settings, services=...) -> FastAPI; lifespan; routers; exception handlers
+    config.py                 # Settings, env parsing/validation
+    headers.py                # CSP/security headers, HSTS/cookie rules, body size ceiling
+    i18n.py                   # Translator, resolve_locale, en/id catalogs
+    templating.py             # Jinja env, globals (t, csrf_token, helpers, pagination/locale)
+    pagination.py, presentation.py, form_errors.py
+    auth_routes.py profile_routes.py review_routes.py scan_routes.py delivery_routes.py privacy_routes.py
     templates/
       base.html
-      partials/pagination.html
-      partials/empty_state.html
-      partials/error_state.html
-      partials/loading_skeleton.html
-      errors/400.html, 403.html, 404.html, 429.html, 500.html
+      partials/{pagination,empty_state,error_state,loading_skeleton,error_summary,flow_rail,flag_legend,form_macros}.html
+      errors/error.html       # shared localized HTML error page (status/title/message keys)
     static/
-      css/tokens.css
-      css/app.css
-      js/app.js
-      vendor/htmx.min.js      # disimpan lokal (tanpa CDN)
-      img/                    # logo/favicon Waypoint (V1 tidak membundel file font; fallback sistem)
-    i18n/
-      en.json
-      id.json
+      css/tokens.css, css/app.css, js/app.js
+      img/                    # Waypoint logo + favicon/apple/PWA icons
+      manifest.webmanifest
+    i18n/{en,id}.json
   storage/
     __init__.py
     db.py                     # Database, transaction, migration runner, PRAGMA
-    migrations/
-      001_foundation.sql      # hanya schema_migrations + index dasar (jika perlu)
-  tests/
-    web/
-      __init__.py
-      test_foundation.py
-      test_i18n.py
-      test_pagination.py
-      test_headers.py
-      conftest.py             # fixture app/TestClient/temp data dir
+    migrations/001_foundation.sql ... 010_draft_warning.sql
+tests/
+  web/{conftest.py,test_foundation_auth.py,test_web_flow.py,test_ui_flow.py,test_ui_polish.py,test_cli_web.py}
+  test_scaffold.py ...        # offline unit/integration suites
 ```
 
-Modul lain menambahkan file di `web/templates/<feature>/`, `services/`, `storage/migrations/NNN_<module>.sql`, `tests/...` sesuai spec masing-masing. Foundation tidak boleh mendefinisikan route bisnis selain `/healthz`; route `/` (Dispatch Board) milik `review-tracker`.
+Modul lain menambahkan file di `web/templates/<feature>/`, `services/`, `storage/migrations/NNN_<module>.sql`, `tests/...` sesuai spec masing-masing. Foundation tidak mendefinisikan route bisnis selain `/healthz` dan aset publik; route `/` (Home dashboard) milik `review-tracker`.
 
 ---
 
@@ -116,10 +105,12 @@ class Settings:
     trusted_hosts: tuple[str, ...] = ("127.0.0.1", "localhost", "testserver")
     cookie_secure: bool = False
     scheduler_enabled: bool = True
+    scheduler_poll_seconds: float = 30.0
     db_path: Path | None = None  # default data_dir / "app.sqlite3"
+    app_version: str = "0.1.0"
 ```
 
-- Env: `RJA_DATA_DIR`, `RJA_HOST`, `RJA_PORT`, `RJA_ENV`, `RJA_TRUSTED_HOSTS` (comma-separated), `RJA_COOKIE_SECURE` (`true`/`false`), `RJA_SCHEDULER_ENABLED`.
+- Env: `RJA_DATA_DIR`, `RJA_HOST`, `RJA_PORT`, `RJA_ENV`, `RJA_TRUSTED_HOSTS` (comma-separated), `RJA_COOKIE_SECURE` (`true`/`false`), `RJA_SCHEDULER_ENABLED`, `RJA_SCHEDULER_POLL_SECONDS`; vault master key via file/`RJA_DATA_KEY` in `vault`.
 - Validasi: port 1–65535; `env` hanya `dev/prod`; `host` non-loopback diperbolehkan tetapi app log warning bahwa TLS/reverse proxy + `cookie_secure=true` diperlukan untuk akses jaringan; tidak pernah bind publik default.
 - `db_path` default `data_dir / "app.sqlite3"`; data dir mode `0700`, DB file mode `0600` (best effort chmod setelah create).
 
@@ -146,7 +137,7 @@ class Database:
 def create_app(settings: Settings | None = None) -> FastAPI: ...
 ```
 
-- `create_app` melakukan: load settings → buat data dir & DB → `migrate()` → setup Jinja (`autoescape=True`, globals `t`, `csrf_token`, `format_*`, `url_for` helper) → mount static `/static` → middleware security headers + request size (form body max 1 MiB; upload route khusus menangani max 5 MiB di `profiles`) → daftar router modul (identity, profiles, scan, agent, review, scheduler, privacy) → exception handlers HTML/JSON → `/healthz`.
+- `create_app` melakukan: load settings → buat data dir & DB → `migrate()` → setup Jinja (`autoescape=True`, globals `t`, `csrf_token`, `format_*`, `url_for` helper) → mount static `/static` → middleware security headers + request size ceiling (6 MiB `MAX_BODY_BYTES`; upload profil tetap dibatasi 5 MiB di `profiles`) → daftar router modul (identity, profiles, scan, agent, review, scheduler, privacy) → exception handlers HTML/JSON → `/healthz`.
 - `GET /healthz` → `200` JSON `{"status":"ok","version":"0.1.0","db":"ok"}`; DB check `SELECT 1`; error DB → `503`.
 - Header wajib pada semua response dinamis:
   - `Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`
@@ -154,7 +145,7 @@ def create_app(settings: Settings | None = None) -> FastAPI: ...
   - `Cache-Control: no-store` untuk halaman terautentikasi/sensitif dan response error; static asset boleh cache dengan fingerprint/ETag.
   - `Strict-Transport-Security` hanya bila request HTTPS/`cookie_secure=true`.
 - Tidak ada inline `<script>`/`<style>`/`on*=` di template; semua JS/CSS dari `/static`.
-- Error handling konsisten: HTML route → halaman error dengan copy i18n + langkah perbaikan; JSON API internal → `{"error": {"code": "...", "message": "...", "details": ...}}`; 400/401/403/404/409/422/429/500; 500 tidak membocorkan stack/PII. 429 menyertakan `Retry-After` bila ada.
+- Error handling konsisten: HTML route → halaman error i18n (`errors/error.html`); JSON → `{"error": {"code": "...", "message": "..."}}`; 400/401/403/404/409/422/429/500; hanya detail yang dikenal di katalog yang ditampilkan (HTML/JSON), detail exception mentah tidak pernah dibocorkan; locale mengikuti akun/cookie/Accept-Language. 429 menyertakan `Retry-After` bila ada.
 - TrustedHostMiddleware aktif untuk `settings.trusted_hosts`.
 
 ### 5.4 i18n contract (`web/i18n.py`, `web/i18n/*.json`)

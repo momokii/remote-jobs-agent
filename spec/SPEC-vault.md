@@ -1,7 +1,7 @@
 # Spec: vault — Web App v1 (enkripsi at-rest & secret store lokal)
 
 **Module id:** `vault` (capability map: `spec/capability-map.md`)
-**Status:** Proposed — awaiting human review/approval.
+**Status:** Implemented — Web App v1, verified 2026-12-24. Code and tests are authoritative; see delta specs `SPEC-ui-flow-clarity.md`, `SPEC-ui-polish.md`, `SPEC-followup-hardening.md` for post-v1 changes.
 **Version:** Web App v1 (Phase 2)
 **Depends on:** `foundation` (`spec/SPEC-foundation.md`)
 
@@ -29,7 +29,7 @@ Menyediakan satu lapisan aman untuk enkripsi data sensitif at-rest dan penyimpan
 
 ```bash
 uv sync --locked
-uv run pytest tests/test_vault.py -q
+uv run pytest tests/test_vault.py tests/web/test_web_flow.py -q
 uv run ruff check .
 env RJA_DATA_KEY="$(python -c 'import base64,secrets;print(base64.b64encode(secrets.token_bytes(32)).decode())')" \
   uv run remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/
@@ -164,7 +164,7 @@ data = json.loads(vault.decrypt_field(account_id, "profile.sensitive", profile_i
 3. Master key dari `RJA_DATA_KEY` atau file 0600; file permission longgar ditolak; auto-create bekerja dengan mode 0600.
 4. `account_secrets` menyimpan ciphertext; `get_secret`/`has_secret`/`list_secret_names` berfungsi; tidak ada nilai secret di log/error/DB dump/export; env fallback bekerja.
 5. `delete_account_data` menghapus keys+secrets akun; isolasi lintas akun terbukti di test.
-6. `uv run pytest tests/test_vault.py -q` dan `uv run ruff check .` lulus; tidak ada test yang memakai key/secret nyata.
+6. `uv run pytest tests/test_vault.py tests/web/test_web_flow.py -q` dan `uv run ruff check .` lulus; tidak ada test yang memakai key/secret nyata.
 
 ---
 

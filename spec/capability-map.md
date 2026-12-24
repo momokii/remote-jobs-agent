@@ -1,23 +1,31 @@
 # Capability Map: remote-jobs-agent Web App (multi-account, multi-profile)
 
-**Status:** Approved and implemented (Web App v1 local-first dry-run; see module specs
-`spec/SPEC-*.md`, `README.md`, and `tasks/plan.md`). No submission/V2 paths exist.
-**Basis:** user decisions 2026-12-19 (`docs/plans/web-app-design-engineering-plan-2026-12-19.md` §0), V0 dry-run core (`spec/SPEC-v0.md`, implemented T2–T7), research (`docs/research/remote-jobs-web-app-e2e-2026-12-19.md`).
-**Scope:** web app local-first, multi-account (`Account → banyak Profile`), bilingual ID/EN, scan manual/terjadwal dari sumber gratis, LLM agent dengan OpenCode Go model `deepseek-v4.1-flash`, review-only (tanpa submit/akun ATS/CAPTCHA bypass/paid API).
+**Status:** Implemented (2026-12-24). V0 dry-run CLI + local-first web app v1 with
+all nine module specs, plus implemented delta specs `spec/SPEC-ui-flow-clarity.md`
+(V1.1), `spec/SPEC-ui-polish.md` (V1.2), and `spec/SPEC-followup-hardening.md`
+(V1.3). There is **no submission/V2 path**.
+**Basis:** user decisions 2026-12-19 (`docs/plans/web-app-design-engineering-plan-2026-12-19.md`),
+V0 dry-run core (`spec/SPEC-v0.md`), source research (`docs/research/remote-jobs-web-app-e2e-2026-12-19.md`),
+and current verification (210 passed + 2 skipped offline tests; browser/axe audits 0 violations).
+
+**Scope:** local-first web app, multi-account (`Account → many Profiles`), bilingual
+EN/ID, manual/scheduled scans from approved free sources, optional OpenCode Go agent
+pinned to `deepseek-v4.1-flash`, review-only drafts (no submit/ATS account/CAPTCHA
+bypass/paid API).
 
 | Module id | Responsibility | Depends on |
 |---|---|---|
-| `foundation` | App runtime lokal (FastAPI/Jinja2/HTMX/SQLite base), config, migration runner, design tokens/CSS primitives, i18n `id`/`en`, base shell/layout, komponen pagination/error/loading primitives, security headers, dev/test commands | — |
-| `identity` | Accounts, invite/role owner/member, Argon2id passwords, server-side sessions, CSRF/Origin/Host checks, login rate limit, account isolation policy (`account_id` di semua query), audit security event | `foundation` |
-| `vault` | Secret store lokal (env/keyring/file 0600), AES-GCM encryption at rest untuk field sensitif + file CV, key management/rotasi/wrapped per-account key, tidak pernah mengekspor secret | `foundation` |
-| `profiles` | CRUD Profile per akun; identitas/contact/answer bank/CV terenkripsi; criteria schema v1/v2 validation + import/export; consent & LLM opt-in/budget prefs; sources/schedule/delivery settings storage; seed sintetis | `foundation`, `identity`, `vault` |
-| `llm-agent` | Provider OpenCode Go (model allowlist tunggal `deepseek-v4.1-flash`), structured query planner, match explanation/ranking assist, draft suggestions berlabel AI/review-required, schema validation, guardrail prompt-injection/anti-hallucination, budget/cache/usage, fallback deterministik | `foundation`, `vault`, `profiles` |
-| `sources-scan` | Source registry + allowlist/anti-SSRF; adapter freehire public `/jobs/search` + zeroghostjobs `jobs.json` (+ kandidat ATS publik free di fase berikut); rate limiter/cache/backoff; ScanOrchestrator fetch plan global lintas profile; pipeline V0 per profile; scan_runs + shared job pool + profile_matches | `foundation`, `profiles`, `llm-agent` |
-| `review-tracker` | Inbox/shortlist per profile dengan pagination/filter/sort URL-synced, evidence sheet flags/caveat/provenance, draft packet review-only (deterministik/LLM berlabel), tracker append-only events, status lokal (`shortlisted`, `draft_preview`, `needs_user_input`, `saved`, `skipped`, `user_reported_applied`), export | `foundation`, `vault`, `profiles`, `sources-scan`, `llm-agent` |
-| `scheduler-delivery` | Scheduler configurable per profile (manual/interval/daily/weekly + timezone) dengan DB lock anti-overlap, retry/backoff/429; delivery in-app unread/digest default; optional email SMTP/webhook dengan secret `vault` + consent; pause/resume; riwayat run | `foundation`, `vault`, `profiles`, `sources-scan`, `review-tracker` |
-| `privacy-data` | Halaman Data & Privacy/Data Inventory (data apa saja, lokasi, retensi), consent onboarding, export/delete account/profile/files, retention cleanup, audit log redaction, verifikasi tidak ada secret/PII di export/git/log | `foundation`, `identity`, `vault`, `profiles`, `llm-agent`, `sources-scan`, `review-tracker`, `scheduler-delivery` |
+| `foundation` | FastAPI + Uvicorn + Jinja2 + minimal JS app runtime (no HTMX/Node/CDN), `Settings` env config, SQLite migration runner (10 ordered migrations), security headers/CSP/body cap, i18n `en`/`id` with parity, design tokens/CSS primitives, base shell/partials/macros, pagination/error/form helpers, CLI `web`/`maintenance` | — |
+| `identity` | Accounts, invites/roles owner/member, Argon2id passwords, server-side sessions/pre-auth, CSRF/Origin/Host checks, login rate limit, `account_id` isolation (cross-account 404), security events | `foundation` |
+| `vault` | AES-256-GCM encryption at rest for sensitive fields/files/caches/outbox/configs, wrapped per-account keys via `.master.key` or `RJA_DATA_KEY`, secret lookup, rotation, no secret export | `foundation` |
+| `profiles` | Profile CRUD/archive/delete per account; encrypted identity/contact/answer bank/CV (PDF/DOCX/TXT ≤5 MiB); criteria v1/v2 with strict ISO 3166-1/4217 validation, region/source checkbox groups, check-answers summary; LLM opt-in/budgets; schedule/delivery settings; demo seed | `foundation`, `identity`, `vault` |
+| `llm-agent` | OpenCode Go provider pinned `deepseek-v4.1-flash` (`x-opencode-session`), structured query planner, advisory match explanations/ranking, review-only draft suggestions, strict schemas/denylist/prompt-injection guards, budget/account-scoped cache/usage, deterministic fallback | `foundation`, `vault`, `profiles` |
+| `sources-scan` | Source registry + allowlist/SSRF/timeout/size guard; freehire public `/jobs/search` + zeroghostjobs `jobs.json`; rate limiter/cache/coalescing/request budget; shared fetch + per-profile pipeline v2; scan runs/matches/routes | `foundation`, `profiles`, `llm-agent` |
+| `review-tracker` | Home dashboard lanes, paginated/filterable/URL-synced inbox, evidence sheet (flags/caveats/provenance/link honesty), mobile back-to-results, review-only draft packets (deterministic/AI-labelled), append-only tracker with explicit user-reported applied | `foundation`, `vault`, `profiles`, `sources-scan`, `llm-agent` |
+| `scheduler-delivery` | Per-profile manual/interval/daily/weekly schedules with IANA timezone, worker thread + DB lock, in-app digests (structured localized view + collapsed raw text), optional SMTP/webhook outbox with encrypted secrets, HMAC/idempotency/retries/backoff, settings/test routes | `foundation`, `vault`, `profiles`, `sources-scan`, `review-tracker` |
+| `privacy-data` | Data Inventory scopes, consent status/history/withdrawal, retention bounds/cleanup, password-reauthenticated export ZIP (excludes secrets/caches/other accounts, ≤100 MiB) and account delete, log redaction, safe error pages | `foundation`, `identity`, `vault`, `profiles`, `llm-agent`, `sources-scan`, `review-tracker`, `scheduler-delivery` |
 
-## Build order
+## Build order (as implemented)
 
 ```text
 foundation
@@ -28,13 +36,14 @@ foundation
                                                                                         privacy-data
 ```
 
-- Setelah `foundation`: `identity` dan `vault` bisa dikerjakan paralel (tidak saling bergantung).
-- `profiles` menunggu keduanya karena butuh ownership/isolation + enkripsi.
-- `llm-agent` sebelum `sources-scan` karena scan memanggil planner/explainer secara opsional (fallback deterministik bila LLM off/tidak tersedia).
-- `privacy-data` dibangun terakhir karena mengintegrasikan inventory/export/delete/retensi semua modul; hook registrasi data tetap disiapkan sejak modul awal.
-- Tidak ada dependency cycle; interface antar-modul akan dikunci di spec masing-masing sebelum implementasi.
+- After `foundation`, `identity` and `vault` are independent.
+- `profiles` consumes both for ownership/isolation + encryption.
+- `llm-agent` is built before `sources-scan` so scan can optionally call planner/explainer
+  with deterministic fallback when LLM is off/unavailable.
+- `privacy-data` integrates inventory/export/delete/retention across all modules.
+- No dependency cycles; interfaces are frozen by module specs before implementation.
 
-## Module specs (drafted untuk review)
+## Module and delta specs
 
 - `spec/SPEC-foundation.md`
 - `spec/SPEC-identity.md`
@@ -45,23 +54,32 @@ foundation
 - `spec/SPEC-review-tracker.md`
 - `spec/SPEC-scheduler-delivery.md`
 - `spec/SPEC-privacy-data.md`
+- Implemented deltas: `spec/SPEC-ui-flow-clarity.md` (V1.1), `spec/SPEC-ui-polish.md`
+  (V1.2), `spec/SPEC-followup-hardening.md` (V1.3).
 
-## Catatan boundary & interface yang akan ditulis di spec modul
+## Boundary & interface notes
 
-- Semua modul data menerima `account_id` dari sesi `identity`; akses lintas akun → 404; test isolasi wajib.
-- Data sensitif/CV lewat `vault`; secret provider (OpenCode Go, SMTP/webhook) tidak pernah di DB/export/git/log.
-- Semua aksi state-changing wajib CSRF; tidak ada endpoint submit/apply; sumber hanya allowlist HTTPS read-only.
-- `llm-agent` hanya model `deepseek-v4.1-flash`; output harus tervalidasi schema; deterministic pipeline tetap otoritatif.
-- `review-tracker`/`scheduler-delivery`/`privacy-data` memakai primitives `foundation` untuk i18n, pagination, error/loading/empty state, dan `web-design-guidelines` gate.
+- All data modules take `account_id` from the session; cross-account access returns
+  404 and isolation is covered by tests.
+- Sensitive data/resumes/caches/drafts/outbox/configs go through `vault`; provider,
+  SMTP, webhook, and API secrets never appear in git/export/logs.
+- Every state-changing route requires CSRF + same-origin checks; there is no
+  submit/apply endpoint; outbound sources are allowlisted HTTPS read-only.
+- `llm-agent` only accepts `deepseek-v4.1-flash`; outputs are schema-validated; the
+  deterministic pipeline remains authoritative.
+- `review-tracker`/`scheduler-delivery`/`privacy-data` reuse `foundation` primitives
+  for i18n, pagination, error/empty states, and security headers.
 
-## Existing baseline vs gap
+## Current state vs deferred work
 
-**Sudah ada:** V0 core + CLI dry-run (`spec/SPEC-v0.md`, T2–T7 selesai), riset + keputusan user, plan desain/engineering (`docs/plans/web-app-design-engineering-plan-2026-12-19.md`).
+**Implemented:** V0 dry-run CLI, web app v1 modules, UI flow clarity, plain-language
+EN/ID polish, validation/accessibility/mobile/digest polish, ISO hardening, typed
+profile deletion, safe error pages, Waypoint/PWA branding, offline tests + CI, and
+local TLS transport smoke script.
 
-**Belum ada (gate SDD berikutnya):**
-1. Persetujuan human atas capability map ini.
-2. Spec per modul (`spec/SPEC-foundation.md`, `SPEC-identity.md`, ... dst.) dengan objective, commands, structure, code style, testing strategy, boundaries, success criteria, out-of-scope, open questions, interface contract.
-3. Task breakdown per modul (`tasks/web-app-plan.md` atau task list terpisah) dengan acceptance/verify/files dan urutan implementasi.
-4. Implementasi + test per slice (TDD/incremental) setelah spec & tasks disetujui.
-
-**Tidak ada kode yang ditulis sebelum map + spec modul disetujui.**
+**Deferred/blocked:** real application submission (V2/T8; explicit approval + real
+criteria/profile/consent + separate HITL design required), paid freehire original
+links, additional public ATS adapters, hosted multi-user, SMTP invite/password
+reset, async scan progress, multi-worker scheduler, push/SMS channels. Human
+usability/screen-reader/native Indonesian review and live external delivery tests
+remain manual follow-ups.

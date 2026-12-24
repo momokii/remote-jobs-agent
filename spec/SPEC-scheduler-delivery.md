@@ -1,7 +1,7 @@
 # Spec: scheduler-delivery — Web App v1 (scheduler configurable + delivery digest)
 
 **Module id:** `scheduler-delivery` (capability map: `spec/capability-map.md`)
-**Status:** Proposed — awaiting human review/approval.
+**Status:** Implemented — Web App v1, verified 2026-12-24. Code and tests are authoritative; see delta specs `SPEC-ui-flow-clarity.md`, `SPEC-ui-polish.md`, `SPEC-followup-hardening.md` for post-v1 changes.
 **Version:** Web App v1 (Phase 4)
 **Depends on:** `foundation`, `vault`, `profiles`, `sources-scan`, `review-tracker`
 
@@ -23,7 +23,7 @@ Menjalankan scan periodik yang **bisa disetup** per Profile dan mengirim ringkas
 
 - Python stdlib `smtplib`, `email.message.EmailMessage`, `urllib.request`/`json`/`hmac`/`hashlib`/`socket`/`ipaddress`, `zoneinfo`; SQLite via `storage/db.py`; `vault` untuk config channel & payload outbox terenkripsi; `sources-scan.ScanService`; `profiles.ProfileService`; migration `storage/migrations/008_scheduler_delivery.sql`.
 - Worker thread daemon di lifespan aplikasi (single-process, dinonaktifkan `--no-scheduler`/`RJA_SCHEDULER_ENABLED=false`); test memakai `run_due_scans(now=...)` deterministik tanpa thread/network.
-- Dependency test transport palsu (SMTP/HTTP) — tidak ada network default.
+- Dependency test transport palsu (SMTP/HTTP) — tidak ada network default. Delivery outbox retry maks 3 kali dengan backoff 60s/300s; test-send rate limit 60 detik per channel. Digest detail menampilkan data terstruktur terjemahan + teks mentah terlipat (lihat `SPEC-ui-polish.md`).
 
 ---
 
@@ -31,7 +31,7 @@ Menjalankan scan periodik yang **bisa disetup** per Profile dan mengirim ringkas
 
 ```bash
 uv sync --locked
-uv run pytest tests/test_scheduler.py tests/test_delivery.py tests/web/test_scheduler_routes.py -q
+uv run pytest tests/test_scheduler_delivery.py tests/web/test_web_flow.py tests/web/test_ui_polish.py -q
 uv run ruff check .
 uv run remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/
 uv run remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/ --no-scheduler
@@ -51,14 +51,13 @@ src/remote_jobs_agent/
     scheduler.py       # SchedulerService/run_due_scans, compute_next_run, locks, validation helper
   scheduler_worker.py  # thread loop + graceful shutdown (dipanggil app lifespan)
   web/
-    delivery_routes.py # /profiles/{id}/digests..., /settings/delivery..., test endpoint
+    delivery_routes.py # /profiles/{id}/digests..., /settings/delivery..., test/toggle endpoints
     templates/delivery/
       digests.html, digest_detail.html, delivery_settings.html
   storage/migrations/008_scheduler_delivery.sql
 tests/
-  test_scheduler.py
-  test_delivery.py
-  web/test_scheduler_routes.py
+  test_scheduler_delivery.py
+  web/test_web_flow.py, web/test_ui_polish.py
 ```
 
 ---
@@ -165,7 +164,7 @@ class DeliveryService:
 - **External channels:** hanya di-enqueue saat `trigger == "schedule"` DAN profile `delivery_json` menandai channel enabled DAN channel akun configured+enabled; jika tidak → tidak ada outbox. Untuk `webhook`, profile `webhook_enabled`; untuk `email`, profile `email_enabled`; recipient dari config channel (`to_address`), bukan jawaban form; tidak ada lampiran/CV/answer bank; email subject/body ringkas digest + link local? Link app hanya base URL config bila ada (tanpa token), aman; webhook JSON payload: `{event:"digest.created", digest_id, profile_id, run_id, generated_at, stats, matches:[{title, company, location, age_days, flags, link_kind}]}` — tanpa apply_url? Boleh title/company/flags; tidak ada profil PII/secret; signature HMAC header.
 - **Config channel:** validasi; secret disimpan `vault.encrypt_field(account_id, "delivery.channel", f"{account_id}:{kind}", json.dumps(config))`; `get_channel_status` hanya `{configured, enabled, kind, updated_at}` tanpa nilai; UI form password tidak prefill; update password kosong = pertahankan secret lama (untuk email/webhook) atau define form requires all fields; implement safe merge. Webhook URL/secret divalidasi https+public host (reuse allowlist helper DNS/IP guard); email host validasi hostname + port 1..65535 + from/to email valid; blokir IP privat SMTP default (kecuali `RJA_ALLOW_PRIVATE_SMTP=1` dev/test); security hanya `starttls`/`ssl`; timeout 10s; TLS cert verify default (tidak disable).
 - **Outbox:**
-  - `process_outbox(now, limit)` claim baris `pending` dengan `next_attempt_at <= now` (atomic update status/attempt atau select+update transaction) → decrypt payload → send via transport (`smtplib`/HTTP POST dengan header HMAC) → sukses: `status=sent`, `sent_at=now`; gagal: `attempts += 1`, jika `attempts >= 3` → `failed`, else `pending` dengan backoff `[1m, 5m, 30m][attempts-1]`; `last_error_code` tanpa isi body/secret; idempotency key webhook `X-RJA-Idempotency-Key: {run_id}:{channel_kind}`; tidak retry di call yang sama.
+  - `process_outbox(now, limit)` claim baris `pending` dengan `next_attempt_at <= now` (atomic update status/attempt atau select+update transaction) → decrypt payload → send via transport (`smtplib`/HTTP POST dengan header HMAC) → sukses: `status=sent`, `sent_at=now`; gagal: `attempts += 1`, jika `attempts >= 3` → `failed`, else `pending` dengan backoff `(60s, 300s)[min(attempts-1, 1)]` (max 3 percobaan); `last_error_code` tanpa isi body/secret; idempotency key webhook `X-RJA-Idempotency-Key: {run_id}:{channel_kind}`; tidak retry di call yang sama.
   - `send_test`: hanya jika channel configured; rate limit 1/menit per akun/kind (in-memory/DB); mengirim payload uji tanpa data profil (`{"test": true, "event": "digest.test"}`); error dikembalikan generik, tidak bocor secret.
   - Retry/at-least-once: dokumentasikan email/webhook bisa duplicate bila timeout ambigu; unique constraint mencegah enqueue ganda per run/channel; webhook idempotency key membantu receiver; tidak mengklaim exactly-once.
 - **Routes (`web/delivery_routes.py`):**

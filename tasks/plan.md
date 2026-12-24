@@ -1,17 +1,23 @@
-# Tasks / Implementation Plan — remote-jobs-agent V0
+# Tasks / Implementation Plan — remote-jobs-agent
 
-**Status:** T1–T7 (V0 dry-run CLI), Web App v1 (`spec/SPEC-foundation.md` …
-`spec/SPEC-privacy-data.md`), and UI flow clarity delta
-(`spec/SPEC-ui-flow-clarity.md`) done; T8/V2 real application submission
-future/blocked.
-**Scope:** dry-run/read-only V0 + local-first multi-account web app; no submissions.
-**Verified:** `uv sync --locked`, `uv run pytest` (offline fixtures/fakes; live smoke skipped by
-default), `uv run ruff check .`, `uv run remote-jobs-agent --help`, and web route E2E tests.
+**Status (2026-12-24):** T1–T7 (V0 dry-run CLI), Web App v1
+(`spec/SPEC-foundation.md` … `spec/SPEC-privacy-data.md`), UI flow clarity delta
+(`spec/SPEC-ui-flow-clarity.md`), UI polish delta (`spec/SPEC-ui-polish.md`), and
+follow-up hardening delta (`spec/SPEC-followup-hardening.md`) are implemented.
+**T8/V2 real application submission remains blocked/future** pending explicit user
+approval + real criteria/profile/consent + separate design/legal review.
+**Scope:** read-only/dry-run V0 + local-first multi-account web app; no submissions.
+**Verified (latest):** `uv sync --locked`, `uv run ruff check .`, `uv run pytest`
+(210 passed, 2 skipped offline; live smoke opt-in skipped by default),
+`uv run remote-jobs-agent --help`, local TLS smoke script PASS, headless
+Chromium/axe audits 0 violations, service `/healthz` OK. Documentation map:
+`docs/README.md`; current guides: `README.md`, `docs/CONTEXT.md`,
+`docs/architecture.md`, `docs/user-flow.md`, `docs/operations.md`.
 
 ## T1 — Repo scaffold (DONE in initial commit)
 
 - [x] Git repo, README, AGENTS.md, CONTEXT, architecture, SPEC-v0, research snapshots
-- [x] Python 3.12 + uv project metadata, package stub, pytest/ruff config, CI workflow
+- [x] Python 3.12 + uv project metadata, package stub, pytest/ruff config, CI workflow (`.github/workflows/ci.yml`: uv sync --locked, ruff, pytest)
 - [x] `.gitignore` blocks secrets/PII/data; synthetic tests only
 - Acceptance: `uv sync && uv run pytest && uv run ruff check .` passes locally
 
@@ -108,6 +114,54 @@ Spec: `spec/SPEC-ui-flow-clarity.md`; design plan:
   orientation, scan stats summary, tracker status guide, dashboard contextual next actions
 - [x] Bilingual `en`/`id` copy parity; docs check tests; UI-flow integration tests
 - [x] `uv run ruff check .` + `uv run pytest` green; no submission path or secrets added
+
+## UI polish & non-technical validation (2026-12-24 DONE)
+
+Spec: `spec/SPEC-ui-polish.md`; research:
+`docs/research/ui-polish-validation-i18n-2026-12-24.md`; audit:
+`docs/audits/ui-polish-audit-2026-12-24.md`.
+
+- [x] All POST forms `novalidate`; linked error summary + field-level errors
+  (`aria-invalid`/`aria-describedby`), auto-open `<details>`, preserved
+  non-secret values, localized EN/ID messages
+- [x] Country/region datalist/suggestions, currency select + custom value,
+  bilingual placeholders, mobile Back-to-results preserving filters
+- [x] Structured localized digest stats/matches/warnings with raw text version
+  collapsed; shared `DigestMatch`/`DigestDetail`; warning fallback localized
+- [x] Auth/account/login/privacy/delivery/dossier/profile field wiring; shared
+  `web/form_errors.py` + `partials/form_macros.html`; 404/error raw-detail safety
+- [x] Indonesian plain-language consistency pass; browser/axe audit 0 violations
+
+## Follow-up hardening (2026-12-24 DONE)
+
+Spec: `spec/SPEC-followup-hardening.md`; research:
+`docs/research/ui-polish-validation-i18n-2026-12-24.md`; audit:
+`docs/audits/ui-polish-audit-2026-12-24.md`.
+
+- [x] Strict ISO 3166-1 alpha-2 (249) and current ISO 4217 List One filtered
+  currency set (164) validation in criteria v1/v2, import, and source query
+  validation; localized errors + linked import errors
+- [x] All 10 regions + 5 excluded source types as localized checkbox groups;
+  "Your preferences at a glance" summary with labelled Change links that open
+  and focus collapsed targets
+- [x] Server-side typed `DELETE` profile confirmation (exact match; field error
+  preserved on mismatch; no JS-only guard); error pages hide unknown raw detail
+  in HTML/JSON and resolve locale correctly
+- [x] Review fixes: current SIX ISO list, JSON/import localization, typed
+  `Translator`, exact-confirmation test, focusable targets/aria labels, 210
+  passed + 2 skipped, browser/axe 0 violations
+
+## Docs & repository publication (2026-12-24 DONE)
+
+- [x] README rewritten as full end-to-end guide; `docs/README.md` index
+  separates current guides from dated historical research/plans/audits
+- [x] `CONTEXT.md`, `architecture.md`, `operations.md` (host-private values
+  replaced with placeholders), `brand.md`, `live-smoke.md`, `user-flow.md`,
+  `capability-map.md`, and module specs aligned to implemented code/tests
+- [x] Historical dated notes marked as snapshots; task plan updated; CI workflow
+  pinned and documented
+- [x] New GitHub repository created and `main` pushed (see repo origin; deployment
+  env/secrets remain outside git)
 
 ## Brand & logo — Waypoint mark + tab icon (DONE)
 

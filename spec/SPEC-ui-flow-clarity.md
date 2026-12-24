@@ -1,6 +1,6 @@
 # Spec Delta: UI Flow Clarity & Flag Explanations — V1.1
 
-Status: implemented (2026-12-20; follow-ups, E2E audit fixes, and non-technical pass 2026-12-24)
+Status: implemented (2026-12-20; follow-ups, E2E audit fixes, non-technical pass and labels 2026-12-24; current code is authoritative)
 Origin specs: `spec/SPEC-review-tracker.md`, `spec/SPEC-foundation.md`,
 `spec/SPEC-sources-scan.md`; design plan:
 `docs/plans/ui-flow-clarity-design-2026-12-20.md`; research:
@@ -29,7 +29,7 @@ source adapters, ranking, LLM behavior, delivery, or privacy behavior changes.
   explanation (`src/remote_jobs_agent/web/templates/review/inbox.html`,
   `_evidence.html`, `dashboard.html`).
 - The evidence column shows a one-line placeholder when no job is selected.
-- The dashboard gives equal weight to "Open Inbox" and "Scan Now" regardless
+- The dashboard initially gave equal weight to "Open Inbox" and "Scan Now" regardless (labels later changed to current plain-language flow)
   of whether the profile has ever been scanned or has matches.
 - There is no visible ordered route across setup → profile → scan → triage →
   evidence → draft → tracker; the flow only exists in documentation/specs.
@@ -66,8 +66,10 @@ source adapters, ranking, LLM behavior, delivery, or privacy behavior changes.
 ### Ordered review route ("Your review route")
 
 - `web/presentation.py` defines a real ordered sequence (so numbered markers
-  are meaningful): **Set profile → Scan sources → Triage matches → Verify &
-  draft → Track action**.
+  are meaningful): **Set job preferences → Find jobs → Review matches →
+  Check & prepare → My applications** (initial V1.1 labels
+  "Set profile → Scan sources → Triage matches → Verify & draft → Track action"
+  were replaced by the V1.2 plain-language pass; see `SPEC-ui-polish.md`).
 - `partials/flow_rail.html` renders this route on the dashboard, profile
   dossier, new-profile page, inbox, job detail/evidence page, draft preview,
   scan run detail, and tracker.
@@ -75,8 +77,8 @@ source adapters, ranking, LLM behavior, delivery, or privacy behavior changes.
   explains what to do; completed/upcoming steps link to the matching page.
 - On the dashboard, each profile lane gets one contextual primary action:
   - no scan yet → **Run your first scan** (with profile link),
-  - matches available → **Review N matches** + secondary Scan Now,
-  - scan done with zero matches → **Adjust criteria** + secondary Scan Now.
+  - matches available → **Review N matches** + secondary Find jobs (initial label: Scan Now),
+  - scan done with zero matches → **Adjust criteria**/**Change job preferences** + secondary Find jobs (initial label: Scan Now).
 - First-run dashboard explains the desk in plain language and keeps the
   existing "Create a profile" CTA; no auto-submit.
 

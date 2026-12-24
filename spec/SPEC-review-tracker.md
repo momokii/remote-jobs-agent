@@ -1,7 +1,7 @@
 # Spec: review-tracker — Web App v1 (inbox, evidence, draft review-only, tracker)
 
 **Module id:** `review-tracker` (capability map: `spec/capability-map.md`)
-**Status:** Proposed — awaiting human review/approval.
+**Status:** Implemented — Web App v1, verified 2026-12-24. Code and tests are authoritative; see delta specs `SPEC-ui-flow-clarity.md`, `SPEC-ui-polish.md`, `SPEC-followup-hardening.md` for post-v1 changes.
 **Version:** Web App v1 (Phase 2/3)
 **Depends on:** `foundation`, `vault`, `profiles`, `sources-scan`, `llm-agent`
 
@@ -10,7 +10,7 @@
 ## 1. Objective
 
 Menyediakan antarmuka review hasil scan per Profile yang proper, paginated, dan review-only:
-- **Dispatch Board** (`/`) ringkas per profile/akun.
+- **Home dashboard** (`/`) ringkas per profile/akun (nama UI: "Home"/"Beranda").
 - **Inbox** per profile: daftar match terbaru dengan filter/sort/pagination server-side URL-synced, status/unread, evidence sheet/panel (flags/caveat/provenance), tautan apply yang aman.
 - **Draft packet review-only** per job: deterministik atau AI-assisted (berlabel `AI-generated — review required`), menampilkan `MISSING — user input required`, tersimpan terenkripsi; tidak ada submit.
 - **Tracker appends-only** per profile: event status lokal (`saved`, `skipped`, `needs_user_input`, `draft_preview`, `ready_for_manual_action`, `user_reported_applied`) dengan konfirmasi user; tidak pernah auto-claim applied/submitted.
@@ -21,7 +21,7 @@ Menyediakan antarmuka review hasil scan per Profile yang proper, paginated, dan 
 
 ## 2. Tech Stack
 
-- FastAPI/Jinja2/HTMX + `foundation` (tokens/i18n/pagination/partials/security headers); SQLite via `storage/db.py`; `vault` untuk enkripsi draft; `profiles`, `sources-scan`, `llm-agent` services.
+- FastAPI/Jinja2 + minimal JS + `foundation` (tokens/i18n/pagination/partials/security headers); SQLite via `storage/db.py`; `vault` untuk enkripsi draft; `profiles`, `sources-scan`, `llm-agent` services.
 - Migration `storage/migrations/007_review_tracker.sql`.
 - `report.py` diperluas untuk draft packet berbasis profile (tetap review-only).
 
@@ -31,7 +31,7 @@ Menyediakan antarmuka review hasil scan per Profile yang proper, paginated, dan 
 
 ```bash
 uv sync --locked
-uv run pytest tests/test_review_tracker.py tests/web/test_inbox.py tests/web/test_tracker.py -q
+uv run pytest tests/test_review_tracker.py tests/web/test_ui_flow.py tests/web/test_ui_polish.py tests/web/test_web_flow.py -q
 uv run ruff check .
 uv run remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/ --demo
 ```
@@ -43,24 +43,21 @@ uv run remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/ --dem
 ```text
 src/remote_jobs_agent/
   services/
-    inbox.py          # InboxService: latest matches + state/unread + filters/sort/pagination
+    inbox.py          # InboxService: latest matches + state/unread + filters/sort/pagination + tracker events
     drafts.py         # DraftService: deterministic + optional LLM, encrypt/save/decrypt
-    tracker.py?       # (logika tracker bisa di inbox.py/tracker_service.py; hindari konflik tracker.py V0)
-    tracker_service.py
+  tracker.py          # V0 append-only JSONL CLI helper
   web/
     review_routes.py  # /, /profiles/{id}/inbox, /profiles/{id}/jobs/{job}, /drafts/..., /tracker
     templates/review/
-      dashboard.html, inbox.html, job_detail.html, _evidence_sheet.html,
-      draft_preview.html, tracker.html
+      dashboard.html, inbox.html, job_detail.html, _evidence.html,
+      _profile_shelf.html, _scan_strip.html, draft_preview.html, tracker.html
   storage/migrations/007_review_tracker.sql
 tests/
   test_review_tracker.py
-  test_drafts.py
-  web/test_inbox.py
-  web/test_tracker.py
+  web/test_ui_flow.py, web/test_ui_polish.py, web/test_web_flow.py
 ```
 
-`tracker.py` V0 (append-only JSONL CLI) tetap untuk CLI; modul web memakai `tracker_service.py` + tabel `tracker_events`.
+`tracker.py` V0 (append-only JSONL CLI) tetap untuk CLI; modul web memakai `InboxService` (`services/inbox.py`) + tabel `tracker_events` (tidak ada `tracker_service.py`).
 
 ---
 
@@ -119,7 +116,7 @@ class InboxService:
                             status: str = "all") -> Page[TrackerEvent]: ...
 ```
 
-- **Source data:** `InboxService` mengambil latest matches profile dari `sources-scan.latest_matches(account_id, profile_id)` (run terbaru profile) dan LEFT JOIN `profile_job_state`; jika belum ada scan sukses → inbox kosong dengan state `no_scan` (UI menampilkan CTA Scan Now).
+- **Source data:** `InboxService` mengambil latest matches profile dari `sources-scan.latest_matches(account_id, profile_id)` (run terbaru profile) dan LEFT JOIN `profile_job_state`; jika belum ada scan sukses → inbox kosong dengan state `no_scan` (UI menampilkan CTA Find jobs).
 - **Query/filter/sort** dilakukan di SQL/repository atas gabungan latest matches + jobs + state, dengan `WHERE account_id=? AND profile_id=?`; whitelist `status/freshness/link_kind/sort/order`; invalid → `ValidationError` (400). `q` `<`/`%` di-escape untuk LIKE; tidak pernah interpolasi SQL mentah.
 - **Pagination:** memakai `PageQuery`/`Page` dari `foundation`; default 25; allowed 20/25/50/100; page di luar batas diklamp + route redirect 303; total dihitung dari filter yang sama; `per_page`/filter/sort/profile dipertahankan di URL.
 - **Sort mapping:** `rank` → `profile_matches.rank ASC` (rank LLM/deterministik yang tersimpan); `age` → `jobs.age_days ASC NULLS LAST`; `company`/`title` → collate NOCASE; tie-break `job_id`; semua deterministic.
@@ -175,7 +172,7 @@ class DraftService:
 
 ### 6.4 Routes (`web/review_routes.py`)
 
-- `GET /` (Dispatch Board; butuh login): profile lanes (maks 6 profile aktif; jika lebih tampilkan link "All profiles"), tiap lane: criteria chips ringkas, scan terakhir/next (dari `profiles` schedule + `sources-scan` run terbaru), unread count, 3 match terbaru, CTA `Open inbox`, `Scan now` (form POST ke scan route); jika belum ada profile → empty state "Create your first profile"; i18n; bukan grid kartu seragam; mengikuti desain Dispatch Desk + tokens.
+- `GET /` (Home dashboard; butuh login): profile lanes (maks 6 profile aktif; jika lebih tampilkan link "All profiles"), tiap lane: criteria chips ringkas, scan terakhir/next (dari `profiles` schedule + `sources-scan` run terbaru), unread count, 3 match terbaru, contextual next action (`Find jobs`/review matches/adjust preferences; form POST scan / inbox link), plus `Scan all`; jika belum ada profile → empty state "Create your first profile"; i18n; mengikuti desain tokens.
 - `GET /profiles/{profile_id}/inbox` (butuh login, 404 lintas akun): filter bar (status/freshness/link_kind/q/sort/per_page), Profile Shelf + Scan Strip (latest run status/warnings/ignored_params/rate-limit/caveat), match list paginated; `?job={job_id}` membuka Evidence Sheet (deep-linkable); tanpa `job` tetap daftar. Jika tidak ada run → empty state dengan tombol scan dan penjelasan.
 - `GET /profiles/{profile_id}/jobs/{job_id}`: halaman detail + evidence (fallback tanpa JS), tombol aksi status/draft; `mark_viewed` dipanggil saat dibuka (idempotent).
 - `POST /profiles/{profile_id}/jobs/{job_id}/status`: field `action`, `confirm_applied` opsional; CSRF+session; sukses redirect kembali ke URL asal (query `next` tervalidasi hanya path internal relatif, anti open-redirect) atau 303 inbox; error 400/404.
@@ -233,7 +230,7 @@ def change_status(self, account_id: str, profile_id: str, job_id: str, *, action
 
 - Submit/apply/form filling/browser automation/account ATS; V1 hanya review-only.
 - Markdown-to-HTML rendering/sanitizer library; preview menampilkan teks aman/structured.
-- Real-time update/WebSocket/HTMX live push; V1 SSR + HTMX/progressive JS.
+- Real-time update/WebSocket/live push; V1 server-rendered Jinja2 + minimal progressive JS (tanpa HTMX).
 - Notes/annotations per job (bisa delta spec nanti); cover letter editor rich-text.
 - Bulk status actions/selection; export per-profile custom (export penuh di `privacy-data`).
 - Infinite scroll; Comparator/dedupe UI manual.

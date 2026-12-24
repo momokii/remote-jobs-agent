@@ -1,6 +1,6 @@
 # Spec Delta: UI Flow Clarity & Flag Explanations — V1.1
 
-Status: implemented (2026-12-20; follow-ups and E2E audit fixes 2026-12-21)
+Status: implemented (2026-12-20; follow-ups, E2E audit fixes, and non-technical pass 2026-12-24)
 Origin specs: `spec/SPEC-review-tracker.md`, `spec/SPEC-foundation.md`,
 `spec/SPEC-sources-scan.md`; design plan:
 `docs/plans/ui-flow-clarity-design-2026-12-20.md`; research:
@@ -179,3 +179,30 @@ source adapters, ranking, LLM behavior, delivery, or privacy behavior changes.
 - Interactive guided tour/coach marks requiring JS state or cookies.
 - Per-source flag analytics or filtering by flag in the inbox query (V2).
 - Hosting docs inside the web app (repo Markdown remains the source of truth).
+
+
+## Non-technical clarity pass (2026-12-24, `docs/research/nontechnical-flow-ux-2026-12-23.md`)
+
+- Primary vocabulary now uses job-seeker language (Home, job preferences, find jobs,
+  review matches, check & prepare, my applications; draft lamaran; company application
+  page instead of unexplained ATS; natural Indonesian pass on primary keys).
+- Language switch available before login (`/locale/{en,id}` cookie) and new accounts
+  persist the resolved/selected locale; setup/invite copy explains first user role and
+  consent in plain terms.
+- Profile page: essential identity/preferences first, optional/about/resume/AI
+  limits/schedule details progressive; examples/placeholders for titles/skills/country/
+  currency; criteria errors localized with corrective examples; schedule shows only
+  relevant fields.
+- Inbox default: Search + Status + Sort visible, "More filters" (job age/application
+  link/direction/per page) collapsed, readable direction labels (no arrows-only),
+  badge legend collapsed below list, "why matched" in rows/evidence, plain age text.
+- Evidence/draft/tracker: "What to do next" 3-step block, primary "Open job page",
+  neutral "I applied — record it" section, readable HTML draft (safe Markdown subset),
+  missing-field links, tracker event labels without visible raw codes, status guide
+  collapsed.
+- Dashboard/run/digest/privacy/delivery: plain summaries, translated warning counts,
+  technical diagnostics behind details, digest/localized labels, privacy summary-first
+  with inventory/retention behind details, scan alerts framed as optional with collapsed
+  technical setup forms.
+- Tests updated/added for locale persistence, localized criteria errors, simplified
+  inbox controls, evidence/draft structure, and docs tables; browser/axe re-run clean.

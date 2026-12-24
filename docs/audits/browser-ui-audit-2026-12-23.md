@@ -38,3 +38,20 @@ This is a verification record for this machine/date, not a zero-risk claim.
 **Reproduce (on this machine):** start a fixture-backed local server and run the
 Playwright/axe harness against `http://127.0.0.1:8891`; see `docs/live-smoke.md` for
 the related local TLS transport smoke and optional live checks.
+
+
+## Re-run after non-technical copy & progressive-disclosure pass (2026-12-24 UTC)
+
+After replacing engineering vocabulary in primary screens, collapsing optional
+filters/legends/technical sections, localizing criteria errors, adding language
+switching on auth screens, and adding the "What to do next" guidance, the same
+Playwright + axe run was repeated against a fresh fixture-backed instance:
+
+- 0 axe violations on dashboard, inbox, inbox+evidence, dossier, privacy, delivery
+  (desktop) and dashboard/inbox (mobile); 0 console errors; no horizontal overflow;
+  evidence focus lands on `evidence-title`; mobile header static; nav/flow/pagination
+  targets ≥44px.
+- Additional UI defects fixed in this pass: upcoming flow-step opacity contrast (fixed
+  earlier) and double numbering in the evidence empty state (fixed), duplicate title
+  on dashboard lanes removed, compact filter toolbar/legend collapsed, readable draft
+  HTML instead of raw Markdown pre block.

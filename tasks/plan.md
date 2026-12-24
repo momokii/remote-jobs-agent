@@ -158,3 +158,19 @@ Research: `docs/research/e2e-ui-ux-gap-audit-2026-12-21.md`.
 - [x] Local TLS transport smoke script (`scripts/live_transport_smoke.py`): SMTP STARTTLS + HTTPS webhook HMAC pass
 - [x] Forwarded-HTTPS cookie/HSTS integration test (`X-Forwarded-Proto` + `RJA_COOKIE_SECURE`)
 - [x] Optional PWA manifest + 192/512 full-bleed maskable icons + tests
+
+## Non-technical UX/plain-language pass (2026-12-24 DONE)
+
+Research: `docs/research/nontechnical-flow-ux-2026-12-23.md`.
+
+- [x] Plain vocabulary across nav, flow rail, headings, statuses, actions, filters, flags;
+      Indonesian naturalness pass; ATS defined via "company application page" wording
+- [x] Auth language switch + persisted locale on setup/invite/owner creation
+- [x] Dossier progressive disclosure + placeholders/examples + schedule mode fields +
+      localized corrective criteria errors
+- [x] Inbox simplified default filters, labeled direction, collapsed legend, why-matched,
+      plain age wording
+- [x] Evidence/draft/tracker next-step guidance, primary Open job page, neutral applied
+      action, rendered draft HTML, collapsed tracker guide
+- [x] Dashboard/run/digest/privacy/delivery plain summaries & progressive technical detail
+- [x] Tests + browser/axe re-run clean (`docs/audits/browser-ui-audit-2026-12-23.md`)

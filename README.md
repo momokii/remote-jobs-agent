@@ -98,7 +98,8 @@ uv run remote-jobs-agent maintenance --once --data-dir data/  # run retention cl
 - **Brand & logo:** original "Waypoint" route mark (`web/static/img/logo-mark.svg`) with a
   header lockup and complete browser-tab assets (`favicon.svg`, multi-size `favicon.ico`,
   `favicon-32.png`, `apple-touch-icon.png`), documented in [`docs/brand.md`](docs/brand.md).
-- **UI:** bilingual `en`/`id` with English fallback, design tokens/CSS, responsive local pages,
+- **UI:** job-seeker language by default (progressive technical details), language switch
+  before login, bilingual `en`/`id` with English fallback, design tokens/CSS, responsive local pages,
   clean fork of `web-design-guidelines` rules (semantic HTML, focus-visible, labels, pagination
   `aria-current`, reduced motion, no inline JS/CSS, no submit/apply controls). Static assets are
   self-hosted; no CDN or Node build step.

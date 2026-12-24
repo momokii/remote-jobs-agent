@@ -13,17 +13,20 @@ detail teknis tetap `spec/SPEC-*.md`; ringkasan desain ada di
 ## 1. Alur end-to-end (5 langkah)
 
 ```text
-[1 Set profile] → [2 Scan sources] → [3 Triage matches] → [4 Verify & draft] → [5 Track action]
+[1 Set job preferences] → [2 Find jobs] → [3 Review matches] → [4 Check & prepare] → [5 My applications]
    /profiles/new       Scan Now          Inbox + evidence       Evidence + draft       Tracker
 ```
 
-| 1 | Atur profil / Set profile | Lengkapi identitas, kriteria, dan persetujuan AI opsional di Dossier Profil. |
-| 2 | Scan sumber / Scan sources | Jalankan scan untuk mengambil lowongan freehire dan zeroghostjobs. Pipeline memfilter, menduplikasi, dan mengurutkan. |
-| 3 | Sortir match / Triage matches | Pilih lowongan di inbox, baca buktinya, lalu simpan atau lewati. |
-| 4 | Verifikasi & draft / Verify & draft | Periksa lowongan ATS asli, pahami badge-nya, lalu buat draft khusus review. |
-| 5 | Catat aksi / Track action | Lamar manual di luar aplikasi jika Anda mau, lalu catat hasilnya di Tracker. |
+| 1 | Atur preferensi kerja / Set job preferences | Beri tahu posisi yang Anda cari dan lokasi kerja yang memungkinkan. Bisa diubah kapan saja. |
+| 2 | Cari lowongan / Find jobs | Cari lowongan dari sumber gratis dan simpan yang sesuai preferensi Anda. |
+| 3 | Tinjau lowongan cocok / Review matches | Buka lowongan, baca kenapa cocok, lalu simpan atau lewati. |
+| 4 | Periksa & siapkan / Check & prepare | Periksa lowongan di halaman lamaran perusahaan, lalu siapkan draft untuk Anda tinjau. |
+| 5 | Lamaran saya / My applications | Lamar sendiri di situs perusahaan jika Anda mau, lalu catat di sini. |
 
-Route yang sama ditampilkan sebagai **"Your review route"** di dashboard,
+UI default dibuat ramah pengguna non-teknis: filter lanjutan & catatan badge dilipat,
+"why it matched" tampil di kartu lowongan, detail teknis/provenance ada di bagian
+tertulis terpisah, error kriteria memakai bahasa manusia, dan pilihan bahasa tersedia
+sebelum login. Route yang sama ditampilkan sebagai **"Your steps"** di dashboard,
 profile dossier, halaman profile baru, inbox, evidence/job detail, draft
 preview, scan run detail, dan tracker. Langkah aktif ditandai
 `aria-current="step"`; langkah lain bisa diklik.
@@ -38,9 +41,9 @@ preview, scan run detail, dan tracker. Langkah aktif ditandai
   URL absolut; daftar undangan tertunda bisa dilihat dan dicabut (revoke) lalu
   dibuat ulang tanpa menunggu 7 hari. Status akun ditampilkan Active/Disabled.
 
-### 1) Set profile (`/profiles/new` → `/profiles/{id}`, Dossier)
+### 1) Set job preferences (`/profiles/new` → `/profiles/{id}`, Dossier)
 - Isi nama profil dan opsional import criteria JSON v1/v2.
-- Di **Profile Dossier**: identitas & application data (terenkripsi), criteria
+- Di **Profile**: identitas & application data (terenkripsi), criteria
   yang dikelompokkan menjadi **What to look for / Where & freshness / Pay &
   type / Exclusions & shortlist** (titles/skills/seniority/remote/max age/
   salary/employment/exclusions), resume (PDF/DOCX/TXT ≤ 5 MB, terenkripsi),
@@ -49,7 +52,7 @@ preview, scan run detail, dan tracker. Langkah aktif ditandai
 - Kriteria menentukan filter lokal: title/skill/seniority/location/age/
   salary/employment/company/keyword; pipeline tetap otoritatif.
 
-### 2) Scan sources (`Scan Now` di Dossier/Inbox/Dashboard)
+### 2) Find jobs (`Scan Now` di Dossier/Inbox/Dashboard)
 - Sumber V1: freehire public JSON API (`/api/v1/jobs/search`, hanya
   `work_mode=remote`, `source_type=ats`) dan zeroghostjobs `jobs.json`.
 - Satu scan membuat `scan_run` + `scan_run_profiles`: fetch source (rate limit,
@@ -60,8 +63,8 @@ preview, scan run detail, dan tracker. Langkah aktif ditandai
   **duplicates** (perusahaan/judul/lokasi sama). Warning source/caveat
   ditampilkan apa adanya; jangan dianggap jaminan lowongan masih buka.
 
-### 3) Triage matches (`/profiles/{id}/inbox`)
-- Flow rail menunjukkan langkah aktif **Triage matches**.
+### 3) Review matches (`/profiles/{id}/inbox`)
+- Flow rail menunjukkan langkah aktif **Review matches**.
 - Filter bar: status, freshness, link kind, cari judul/company, sort,
   per_page; semua URL-synced.
 - Setiap row menampilkan judul, company, lokasi, umur, status, dan badge ramah
@@ -80,7 +83,7 @@ preview, scan run detail, dan tracker. Langkah aktif ditandai
   membedakan **"No matches in this scan"** (tawarkan ubah kriteria/scan lagi)
   dari **"No jobs match these filters"** (tawarkan Clear).
 
-### 4) Verify & draft (Evidence / Job Detail / Draft Preview)
+### 4) Check & prepare (Evidence / Job Detail / Draft Preview)
 - Evidence Sheet menampilkan sumber & source_id, posted_at, umur, remote
   confidence, link kind, URL, flags (label + kode + penjelasan), matched
   skills/titles, salary, skills, seniority, provenance, caveat, dan checklist
@@ -94,14 +97,14 @@ preview, scan run detail, dan tracker. Langkah aktif ditandai
 - Aksi status: Save, Skip, Needs my input, Ready for manual action; **tidak ada
   tombol submit/apply**. `user_reported_applied` hanya mencatat bahwa user
   sudah melamar sendiri dan butuh konfirmasi checkbox.
-- **Generate Draft Packet** (deterministik) atau **Generate Draft with AI**
+- **Generate Draft lamaran** (deterministik) atau **Generate Draft with AI**
   (hanya jika consent AI aktif). Draft selalu banner "DRAFT FOR USER REVIEW
   ONLY — NOT SUBMITTED", berisi missing inputs; AI section diberi label
   "AI-generated suggestions — review required". Download Markdown tersedia.
 - AI yang gagal/tidak tersedia fallback ke draft deterministik dengan
   peringatan.
 
-### 5) Track action (`/profiles/{id}/tracker`)
+### 5) My applications (`/profiles/{id}/tracker`)
 - Tracker berisi event append-only (status change, draft preview, dll.) dan
   guide **"What the statuses mean"** yang menegaskan aplikasi tidak pernah
   mengirim lamaran.
@@ -139,32 +142,32 @@ Label & penjelasan di bawah diambil dari katalog UI (`en`/`id`) dan kode
 
 | Kode | Label UI (ID / EN) | Arti & yang harus dilakukan |
 |---|---|---|
-| `age_unknown` | Umur tidak diketahui / Age unknown | Tanggal posting tidak tersedia. Periksa tanggal posting di ATS. |
+| `age_unknown` | Umur tidak diketahui / Age unknown | Tanggal posting tidak tersedia. Periksa tanggalnya di halaman perusahaan. |
 | `age_exceeds_limit` | Melewati batas umur / Older than your limit | Lebih tua dari batas umur maksimum Anda; biasanya difilter. |
-| `age_weak` | Umur perkiraan / Age is approximate | Sumber bisa menghitung umur ini dari waktu update terakhir (umum di Greenhouse), bukan tanggal publish pertama. Anggap perkiraan dan verifikasi di ATS. |
-| `fake_freshness` | Kesegaran bisa menipu / Freshness may be stale | Sumber memperingatkan tanggal posting bisa diperbarui ulang; pastikan tanggal publish asli. |
-| `remote_weak` | Remote perlu dicek / Remote needs checking | Sumber menandai remote tetapi teks lowongan tidak memastikan. Periksa tipe workplace di ATS. |
-| `remote_unknown` | Remote tidak jelas / Remote unknown | Lowongan tidak jelas menyebut remote; pastikan sebelum melamar. |
+| `age_weak` | Umur perkiraan / Age is approximate | Sumber bisa menghitung umur dari update terakhir (umum di Greenhouse), bukan tanggal publish pertama. Anggap perkiraan dan periksa halaman perusahaan. |
+| `fake_freshness` | Tanggal posting mungkin tidak akurat / Posting date may be inaccurate | Sumber memperingatkan tanggal posting bisa diperbarui lagi; pastikan tanggal aslinya. |
+| `remote_weak` | Remote perlu dicek / Remote needs checking | Sumber menandai remote tetapi teks lowongan tidak memastikan. Periksa halaman perusahaan. |
+| `remote_unknown` | Remote tidak jelas / Remote unknown | Lowongan tidak jelas menyebut remote; pastikan di halaman perusahaan. |
 | `non_remote` | Bukan remote / Not remote | Lowongan terlihat hybrid atau on-site; difilter sebagai non-remote. |
-| `source_not_ats` | Sumber bukan ATS / Not an ATS source | Jenis sumber bukan ATS; verifikasi sumber dan jalur lamarannya. |
-| `source_excluded` | Sumber dikecualikan / Excluded source | Cocok dengan sumber yang Anda kecualikan di kriteria; difilter. |
-| `aggregator_redirect` | Link redirect / Redirect link | Link apply membuka halaman redirect freehire, bukan link ATS langsung milik employer. Hasil publik freehire tidak bisa menampilkan URL asli employer; redirect ini memang perilakunya. |
-| `link_unknown` | Link belum terverifikasi / Unverified link | Host apply bukan domain ATS yang dikenali; verifikasi tujuannya sebelum dipercaya. |
+| `source_not_ats` | Bukan halaman perusahaan / Not a company page | Sumber ini bukan halaman lamaran perusahaan; periksa tujuannya. |
+| `source_excluded` | Sumber dikecualikan / Excluded source | Cocok dengan sumber yang Anda kecualikan; disembunyikan dari daftar. |
+| `aggregator_redirect` | Halaman perantara / Redirect page | Tombol lamaran membuka halaman perantara freehire, bukan halaman perusahaan. Hasil publik freehire tidak bisa menampilkan link asli; ini memang perilakunya. |
+| `link_unknown` | Link belum terverifikasi / Unverified link | Kami tidak mengenali situs ini. Periksa tujuan link sebelum mempercayainya. |
 | `duplicate_of` | Duplikat / Duplicate | Perusahaan, judul, dan lokasi sama dengan match lain; disembunyikan dari shortlist. |
-| `title_excluded` | Judul dikecualikan / Excluded title | Judul mengandung frasa yang Anda kecualikan; difilter. |
-| `title_not_matched` | Judul tidak cocok / Title mismatch | Judul tidak mengandung target judul Anda; difilter. |
-| `skill_missing` | Skill tidak cocok / Skills not matched | Tidak ada skill wajib Anda di data skill lowongan; verifikasi manual. |
-| `seniority_mismatch` | Level tidak cocok / Seniority mismatch | Senioritas lowongan tidak cocok dengan kriteria; difilter. |
-| `seniority_unknown` | Senioritas tidak jelas / Seniority unknown | Senioritas tidak bisa disimpulkan, jadi lowongan difilter; hapus kriteria senioritas untuk menyertakan level yang tidak diketahui. |
+| `title_excluded` | Judul dikecualikan / Excluded title | Judul mengandung kata yang Anda hindari; disembunyikan dari daftar. |
+| `title_not_matched` | Judul tidak cocok / Title mismatch | Judul tidak cocok dengan posisi yang Anda cari; disembunyikan dari daftar. |
+| `skill_missing` | Skill tidak cocok / Skills not matched | Skill wajib tidak ditemukan di data lowongan; periksa halaman perusahaan. |
+| `seniority_mismatch` | Level tidak cocok / Seniority mismatch | Level pengalaman tidak cocok dengan preferensi; disembunyikan dari daftar. |
+| `seniority_unknown` | Senioritas tidak jelas / Seniority unknown | Level pengalaman tidak bisa ditentukan, jadi lowongan disembunyikan. Hapus filter level pengalaman untuk menyertakannya. |
 | `agency_excluded` | Agency dikecualikan / Agency excluded | Perusahaan terlihat seperti agency/outstaff dan Anda mengecualikan agency. |
-| `location_mismatch` | Lokasi tidak cocok / Location mismatch | Geografi remote tidak cocok dengan negara/region Anda; difilter. |
-| `location_unknown` | Lokasi tidak jelas / Location unclear | Geografi remote tidak bisa dipastikan dari lowongan; verifikasi kelayakan. |
+| `location_mismatch` | Lokasi tidak cocok / Location mismatch | Lokasi tidak cocok dengan preferensi negara/wilayah; disembunyikan dari daftar. |
+| `location_unknown` | Lokasi tidak jelas / Location unclear | Lokasi tidak bisa dipastikan dari lowongan; periksa apakah negara Anda diterima. |
 | `closed` | Ditutup / Closed | Sumber menandai lowongan sudah ditutup; difilter. |
-| `limit_exceeded` | Di luar batas shortlist / Beyond shortlist limit | Lolos filter tetapi berada di bawah batas shortlist; naikkan batas jika ingin melihatnya. |
-| `salary_unknown` | Gaji tidak diketahui / Salary unknown | Gaji atau mata uang tidak ada atau berbeda; verifikasi kompensasi di ATS. |
+| `limit_exceeded` | Di luar batas yang disimpan / Beyond your saved limit | Lolos filter, tetapi kalah peringkat karena batas daftar pilihan Anda. Naikkan batas untuk melihatnya. |
+| `salary_unknown` | Gaji tidak diketahui / Salary unknown | Gaji atau mata uang tidak ada atau berbeda; periksa gajinya di halaman perusahaan. |
 | `salary_below_min` | Di bawah minimum gaji / Below salary minimum | Gaji yang tercantum di bawah minimum Anda; difilter. |
 | `employment_type_mismatch` | Tipe kerja tidak cocok / Employment type mismatch | Tipe kerja tidak cocok dengan kriteria; difilter. |
-| `employment_type_unknown` | Tipe kerja tidak jelas / Employment type unknown | Tipe kerja tidak tersedia; verifikasi di ATS. |
+| `employment_type_unknown` | Tipe kerja tidak jelas / Employment type unknown | Jenis kerja tidak tersedia; periksa halaman perusahaan. |
 | `company_excluded` | Perusahaan dikecualikan / Company excluded | Perusahaan cocok dengan daftar kecualian Anda; difilter. |
 | `keyword_excluded` | Kata kunci dikecualikan / Excluded keyword | Lowongan mengandung kata kunci yang Anda kecualikan; difilter. |
 

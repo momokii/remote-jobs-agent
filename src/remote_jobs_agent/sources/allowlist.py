@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from remote_jobs_agent.errors import AppError
+from remote_jobs_agent.iso_codes import ISO_3166_ALPHA2, ISO_4217_CODES
 from remote_jobs_agent.sources.http import HttpResponse, http_get
 
 REGIONS = {"global", "north_america", "latam", "eu", "uk", "mena", "africa", "apac", "cis", "none"}
@@ -135,7 +136,7 @@ def validate_query_params(
         raise SourceNetworkError("invalid skills_mode parameter")
     if "countries" in normalized:
         countries = _csv_list(normalized["countries"])
-        if any(len(code) != 2 or not code.isalpha() for code in countries):
+        if any(code.upper() not in ISO_3166_ALPHA2 for code in countries):
             raise SourceNetworkError("invalid countries parameter")
     if "regions" in normalized:
         regions = _csv_list(normalized["regions"])
@@ -157,7 +158,7 @@ def validate_query_params(
         _check_int_query("salary_min", normalized["salary_min"], 0, 100_000_000)
     if "salary_currency" in normalized:
         currency = normalized["salary_currency"].upper()
-        if len(currency) != 3 or not currency.isalpha():
+        if currency not in ISO_4217_CODES:
             raise SourceNetworkError("invalid salary_currency parameter")
         if capabilities.name == "freehire" and currency not in {"USD", "EUR", "GBP", "RUB"}:
             raise SourceNetworkError("unsupported salary_currency parameter")

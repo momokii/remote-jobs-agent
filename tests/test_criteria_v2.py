@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from remote_jobs_agent.criteria import CriteriaError, export_criteria_dict, parse_criteria
+from remote_jobs_agent.iso_codes import ISO_3166_ALPHA2, ISO_4217_CODES
 
 
 def _v2(base: dict | None = None) -> dict:
@@ -84,3 +85,28 @@ def test_export_omits_none_optional_fields_and_roundtrips(tmp_path: Path) -> Non
     path = tmp_path / "criteria.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
     assert parse_criteria(json.loads(path.read_text(encoding="utf-8"))) == parse_criteria(payload)
+
+
+def test_iso_membership_validates_country_and_currency_codes() -> None:
+    assert len(ISO_3166_ALPHA2) == 249
+    assert len(ISO_4217_CODES) == 181
+    assert {"ID", "SG", "AQ", "US"} <= ISO_3166_ALPHA2
+    assert {"USD", "IDR", "CHF"} <= ISO_4217_CODES
+    for bad_country in ("ZZ", "usa"):
+        with pytest.raises(CriteriaError) as country_exc:
+            parse_criteria({"version": 2, "remote": {"countries": [bad_country]}})
+        assert "countries" in str(country_exc.value)
+    for bad_currency in ("ZZZ", "us"):
+        with pytest.raises(CriteriaError) as currency_exc:
+            parse_criteria({"version": 2, "salary_min": 1000, "salary_currency": bad_currency})
+        assert "salary_currency" in str(currency_exc.value)
+    parsed = parse_criteria(
+        {
+            "version": 2,
+            "remote": {"countries": [" aq ", "us", "US"]},
+            "salary_min": 1000,
+            "salary_currency": " chf ",
+        }
+    )
+    assert parsed.remote.countries == ("AQ", "US")
+    assert parsed.salary_currency == "CHF"

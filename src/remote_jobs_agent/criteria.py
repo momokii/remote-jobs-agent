@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 from typing import Any
 
+from remote_jobs_agent.iso_codes import ISO_3166_ALPHA2, ISO_4217_CODES
 from remote_jobs_agent.models import Criteria, RemoteCriteria
 
 ALLOWED_TOP_LEVEL_KEYS_V1 = {
@@ -65,8 +65,6 @@ EMPLOYMENT_TYPE_ORDER = (
     "freelance",
 )
 EMPLOYMENT_TYPE_VALUES = set(EMPLOYMENT_TYPE_ORDER)
-_COUNTRY_CODE_RE = re.compile(r"^[A-Za-z]{2}$")
-_CURRENCY_RE = re.compile(r"^[A-Za-z]{3}$")
 
 
 class CriteriaError(ValueError):
@@ -153,10 +151,15 @@ def _validate_remote(data: dict[str, Any], errors: list[str]) -> RemoteCriteria:
             parsed: list[str] = []
             seen: set[str] = set()
             for index, item in enumerate(raw_countries):
-                if not isinstance(item, str) or not _COUNTRY_CODE_RE.match(item.strip()):
+                if not isinstance(item, str) or not item.strip():
                     errors.append(f"remote.countries[{index}] must be a 2-letter country code")
                     continue
                 value = _normalize_country(item)
+                if value not in ISO_3166_ALPHA2:
+                    errors.append(
+                        f"remote.countries[{index}] must be a valid ISO 3166-1 alpha-2 country code"
+                    )
+                    continue
                 if value not in seen:
                     seen.add(value)
                     parsed.append(value)
@@ -253,10 +256,14 @@ def parse_criteria(data: Any) -> Criteria:
                 salary_min = raw_salary
         if "salary_currency" in data and data["salary_currency"] is not None:
             raw_currency = data["salary_currency"]
-            if not isinstance(raw_currency, str) or not _CURRENCY_RE.match(raw_currency.strip()):
+            if not isinstance(raw_currency, str) or not raw_currency.strip():
                 errors.append("salary_currency must be a 3-letter currency code")
             else:
-                salary_currency = raw_currency.strip().upper()
+                currency = raw_currency.strip().upper()
+                if currency not in ISO_4217_CODES:
+                    errors.append("salary_currency must be a valid ISO 4217 currency code")
+                else:
+                    salary_currency = currency
         if salary_currency is not None and salary_min is None:
             errors.append("salary_currency requires salary_min")
         employment_type = _parse_string_list(

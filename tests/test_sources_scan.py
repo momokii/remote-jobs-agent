@@ -82,10 +82,12 @@ def test_query_params_validation_and_build_source_request() -> None:
         {"limit": "101"},
         {"skills": ",".join(f"s{i}" for i in range(11))},
         {"countries": "USA"},
+        {"countries": "ZZ"},
         {"regions": "mars"},
         {"company_type_exclude": "evil"},
         {"open_within_days": "-1"},
         {"salary_min": "100", "salary_currency": "JPY"},
+        {"salary_min": "100", "salary_currency": "ZZZ"},
     ):
         with pytest.raises(SourceNetworkError):
             validate_query_params(FREEHIRE_CAPABILITIES, bad)

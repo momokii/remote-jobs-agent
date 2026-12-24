@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "partials/form_macros.html" import invalid_attr, field_error with context %}
 {% block title %}{{ t('auth.login.title') }} — {{ t('app.name') }}{% endblock %}
 {% block content %}
 <section class="panel narrow-sm">
@@ -20,11 +21,13 @@
     <input type="hidden" name="next" value="{{ next or '/' }}">
     <div class="field">
       <label for="email">{{ t('auth.form.email') }}</label>
-      <input id="email" name="email" type="email" required autocomplete="username" value="{{ form.email or '' }}" {% if errors %}data-focus-error aria-invalid="true" aria-describedby="login-error"{% endif %}>
+      <input id="email" name="email" type="email" required autocomplete="username" value="{{ form.email or '' }}"{% if field_errors %}{{ invalid_attr('email', field_errors, focus_field) }}{% elif errors %} data-focus-error aria-invalid="true" aria-describedby="login-error"{% endif %}>
+      {{ field_error('email', field_errors) }}
     </div>
     <div class="field">
       <label for="password">{{ t('auth.form.password') }}</label>
-      <input id="password" name="password" type="password" required autocomplete="current-password" {% if errors %}aria-invalid="true" aria-describedby="login-error"{% endif %}>
+      <input id="password" name="password" type="password" required autocomplete="current-password"{% if field_errors %}{{ invalid_attr('password', field_errors, focus_field) }}{% elif errors %} aria-invalid="true" aria-describedby="login-error"{% endif %}>
+      {{ field_error('password', field_errors) }}
     </div>
     <div class="form-actions">
       <button type="submit">{{ t('auth.login.submit') }}</button>

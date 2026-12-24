@@ -34,6 +34,12 @@ from remote_jobs_agent.web.templating import (
     update_query,
 )
 
+COMMON_CURRENCIES = ("USD", "EUR", "GBP", "IDR", "SGD", "MYR", "AUD", "CAD", "INR", "JPY", "RUB")
+COUNTRY_CODES = (
+    "ID", "SG", "MY", "AU", "US", "GB", "CA", "DE", "NL", "IN", "PH", "VN", "TH",
+    "JP", "KR", "AE", "SA", "NZ", "IE", "ES", "FR", "PL", "BR", "MX", "ZA", "NG", "KE",
+)
+
 router = APIRouter()
 
 
@@ -154,6 +160,8 @@ def _profile_context(services: Any, profile: Profile, **extra: Any) -> dict[str,
         "criteria_form": _criteria_form_values(profile.criteria),
         "seniority_options": SENIORITY_ORDER,
         "employment_options": EMPLOYMENT_TYPE_ORDER,
+        "currency_options": COMMON_CURRENCIES,
+        "country_codes": COUNTRY_CODES,
         "criteria_json": json.dumps(
             services.profiles.export_criteria(profile.account_id, profile.id), indent=2
         ),

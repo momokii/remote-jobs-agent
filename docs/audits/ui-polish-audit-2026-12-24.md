@@ -9,7 +9,7 @@ digests, Indonesian consistency pass. Research basis:
 ## Automated verification (fresh, 2026-12-24)
 
 - `uv run ruff check .` → **All checks passed**
-- `uv run pytest` → **198 passed, 2 skipped** (live network tests opt-in; summary via `uv run pytest -o addopts=""`, default `uv run pytest` exits 0)
+- `uv run pytest` → **199 passed, 2 skipped** (live network tests opt-in; summary via `uv run pytest -o addopts=""`, default `uv run pytest` exits 0)
   - New `tests/web/test_ui_polish.py` covers: every POST form has `novalidate`;
     setup/invite/account field errors and EN/ID wording; privacy retention
     required-field error + value preservation + open disclosure; export wrong
@@ -77,3 +77,37 @@ Polish checks (including deliberate server-validation submissions):
   errors. Fully enumerating ISO membership remains a possible follow-up.
 - No auto-submission path added; raw digest text remains available for email
   copy, now collapsed and labeled accurately.
+
+## Post-review fixes (2026-12-24)
+
+Two-axis review of `7796019...071ce08` surfaced and the follow-up commit fixed:
+
+- Account invite errors now map to `#invite_email` (not `#email`), with inline
+  `id="error-invite_email"` + `aria-invalid`/`aria-describedby`; new test covers
+  it. Login validation errors now use the same shared field-error macros;
+  shared error-payload builder replaces duplicated route boilerplate
+  (`web/form_errors.py`).
+- Country datalist labels are localized (`profiles.country.*` EN/ID) instead of
+  hard-coded English names; currency options are a route constant; the unused
+  `review.draft.text_version` key was removed.
+- Dossier/new templates now reuse `partials/form_macros.html` (context-aware)
+  rather than keeping duplicate macros.
+- Digest warnings are listed and translated via `warning_info()` (known keys
+  localized; unknown warnings get a localized source-note label; raw text stays
+  collapsed); `DigestDetail.matches` is a typed `DigestMatch` dataclass.
+- Retention errors map all `DEFAULT_RETENTION` keys dynamically and fall back to
+  a localized generic message instead of raw English; submitted retention
+  values are preserved on error.
+- Tests strengthened: primary digest card asserted free of raw flag codes in EN
+  and ID; digest warning localization asserted; ID placeholder/datalist checks;
+  privacy retention value preservation.
+
+Re-run after fixes: `uv run ruff check .` → All checks passed; `uv run pytest -o
+addopts=""` → **199 passed, 2 skipped**; standard and polish browser/axe scripts
+→ **0 axe violations, 0 unexpected console errors** on all listed pages/states.
+
+Remaining follow-ups (not regressions): strict ISO-membership validation for
+country/currency codes; server-side confirmation for profile deletion (WCAG
+3.3.4); summary-vs-field initial focus convention is intentionally first invalid
+field (documented in `docs/user-flow.md`); human usability/screen-reader/native
+Indonesian review still manual.

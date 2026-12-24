@@ -67,6 +67,16 @@ class DigestSummary:
 
 
 @dataclass(frozen=True)
+class DigestMatch:
+    title: str
+    company: str
+    location: str | None
+    age_days: int | None
+    flags: tuple[str, ...]
+    link_kind: str | None
+
+
+@dataclass(frozen=True)
 class DigestDetail:
     id: str
     profile_id: str
@@ -76,7 +86,7 @@ class DigestDetail:
     content_text: str
     legend_flags: tuple[str, ...] = ()
     legend_link_kinds: tuple[str, ...] = ()
-    matches: tuple[dict[str, Any], ...] = ()
+    matches: tuple[DigestMatch, ...] = ()
     stats: dict[str, Any] = field(default_factory=dict)
     warnings: tuple[str, ...] = ()
 
@@ -431,7 +441,7 @@ class DeliveryService:
         stats = json.loads(run_profile["stats_json"] or "{}")
         warnings = json.loads(run_profile["warnings_json"] or "[]")
         copy = _DIGEST_COPY.get(profile["locale"] or "en", _DIGEST_COPY["en"])
-        matches: list[dict[str, Any]] = []
+        matches: list[DigestMatch] = []
         lines = [
             f"# {copy['title']} — {profile['name']}",
             "",
@@ -663,14 +673,14 @@ class DeliveryService:
             if link_kind and link_kind not in legend_link_kinds:
                 legend_link_kinds.append(link_kind)
             matches.append(
-                {
-                    "title": match_row["title"],
-                    "company": match_row["company"],
-                    "location": match_row["location"],
-                    "age_days": match_row["age_days"],
-                    "flags": flags,
-                    "link_kind": link_kind,
-                }
+                DigestMatch(
+                    title=match_row["title"],
+                    company=match_row["company"],
+                    location=match_row["location"],
+                    age_days=match_row["age_days"],
+                    flags=tuple(flags),
+                    link_kind=link_kind,
+                )
             )
         stats = json.loads((run_profile["stats_json"] if run_profile else None) or "{}")
         warnings = json.loads((run_profile["warnings_json"] if run_profile else None) or "[]")

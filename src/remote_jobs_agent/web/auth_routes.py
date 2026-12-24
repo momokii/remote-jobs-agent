@@ -32,6 +32,7 @@ from remote_jobs_agent.errors import (
     error_messages,
 )
 from remote_jobs_agent.services.accounts import Account, InviteCreated
+from remote_jobs_agent.web.form_errors import build_error_payload
 from remote_jobs_agent.web.i18n import resolve_locale
 from remote_jobs_agent.web.templating import (
     redirect,
@@ -159,17 +160,14 @@ def require_owner(account: Account = Depends(get_current_account)) -> Account:
     return account
 
 
-def _auth_error_payload(messages: list[str], *, default_field: str) -> dict:
+def _auth_error_payload(
+    messages: list[str], *, default_field: str, email_field: str = "email"
+) -> dict:
     items: list[dict[str, str]] = []
-    field_errors: dict[str, str] = {}
     for message in messages:
         low = message.lower()
-        if "email" in low:
-            field = "email"
-        elif "invite" in low:
-            field = "invite_email" if default_field == "invite_email" else default_field
-        elif "account already" in low:
-            field = "email"
+        if "email" in low or "account already" in low:
+            field = email_field
         elif "display name" in low:
             field = "display_name"
         elif "password" in low:
@@ -178,20 +176,16 @@ def _auth_error_payload(messages: list[str], *, default_field: str) -> dict:
             field = "consent"
         elif "role" in low:
             field = "invite_role"
+        elif "invite" in low:
+            field = default_field
         else:
             field = default_field
         items.append({"field": field, "message": message})
-        field_errors.setdefault(field, message)
-    return {
-        "error_items": items,
-        "field_errors": field_errors,
-        "focus_field": items[0]["field"] if items else default_field,
-    }
+    return build_error_payload(items)
 
 
 def _account_error_payload(messages: list[str], *, default_field: str) -> dict:
     items: list[dict[str, str]] = []
-    field_errors: dict[str, str] = {}
     for message in messages:
         low = message.lower()
         if "current password" in low:
@@ -207,12 +201,7 @@ def _account_error_payload(messages: list[str], *, default_field: str) -> dict:
         else:
             field = default_field
         items.append({"field": field, "message": message})
-        field_errors.setdefault(field, message)
-    return {
-        "error_items": items,
-        "field_errors": field_errors,
-        "focus_field": items[0]["field"] if items else default_field,
-    }
+    return build_error_payload(items)
 
 
 def _render_auth_page(
@@ -380,13 +369,22 @@ def login_submit(
             status_code=401,
         )
     except ValidationError as exc:
+        messages = error_messages(exc)
+        items = [
+            {
+                "field": "email" if "email" in message.lower() else "password",
+                "message": message,
+            }
+            for message in messages
+        ]
         return _render_auth_page(
             request,
             "auth/login.html",
             {
                 "form": {"email": email},
-                "errors": error_messages(exc),
+                "errors": messages,
                 "next": safe_next(next),
+                **build_error_payload(items),
             },
             status_code=400,
         )
@@ -484,7 +482,9 @@ def invite_submit(
                 "token": token,
                 "form": {"display_name": display_name},
                 "errors": error_messages(exc),
-                **_auth_error_payload(error_messages(exc), default_field="display_name"),
+                **_auth_error_payload(
+                    error_messages(exc), default_field="display_name", email_field="display_name"
+                ),
             },
             status_code=400,
         )
@@ -636,7 +636,9 @@ def accounts_invite_submit(
             request,
             "auth/accounts.html",
             _accounts_context(request, services, account, errors=messages)
-            | _auth_error_payload(messages, default_field="invite_email"),
+            | _auth_error_payload(
+                messages, default_field="invite_email", email_field="invite_email"
+            ),
             status_code=400,
         )
     return render_template(
@@ -686,7 +688,9 @@ def accounts_enable(
             request,
             "auth/accounts.html",
             _accounts_context(request, services, account, errors=messages)
-            | _auth_error_payload(messages, default_field="invite_email"),
+            | _auth_error_payload(
+                messages, default_field="invite_email", email_field="invite_email"
+            ),
             status_code=400,
         )
     return redirect(redirect_with_notice("/accounts", "auth.account.saved"))

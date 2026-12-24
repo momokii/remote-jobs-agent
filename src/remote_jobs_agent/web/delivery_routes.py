@@ -9,6 +9,7 @@ from remote_jobs_agent.errors import AppError, ValidationError, error_messages
 from remote_jobs_agent.services.accounts import Account
 from remote_jobs_agent.services.delivery import DeliveryError
 from remote_jobs_agent.web.auth_routes import get_current_account, validate_session_csrf
+from remote_jobs_agent.web.form_errors import build_error_payload
 from remote_jobs_agent.web.pagination import PageQuery
 from remote_jobs_agent.web.templating import (
     redirect,
@@ -83,14 +84,7 @@ def _delivery_error_payload(kind: str, messages: list[str]) -> dict:
         else:
             field = "webhook_secret" if "secret" in low else "webhook_url"
         items.append({"field": field, "message": message})
-    field_errors: dict[str, str] = {}
-    for item in items:
-        field_errors.setdefault(item["field"], item["message"])
-    return {
-        "error_items": items,
-        "field_errors": field_errors,
-        "focus_field": items[0]["field"] if items else "",
-    }
+    return build_error_payload(items)
 
 
 def _delivery_context(

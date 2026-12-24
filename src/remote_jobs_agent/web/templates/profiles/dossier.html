@@ -1,6 +1,5 @@
 {% extends "base.html" %}
-{% macro invalid(field) %}{% if focus_field == field %} data-focus-error aria-invalid="true" aria-describedby="error-{{ field }}"{% elif field_errors and field_errors.get(field) %} aria-invalid="true" aria-describedby="error-{{ field }}"{% endif %}{% endmacro %}
-{% macro field_error(field) %}{% if field_errors and field_errors.get(field) %}<p class="error-text" id="error-{{ field }}">{{ t(field_errors[field]) }}</p>{% endif %}{% endmacro %}
+{% from "partials/form_macros.html" import invalid_attr as invalid, field_error with context %}
 {% block title %}{{ profile.name }} — {{ t('profiles.dossier.title') }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -151,8 +150,8 @@
             <label for="countries">{{ t('profiles.field.countries') }}</label>
             <input id="countries" name="countries" type="text" list="countries-list" value="{{ criteria_form.countries }}"{{ invalid('countries') }} placeholder="{{ t('profiles.placeholder.countries') }}">
             <datalist id="countries-list">
-              {% for code, name in [('ID','Indonesia'),('SG','Singapore'),('MY','Malaysia'),('AU','Australia'),('US','United States'),('GB','United Kingdom'),('CA','Canada'),('DE','Germany'),('NL','Netherlands'),('IN','India'),('PH','Philippines'),('VN','Vietnam'),('TH','Thailand'),('JP','Japan'),('KR','South Korea'),('AE','United Arab Emirates'),('SA','Saudi Arabia'),('NZ','New Zealand'),('IE','Ireland'),('ES','Spain'),('FR','France'),('PL','Poland'),('BR','Brazil'),('MX','Mexico'),('ZA','South Africa'),('NG','Nigeria'),('KE','Kenya')] %}
-              <option value="{{ code }}">{{ name }}</option>
+              {% for code in country_codes %}
+              <option value="{{ code }}">{{ t('profiles.country.' ~ code) }}</option>
               {% endfor %}
             </datalist>
             <span class="help">{{ t('profiles.field.countries_help') }}</span>
@@ -193,10 +192,10 @@
             <label for="salary_currency">{{ t('profiles.field.salary_currency') }}</label>
             <select id="salary_currency" name="salary_currency"{{ invalid('salary_currency') }}>
               <option value="">{{ t('profiles.field.currency_any') }}</option>
-              {% for currency in ['USD','EUR','GBP','IDR','SGD','MYR','AUD','CAD','INR','JPY','RUB'] %}
+              {% for currency in currency_options %}
               <option value="{{ currency }}" {% if (criteria_form.salary_currency or '')|upper == currency %}selected{% endif %}>{{ currency }}</option>
               {% endfor %}
-              {% if criteria_form.salary_currency and (criteria_form.salary_currency|upper) not in ['USD','EUR','GBP','IDR','SGD','MYR','AUD','CAD','INR','JPY','RUB'] %}
+              {% if criteria_form.salary_currency and (criteria_form.salary_currency|upper) not in currency_options %}
               <option value="{{ criteria_form.salary_currency }}" selected>{{ criteria_form.salary_currency }}</option>
               {% endif %}
             </select>

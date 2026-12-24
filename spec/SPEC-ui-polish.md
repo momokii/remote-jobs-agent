@@ -66,6 +66,9 @@ everywhere in the main journey — not only on the Dossier/Inbox sample screens.
 6. **Indonesian consistency pass.** Fill remaining reachable static validation
    strings/terms in the primary/secondary journey (retention/export/delete,
    delivery, criteria errors, digest labels) in `id.json`; preserve key parity.
+   EN helper labels are aligned to the same plain vocabulary (`Notes`,
+   `Back to home`, localized placeholders, criteria messages without raw code
+   lists), and country datalist names are localized in both locales.
 
 ## Success Criteria
 

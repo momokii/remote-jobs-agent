@@ -135,6 +135,22 @@ def test_invite_errors_link_existing_fields(logged_in) -> None:
     assert 'href="#email"' not in response.text
 
 
+def test_accounts_invite_email_error_links_invite_email_field(logged_in) -> None:
+    env = logged_in
+    page = env.client.get("/accounts")
+    token = csrf_from(page.text)
+    response = env.client.post(
+        "/accounts/invites",
+        data={"email": "not-an-email", "role": "member", "csrf_token": token},
+    )
+    assert response.status_code == 400
+    assert 'id="error-invite_email"' in response.text
+    assert 'aria-invalid="true"' in response.text
+    assert 'aria-describedby="error-invite_email"' in response.text
+    assert 'href="#invite_email"' in response.text
+    assert 'href="#email"' not in response.text
+
+
 def test_privacy_and_delivery_field_errors_open_their_details(logged_in) -> None:
     env = logged_in
     client = env.client
@@ -293,18 +309,51 @@ def test_mobile_back_link_and_structured_localized_digest(logged_in) -> None:
     digest = env.services.delivery.on_scan_finished(
         env.owner.id, profile_id, run_id, trigger="manual"
     )
+    with env.services.db.transaction(immediate=True) as conn:
+        conn.execute(
+            "UPDATE scan_run_profiles SET warnings_json = ? WHERE run_id = ? AND profile_id = ?",
+            (json.dumps(["llm_fallback"]), run_id, profile_id),
+        )
     detail = client.get(f"/profiles/{profile_id}/digests/{digest.digest_id}")
     assert detail.status_code == 200
     assert "Matches in this digest" in detail.text
     assert "Kept " in detail.text
+    assert "AI unavailable or skipped" in detail.text
     assert "Back to results" not in detail.text
-    # Structured flags are readable labels, not only raw codes; raw text stays collapsed.
-    assert "Age is approximate" in detail.text or "Remote" in detail.text
-    assert "<details class=\"details-panel\">" in detail.text
+    # Structured primary card uses friendly labels and no raw flag codes.
+    card = re.search(
+        r'<section class="panel">\s*<h2>Matches in this digest.*?</section>', detail.text, re.S
+    )
+    assert card is not None
+    assert "Age is approximate" in card.group(0)
+    assert "Redirect page (freehire)" in card.group(0)
+    assert "aggregator_redirect" not in card.group(0)
+    assert "age_weak" not in card.group(0)
+    assert re.search(
+        r'<details class="details-panel">\s*<summary>Show raw text version</summary>',
+        detail.text,
+    )
     assert "<pre class=\"draft-content\">" in detail.text
-    # Match title from fixture appears in structured list and flags render via legend.
     assert "Senior Go Engineer" in detail.text or "Senior Backend Engineer" in detail.text
-    assert detail.text.count('class="tag"') >= 1
+
+    # Switch to Indonesian: structured digest and warnings re-render in current locale.
+    client.get(
+        f"/locale/id?next=/profiles/{profile_id}/digests/{digest.digest_id}",
+        follow_redirects=False,
+    )
+    localized = client.get(f"/profiles/{profile_id}/digests/{digest.digest_id}")
+    assert '<html lang="id">' in localized.text
+    assert "Lowongan di ringkasan ini" in localized.text
+    assert "AI tidak tersedia atau dilewati" in localized.text
+    id_card = re.search(
+        r'<section class="panel">\s*<h2>Lowongan di ringkasan ini.*?</section>',
+        localized.text,
+        re.S,
+    )
+    assert id_card is not None
+    assert "Umur perkiraan" in id_card.group(0)
+    assert "aggregator_redirect" not in id_card.group(0)
+    assert "age_weak" not in id_card.group(0)
 
 
 def test_indonesian_inputs_placeholders_and_plain_language(logged_in) -> None:

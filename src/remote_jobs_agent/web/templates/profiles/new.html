@@ -1,6 +1,5 @@
 {% extends "base.html" %}
-{% macro field_error(field) %}{% if field_errors and field_errors.get(field) %}<p class="error-text" id="error-{{ field }}">{{ t(field_errors[field]) }}</p>{% endif %}{% endmacro %}
-{% macro invalid(field) %}{% if focus_field == field %} data-focus-error aria-invalid="true" aria-describedby="error-{{ field }}"{% elif field_errors and field_errors.get(field) %} aria-invalid="true" aria-describedby="error-{{ field }}"{% endif %}{% endmacro %}
+{% from "partials/form_macros.html" import invalid_attr as invalid, field_error with context %}
 {% block title %}{{ t('profiles.create.title') }} — {{ t('app.name') }}{% endblock %}
 {% block content %}
 <div class="page-header"><h1>{{ t('profiles.create.title') }}</h1></div>

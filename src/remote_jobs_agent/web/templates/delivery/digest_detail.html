@@ -28,7 +28,15 @@
   <h2>{{ t('delivery.digest.matches_title', count=digest.matches|length) }}</h2>
   <p class="muted">{{ t('delivery.digest.stats', shortlisted=digest.stats.get('shortlisted', 0), excluded=digest.stats.get('excluded', 0), duplicates=digest.stats.get('duplicates', 0)) }}</p>
   {% if digest.warnings %}
-  <p class="warning-box">{{ t('scan.warnings_count', count=digest.warnings|length) }}</p>
+  <div class="warning-box">
+    <p><strong>{{ t('scan.warnings') }}</strong></p>
+    <ul>
+      {% for warning in digest.warnings %}
+      {% set winfo = warning_info(warning) %}
+      <li>{% if winfo.key %}{{ t(winfo.key) }}{% else %}{{ t('scan.warning.unknown') }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </div>
   {% endif %}
   {% if digest.matches %}
   <ul class="match-list">

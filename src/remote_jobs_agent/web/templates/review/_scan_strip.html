@@ -4,7 +4,7 @@
   <span><time datetime="{{ latest_run.started_at }}" data-intl-datetime="short">{{ latest_run.started_at }}</time></span>
   {% if next_run_at %}<span><strong>{{ t('scan.next_run') }}:</strong> <time datetime="{{ next_run_at }}" data-intl-datetime="medium">{{ next_run_at }}</time></span>{% endif %}
   {% if run_stats %}<span class="muted">{{ t('scan.stats_summary', total=run_stats.get('total', 0), shortlisted=run_stats.get('shortlisted', 0), excluded=run_stats.get('excluded', 0), duplicates=run_stats.get('duplicates', 0)) }}</span>{% endif %}
-  {% if latest_run.warnings %}<span class="tag tag-warning">{{ latest_run.warnings | join('; ') }}</span>{% endif %}
+  {% if latest_run.warnings %}<span class="tag tag-warning">{{ t('scan.warnings_count', count=latest_run.warnings | length) }}</span>{% endif %}
   <a href="/runs/{{ latest_run.id }}">{{ t('scan.run_detail') }}</a>
 </div>
 {% else %}

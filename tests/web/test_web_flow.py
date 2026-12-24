@@ -38,7 +38,7 @@ def test_full_web_flow_from_profile_to_draft_and_privacy(logged_in) -> None:
     profile_id = created.headers["location"].split("/")[-1].split("?")[0]
     dossier = client.get(f"/profiles/{profile_id}")
     assert dossier.status_code == 200
-    assert "Profile Dossier" in dossier.text
+    assert "Profile" in dossier.text
     assert 'id="identity"' in dossier.text and 'id="criteria"' in dossier.text
 
     token = csrf_from(dossier.text)
@@ -141,7 +141,7 @@ def test_full_web_flow_from_profile_to_draft_and_privacy(logged_in) -> None:
     run_url = scan.headers["location"].split("?")[0]
     run_page = client.get(run_url)
     assert run_page.status_code == 200
-    assert "Scan Run" in run_page.text
+    assert "Search results" in run_page.text
     assert "Senior Go Engineer" not in run_page.text or "Backend" in run_page.text
 
     dashboard = client.get("/")
@@ -158,8 +158,10 @@ def test_full_web_flow_from_profile_to_draft_and_privacy(logged_in) -> None:
 
     job_page = client.get(f"/profiles/{profile_id}/inbox?job={job_id}")
     assert job_page.status_code == 200
-    assert "Verify before applying" in job_page.text
-    assert "Aggregator redirect" in job_page.text
+    assert "Check before applying" in job_page.text
+    assert (
+        "Redirect page (freehire)" in job_page.text or "freehire redirect" in job_page.text.lower()
+    )
     assert "freehire redirect" in job_page.text.lower()
     job_detail = client.get(f"/profiles/{profile_id}/jobs/{job_id}")
     assert job_detail.status_code == 200
@@ -209,7 +211,7 @@ def test_full_web_flow_from_profile_to_draft_and_privacy(logged_in) -> None:
 
     digests = client.get(f"/profiles/{profile_id}/digests")
     assert digests.status_code == 200
-    assert "Senior Go Engineer" in digests.text or "Digest" in digests.text
+    assert "Senior Go Engineer" in digests.text or "Scan summar" in digests.text
     digest_match = re.search(rf"/profiles/{profile_id}/digests/([a-f0-9-]+)", digests.text)
     if digest_match:
         assert client.get(digest_match.group(0)).status_code == 200
@@ -270,7 +272,7 @@ def test_full_web_flow_from_profile_to_draft_and_privacy(logged_in) -> None:
     # Privacy: inventory page, wrong password 403, export ZIP, retention, consent withdraw.
     privacy_page = client.get("/settings/data-privacy")
     assert privacy_page.status_code == 200
-    assert "What is stored" in privacy_page.text
+    assert "What we store" in privacy_page.text
     assert "consent_records" in privacy_page.text
     token = csrf_from(privacy_page.text)
     wrong = client.post(
@@ -509,3 +511,87 @@ def test_profile_form_validation_preserves_values_and_handles_criteria_errors(lo
     assert schedule.status_code == 400
     assert 'value="Mars/Base"' in schedule.text
     assert re.search(r'id="schedule_timezone"[^>]*data-focus-error', schedule.text) is not None
+
+
+def test_nontechnical_copy_progressive_ui_and_localized_criteria_errors(logged_in) -> None:
+    env = logged_in
+    client = env.client
+    page = client.get("/profiles/new")
+    assert "<details" in page.text  # criteria JSON is tucked away
+    token = csrf_from(page.text)
+    created = client.post(
+        "/profiles",
+        data={"name": "Plain UI", "criteria_json": "", "consent": "1", "csrf_token": token},
+        follow_redirects=False,
+    )
+    assert created.status_code == 303
+    profile_id = created.headers["location"].split("/")[-1].split("?")[0]
+    dossier = client.get(f"/profiles/{profile_id}")
+    assert "What you want" in dossier.text
+    assert "What is the job title" not in dossier.text
+    assert "Advanced: AI limits" in dossier.text
+    assert "More about you (optional)" in dossier.text
+    assert 'placeholder="e.g. Backend Engineer, Data Analyst"' in dossier.text
+    token = csrf_from(dossier.text)
+    bad = client.post(
+        f"/profiles/{profile_id}/criteria",
+        data={
+            "titles_any": "engineer",
+            "countries": "USA",
+            "limit": "20",
+            "csrf_token": token,
+        },
+    )
+    assert bad.status_code == 400
+    assert "Use 2-letter country codes" in bad.text
+    assert "remote.countries" not in bad.text
+
+    # Inbox controls are simplified: advanced filters and notes are collapsed by default.
+    env.services.scan.adapters = {
+        "freehire": FreehireSource(fixture_path=FIXTURES / "freehire_search_ok.json"),
+        "zeroghostjobs": ZeroghostjobsSource(fixture_path=FIXTURES / "zeroghostjobs_jobs.json"),
+    }
+    token = csrf_from(client.get(f"/profiles/{profile_id}").text)
+    services_scan = client.post(
+        f"/profiles/{profile_id}/scan", data={"csrf_token": token}, follow_redirects=False
+    )
+    assert services_scan.status_code == 303
+    inbox = client.get(f"/profiles/{profile_id}/inbox")
+    assert "More filters" in inbox.text
+    assert ">Ascending<" in inbox.text and ">Descending<" in inbox.text
+    assert "↑" not in inbox.text
+    assert '<details class="panel flag-legend">' in inbox.text
+    assert '<details class="panel flag-legend" open>' not in inbox.text
+    assert "Why it matched" in inbox.text or "Choose a job to inspect" in inbox.text
+
+    # Draft preview is readable HTML, not a raw Markdown pre block.
+    match = __import__("re").search(rf"/profiles/{profile_id}/inbox\?job=([a-f0-9]+)", inbox.text)
+    assert match is not None
+    job_page = client.get(f"/profiles/{profile_id}/inbox?job={match.group(1)}")
+    assert "What to do next" in job_page.text
+    assert 'class="btn" href=' in job_page.text
+    token = csrf_from(job_page.text)
+    saved = client.post(
+        f"/profiles/{profile_id}/jobs/{match.group(1)}/status",
+        data={"action": "save", "csrf_token": token},
+        follow_redirects=False,
+    )
+    assert saved.status_code == 303
+    job_page = client.get(f"/profiles/{profile_id}/inbox?job={match.group(1)}")
+    applied_form = __import__("re").search(
+        r"After you apply.*?</section>", job_page.text, __import__("re").S
+    )
+    assert applied_form is not None
+    assert "btn-danger" not in applied_form.group(0)
+    token = csrf_from(job_page.text)
+    draft = client.post(
+        f"/profiles/{profile_id}/jobs/{match.group(1)}/draft",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert draft.status_code == 303
+    preview = client.get(draft.headers["location"].split("?")[0])
+    assert preview.status_code == 200
+    assert '<pre class="draft-content">' not in preview.text
+    assert "<table>" in preview.text or "<h2>" in preview.text
+    assert "What to do next" in preview.text

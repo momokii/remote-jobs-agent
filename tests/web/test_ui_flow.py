@@ -97,16 +97,16 @@ def test_dashboard_inbox_evidence_and_tracker_explain_flow_and_flags(logged_in) 
     assert created.status_code == 303
     profile_id = created.headers["location"].split("/")[-1].split("?")[0]
     dossier = client.get(f"/profiles/{profile_id}")
-    assert "Your review route" in dossier.text
-    assert "Set profile" in dossier.text
-    assert "What to look for" in dossier.text
-    assert "Where &amp; freshness" in dossier.text
+    assert "Your steps" in dossier.text
+    assert "Set job preferences" in dossier.text
+    assert "What you want" in dossier.text
+    assert "Where &amp; job age" in dossier.text
     assert "Max AI calls per run" in dossier.text
     assert "Max AI tokens per run" in dossier.text
-    assert "AI is not configured" in dossier.text or "AI provider configured" in dossier.text
+    assert "AI help is not set up" in dossier.text or "AI help is available" in dossier.text
 
     dashboard = client.get("/")
-    assert "Your review route" in dashboard.text
+    assert "Your steps" in dashboard.text
     assert "Run your first scan" in dashboard.text
     assert "data-scanning-label" in dashboard.text
     assert 'id="scan-status"' in dashboard.text
@@ -131,13 +131,13 @@ def test_dashboard_inbox_evidence_and_tracker_explain_flow_and_flags(logged_in) 
 
     inbox = client.get(f"/profiles/{profile_id}/inbox")
     assert inbox.status_code == 200
-    assert "Your review route" in inbox.text
+    assert "Your steps" in inbox.text
     assert 'aria-current="step"' in inbox.text
-    assert "Triage matches" in inbox.text
-    assert "Start with a match" in inbox.text
-    assert "What the badges mean" in inbox.text
+    assert "Review matches" in inbox.text
+    assert "Choose a job to inspect" in inbox.text
+    assert "What these notes mean" in inbox.text
     assert "Age is approximate" in inbox.text
-    assert "last update time" in inbox.text
+    assert "last update" in inbox.text
     assert "age_weak" in inbox.text
     assert "aggregator_redirect" in inbox.text
     assert "data-flag" in inbox.text
@@ -148,8 +148,8 @@ def test_dashboard_inbox_evidence_and_tracker_explain_flow_and_flags(logged_in) 
     assert match is not None
     evidence = client.get(match.group(0))
     assert evidence.status_code == 200
-    assert "Verify &amp; draft" in evidence.text
-    assert "Review-only" in evidence.text or "review-only" in evidence.text
+    assert "Check &amp; prepare" in evidence.text
+    assert "What to do next" in evidence.text
     assert "flag-code" in evidence.text
     assert "data-evidence-focus" in evidence.text
     assert '<details class="details-panel">' in evidence.text
@@ -157,15 +157,15 @@ def test_dashboard_inbox_evidence_and_tracker_explain_flow_and_flags(logged_in) 
     assert "What does this status mean?" in evidence.text
     assert "Not provided" in evidence.text
     assert "?–?" not in evidence.text
-    assert "Source caveats (raw)" in evidence.text or "Caveats" in evidence.text
+    assert "Original source notes" in evidence.text or "Caveats" in evidence.text
     assert "data-intl-date" in evidence.text
     assert any(
         label in evidence.text
         for label in (
-            "Confirmed by listing text",
-            "Inferred from source flag",
-            "Not confirmed — verify at the ATS",
-            "Not remote (hybrid/on-site)",
+            "Confirmed by the job text",
+            "Marked remote by the source",
+            "Not confirmed — check the company page",
+            "Not remote (hybrid or on-site)",
         )
     )
 
@@ -178,25 +178,25 @@ def test_dashboard_inbox_evidence_and_tracker_explain_flow_and_flags(logged_in) 
     )
     assert saved.status_code == 200
     assert "Saved for review" in saved.text
-    assert "nothing was submitted" in saved.text
+    assert "nothing was sent" in saved.text
 
     tracker = client.get(f"/profiles/{profile_id}/tracker")
     assert tracker.status_code == 200
     assert "What the statuses mean" in tracker.text
-    assert "This app never submits applications" in tracker.text
+    assert "This app never sends applications" in tracker.text
     assert "Status changed" in tracker.text
     assert "status_changed" in tracker.text
 
     run = client.get(scan.headers["location"].split("?")[0])
-    assert "Scan finished:" in run.text
+    assert "Search finished:" in run.text
     assert "Deterministic query" in run.text
-    assert "Succeeded" in run.text
+    assert "Finished" in run.text
 
     delivery_settings = client.get("/settings/delivery")
-    assert "How delivery works" in delivery_settings.text
-    assert "never sent to employers" in delivery_settings.text
+    assert "How scan alerts work" in delivery_settings.text
+    assert "sent to employers" in delivery_settings.text
     digests = client.get(f"/profiles/{profile_id}/digests")
-    assert "How delivery works" in digests.text
+    assert "How scan alerts work" in digests.text
 
     js = (
         FIXTURES.parents[1] / "src" / "remote_jobs_agent" / "web" / "static" / "js" / "app.js"
@@ -268,8 +268,8 @@ def test_inbox_distinguishes_scan_no_matches_from_filtered_empty(logged_in) -> N
     assert scan.status_code == 303
     inbox = client.get(f"/profiles/{profile_id}/inbox")
     assert inbox.status_code == 200
-    assert "No matches in this scan" in inbox.text
-    assert "Adjust criteria" in inbox.text
+    assert "No jobs found in this search" in inbox.text
+    assert "Change preferences" in inbox.text
     filtered = client.get(f"/profiles/{profile_id}/inbox?q=does-not-exist")
     assert filtered.status_code == 200
     assert "No jobs match these filters" in filtered.text
@@ -367,8 +367,8 @@ def test_rename_consent_history_delivery_prefill_and_digest_legend(logged_in) ->
     assert renamed.status_code == 303
     assert "New Name" in client.get(f"/profiles/{profile_id}").text
     privacy = client.get("/settings/data-privacy")
-    assert "Consent version:" in privacy.text
-    assert "Consent history" in privacy.text
+    assert "Agreement version:" in privacy.text
+    assert "Show agreement history" in privacy.text
     assert "New Name" in privacy.text  # profile_storage grant recorded with profile name
 
     # Delivery settings prefill non-secret fields; invalid submit preserves them.
@@ -390,7 +390,7 @@ def test_rename_consent_history_delivery_prefill_and_digest_legend(logged_in) ->
     assert 'value="smtp.example.test"' in settings.text
     assert 'value="user@example.test"' in settings.text
     assert "email-secret-password" not in settings.text
-    assert "Disabled" in settings.text or "Enabled" in settings.text
+    assert "Off" in settings.text or "On" in settings.text
     token = csrf_from(settings.text)
     invalid = client.post(
         "/settings/delivery/email",
@@ -429,6 +429,6 @@ def test_rename_consent_history_delivery_prefill_and_digest_legend(logged_in) ->
     assert digest_link is not None
     detail = client.get(digest_link.group(0))
     assert "/runs/" in detail.text
-    assert "What the badges mean" in detail.text or "No jobs" in detail.text
-    assert "Link types in this digest" in detail.text
-    assert "Direct ATS" in detail.text or "freehire redirect" in detail.text
+    assert "What these notes mean" in detail.text or "No jobs" in detail.text
+    assert "Application link types" in detail.text
+    assert "Company application page" in detail.text or "freehire redirect" in detail.text

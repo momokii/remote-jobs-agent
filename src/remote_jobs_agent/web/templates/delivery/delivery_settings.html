@@ -21,6 +21,8 @@
       {% if email_status.configured %}{{ t('delivery.channel.configured') }}{% else %}{{ t('delivery.channel.not_configured') }}{% endif %}
       · {% if email_status.enabled %}{{ t('delivery.channel.enabled') }}{% else %}{{ t('delivery.channel.disabled') }}{% endif %}
     </p>
+    <details class="details-panel">
+      <summary>{{ t('delivery.form.email_advanced') }}</summary>
     <form method="post" action="/settings/delivery/email" class="form-grid">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="field">
@@ -63,6 +65,7 @@
         <button type="submit">{{ t('delivery.channel.save') }}</button>
       </div>
     </form>
+    </details>
     {% if email_status.configured %}
     <div class="cluster">
       <form class="inline-form" method="post" action="/settings/delivery/email/toggle">
@@ -84,6 +87,8 @@
       {% if webhook_status.configured %}{{ t('delivery.channel.configured') }}{% else %}{{ t('delivery.channel.not_configured') }}{% endif %}
       · {% if webhook_status.enabled %}{{ t('delivery.channel.enabled') }}{% else %}{{ t('delivery.channel.disabled') }}{% endif %}
     </p>
+    <details class="details-panel">
+      <summary>{{ t('delivery.form.webhook_advanced') }}</summary>
     <form method="post" action="/settings/delivery/webhook" class="form-grid">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="field full">
@@ -103,6 +108,7 @@
         <button type="submit">{{ t('delivery.channel.save') }}</button>
       </div>
     </form>
+    </details>
     {% if webhook_status.configured %}
     <div class="cluster">
       <form class="inline-form" method="post" action="/settings/delivery/webhook/toggle">

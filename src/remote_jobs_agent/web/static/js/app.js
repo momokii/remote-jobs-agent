@@ -5,6 +5,30 @@
   var lang = (document.documentElement.lang || "en").toLowerCase();
   var localeTag = localeTags[lang] || "en-US";
 
+  function wireScheduleFields() {
+    var modeSelect = document.getElementById("schedule_mode");
+    if (!modeSelect) return;
+    function update() {
+      var mode = modeSelect.value;
+      document.querySelectorAll("[data-schedule-field]").forEach(function (el) {
+        var field = el.getAttribute("data-schedule-field");
+        var show =
+          (field === "timezone" && mode !== "manual") ||
+          (field === "interval" && mode === "interval") ||
+          (field === "time" && (mode === "daily" || mode === "weekly")) ||
+          (field === "weekday" && mode === "weekly") ||
+          (field === "enabled" && mode !== "manual");
+        el.hidden = !show;
+        if (field === "enabled" && mode === "manual") {
+          var checkbox = el.querySelector("input[type='checkbox']");
+          if (checkbox) checkbox.checked = false;
+        }
+      });
+    }
+    modeSelect.addEventListener("change", update);
+    update();
+  }
+
   function formatDateTimes() {
     if (typeof Intl === "undefined" || !Intl.DateTimeFormat) return;
     document.querySelectorAll("[data-intl-datetime]").forEach(function (el) {
@@ -122,5 +146,6 @@
     restorePageFocus();
     focusSelectedEvidence();
     enhanceScanForms();
+    wireScheduleFields();
   });
 })();

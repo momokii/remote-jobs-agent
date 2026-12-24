@@ -12,7 +12,12 @@
 {% endif %}
 <div class="stack">
   <section class="panel">
+    <p><strong>{{ t('privacy.intro') }}</strong></p>
+  </section>
+  <section class="panel">
     <h2>{{ t('privacy.inventory.title') }}</h2>
+    <details class="details-panel">
+      <summary>{{ t('privacy.inventory.advanced') }}</summary>
     <div class="table-wrap">
       <table>
         <thead>
@@ -41,6 +46,7 @@
         </tbody>
       </table>
     </div>
+    </details>
   </section>
 
   <section class="panel">
@@ -120,7 +126,9 @@
   </section>
 
   <section class="panel">
-    <h2>{{ t('privacy.retention.title') }}</h2>
+    <details class="details-panel">
+      <summary>{{ t('privacy.retention.advanced') }}</summary>
+      <p class="muted small-note">{{ t('privacy.retention.help') }}</p>
     <form method="post" action="/settings/retention" class="form-grid">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       {% for key in retention_keys %}
@@ -131,6 +139,7 @@
       {% endfor %}
       <div class="form-actions full"><button type="submit">{{ t('privacy.retention.save') }}</button></div>
     </form>
+    </details>
   </section>
 
   <section class="panel">

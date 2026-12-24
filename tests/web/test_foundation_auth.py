@@ -45,7 +45,7 @@ def test_i18n_catalogs_parity_and_locale_resolution(app_env) -> None:
     english = translator.catalog("en")
     indonesian = translator.catalog("id")
     assert set(english) == set(indonesian)
-    assert translator.t("id", "privacy.title") == "Data & Privasi"
+    assert translator.t("id", "privacy.title") == "Data & privasi"
     assert translator.t("id", "missing.key") == "missing.key"
     assert translator.t("en", "pagination.showing", start=1, end=25, total=60) == (
         "Showing 1–25 of 60"
@@ -53,7 +53,7 @@ def test_i18n_catalogs_parity_and_locale_resolution(app_env) -> None:
     page = app_env.client.get("/setup", headers={"Accept-Language": "id-ID,id;q=0.9,en;q=0.5"})
     assert page.status_code == 200
     assert '<html lang="id">' in page.text
-    assert "Buat akun owner" in page.text
+    assert "Buat akun Anda" in page.text
     assert 'class="skip-link"' in page.text
     assert 'id="main"' in page.text
 
@@ -181,7 +181,7 @@ def test_setup_login_logout_and_csrf_origin(app_env) -> None:
 
     dashboard = client.get("/")
     assert dashboard.status_code == 200
-    assert "Dispatch Board" in dashboard.text
+    assert "How this works" in dashboard.text
     logout_token = csrf_from(dashboard.text)
     logout = client.post("/logout", data={"csrf_token": logout_token}, follow_redirects=False)
     assert logout.status_code == 303
@@ -650,3 +650,38 @@ def test_forwarded_https_sets_secure_cookies_and_hsts(app_env) -> None:
     plain = client.get("/setup")
     assert "secure" not in plain.headers["set-cookie"].lower()
     assert "strict-transport-security" not in plain.headers
+
+
+def test_language_switch_and_setup_locale_persist(app_env) -> None:
+    client = app_env.client
+    switched = client.get("/locale/id?next=/setup", follow_redirects=False)
+    assert switched.status_code == 303
+    assert switched.headers["location"] == "/setup"
+    assert "rja_locale=id" in switched.headers.get("set-cookie", "")
+    page = client.get("/setup")
+    assert page.status_code == 200
+    assert '<html lang="id">' in page.text
+    token = csrf_from(page.text)
+    created = client.post(
+        "/setup",
+        data={
+            "email": "owner-id@example.invalid",
+            "display_name": "Pemilik",
+            "password": "longpassword123",
+            "password_confirm": "longpassword123",
+            "consent": "1",
+            "csrf_token": token,
+        },
+        follow_redirects=False,
+    )
+    assert created.status_code == 303
+    with app_env.services.db.connect() as conn:
+        row = conn.execute(
+            "SELECT locale FROM accounts WHERE email = ?", ("owner-id@example.invalid",)
+        ).fetchone()
+    assert row["locale"] == "id"
+    dashboard = client.get("/")
+    assert '<html lang="id">' in dashboard.text
+    assert "Langkah Anda" in dashboard.text
+    bad = client.get("/locale/xx?next=/setup", follow_redirects=False)
+    assert bad.status_code == 400

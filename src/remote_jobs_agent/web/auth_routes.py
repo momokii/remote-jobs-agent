@@ -32,6 +32,7 @@ from remote_jobs_agent.errors import (
     error_messages,
 )
 from remote_jobs_agent.services.accounts import Account, InviteCreated
+from remote_jobs_agent.web.i18n import resolve_locale
 from remote_jobs_agent.web.templating import (
     redirect,
     redirect_with_notice,
@@ -182,6 +183,23 @@ def _redirect_if_logged_in(request: Request) -> RedirectResponse | None:
     return None
 
 
+@router.get("/locale/{locale}")
+def switch_locale(request: Request, locale: str, next: str = "/") -> RedirectResponse:
+    if locale not in {"en", "id"}:
+        raise ValidationError("locale is not supported")
+    response = redirect(safe_next(next))
+    response.set_cookie(
+        "rja_locale",
+        locale,
+        max_age=365 * 24 * 3600,
+        httponly=False,
+        samesite="lax",
+        secure=_is_secure_request(request),
+        path="/",
+    )
+    return response
+
+
 @router.get("/setup", response_class=HTMLResponse)
 def setup_page(request: Request) -> Response:
     existing = _redirect_if_logged_in(request)
@@ -215,6 +233,11 @@ def setup_submit(
             display_name=display_name,
             password=password,
             consent_accepted=consent is not None,
+            locale=resolve_locale(
+                account_locale=None,
+                cookie_locale=request.cookies.get("rja_locale"),
+                accept_language=request.headers.get("accept-language"),
+            ),
         )
     except ConflictError:
         return redirect(redirect_with_notice("/login", "auth.setup.exists"))
@@ -378,6 +401,11 @@ def invite_submit(
             display_name=display_name,
             password=password,
             consent_accepted=consent is not None,
+            locale=resolve_locale(
+                account_locale=None,
+                cookie_locale=request.cookies.get("rja_locale"),
+                accept_language=request.headers.get("accept-language"),
+            ),
         )
     except (ValidationError, ConflictError) as exc:
         return _render_auth_page(

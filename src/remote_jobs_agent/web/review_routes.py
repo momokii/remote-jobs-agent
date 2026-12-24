@@ -74,7 +74,9 @@ def dashboard(
         )
     if not profiles:
         current_step = "profile"
-    elif all(lane["latest_run"] is None for lane in lanes):
+    elif all(lane["latest_run"] is None for lane in lanes) or any(
+        lane["latest_run"] is None for lane in lanes
+    ):
         current_step = "scan"
     else:
         current_step = "triage"

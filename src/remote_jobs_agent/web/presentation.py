@@ -6,9 +6,13 @@ route in one place so templates, routes, and documentation stay aligned.
 
 from __future__ import annotations
 
+import html
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
+
+from markupsafe import Markup
 
 from remote_jobs_agent.models import Flag
 
@@ -154,7 +158,7 @@ def _step_href(step_id: str, profile_id: str | None, *, job_id: str | None = Non
     if step_id == "profile":
         return f"/profiles/{profile_id}"
     if step_id == "scan":
-        return f"/profiles/{profile_id}#schedule"
+        return f"/profiles/{profile_id}#top-scan"
     if step_id == "triage":
         return f"/profiles/{profile_id}/inbox"
     if step_id == "verify":
@@ -316,3 +320,95 @@ ERROR_CODE_TRANSLATIONS: dict[str, str] = {
 def error_code_info(code: str | None) -> dict[str, str]:
     raw = code or ""
     return {"raw": raw, "key": ERROR_CODE_TRANSLATIONS.get(raw, "")}
+
+
+def _inline_markdown(text: str) -> str:
+    escaped = html.escape(text)
+    escaped = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escaped)
+    escaped = re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped)
+    return escaped
+
+
+def render_markdown(text: str) -> Markup:
+    """Render the small Markdown subset used by draft packets safely (escaped)."""
+    lines = text.splitlines()
+    blocks: list[str] = []
+    paragraph: list[str] = []
+    list_items: list[str] = []
+    table_lines: list[str] = []
+
+    def flush_paragraph() -> None:
+        if paragraph:
+            blocks.append("<p>" + _inline_markdown(" ".join(paragraph)) + "</p>")
+            paragraph.clear()
+
+    def flush_list() -> None:
+        if list_items:
+            blocks.append(
+                "<ul>"
+                + "".join(f"<li>{_inline_markdown(item)}</li>" for item in list_items)
+                + "</ul>"
+            )
+            list_items.clear()
+
+    def flush_table() -> None:
+        if not table_lines:
+            return
+        rows = [
+            [cell.strip() for cell in line.strip().strip("|").split("|")]
+            for line in table_lines
+            if not re.fullmatch(r"\s*\|?[\s:|-]+\|?\s*", line)
+        ]
+        table_lines.clear()
+        if not rows:
+            return
+        header = "".join(f"<th>{_inline_markdown(cell)}</th>" for cell in rows[0])
+        body = "".join(
+            "<tr>" + "".join(f"<td>{_inline_markdown(cell)}</td>" for cell in row) + "</tr>"
+            for row in rows[1:]
+        )
+        blocks.append(
+            '<div class="table-wrap"><table><thead><tr>'
+            + header
+            + "</tr></thead><tbody>"
+            + body
+            + "</tbody></table></div>"
+        )
+
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("|"):
+            flush_paragraph()
+            flush_list()
+            table_lines.append(stripped)
+            continue
+        flush_table()
+        if not stripped:
+            flush_paragraph()
+            flush_list()
+            continue
+        if stripped.startswith("#"):
+            flush_paragraph()
+            flush_list()
+            level = min(4, len(stripped) - len(stripped.lstrip("#")))
+            blocks.append(
+                f"<h{level + 1}>{_inline_markdown(stripped.lstrip('#').strip())}</h{level + 1}>"
+            )
+            continue
+        if stripped.startswith(">"):
+            flush_paragraph()
+            flush_list()
+            blocks.append(
+                f"<blockquote>{_inline_markdown(stripped.lstrip('>').strip())}</blockquote>"
+            )
+            continue
+        if stripped.startswith("- "):
+            flush_paragraph()
+            list_items.append(stripped[2:])
+            continue
+        flush_list()
+        paragraph.append(stripped)
+    flush_table()
+    flush_paragraph()
+    flush_list()
+    return Markup("".join(blocks))

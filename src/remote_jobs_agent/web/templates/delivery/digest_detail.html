@@ -13,7 +13,7 @@
 </section>
 {% include "partials/flag_legend.html" %}
 {% if legend_link_kinds %}
-<details class="panel flag-legend" open>
+<details class="panel flag-legend">
   <summary>{{ t('review.link_kind.legend_title', count=legend_link_kinds|length) }}</summary>
   <ul class="flag-legend-list">
     {% for link_kind in legend_link_kinds %}
@@ -24,5 +24,8 @@
   </ul>
 </details>
 {% endif %}
-<pre class="draft-content">{{ digest.content_text }}</pre>
+<details class="details-panel">
+  <summary>{{ t('review.draft.text_version') }}</summary>
+  <pre class="draft-content">{{ digest.content_text }}</pre>
+</details>
 {% endblock %}

@@ -4,7 +4,6 @@
 <div class="page-header">
   <div>
     <h1>{{ t('scan.run_detail') }}</h1>
-    <p class="mono">{{ run.id }}</p>
   </div>
   <div class="cluster">
     {% if run.profiles %}<a class="btn" href="/profiles/{{ run.profiles[0].profile_id }}/inbox">{{ t('review.open_inbox') }}</a>{% endif %}
@@ -15,39 +14,23 @@
 {% if run.profiles %}
 <section class="panel">
   <p><strong>{{ t('scan.run_summary', total=run_summary.total, shortlisted=run_summary.shortlisted, excluded=run_summary.excluded, duplicates=run_summary.duplicates) }}</strong></p>
-</section>
-{% endif %}
-<section class="panel">
-  <dl class="form-grid">
-    <div class="field"><dt class="label">{{ t('scan.status') }}</dt><dd><span class="tag">{{ t('scan.status.' ~ run.status) }}</span></dd></div>
-    <div class="field"><dt class="label">{{ t('scan.trigger') }}</dt><dd>{{ t('scan.trigger.' ~ run.trigger) }}</dd></div>
-    <div class="field"><dt class="label">{{ t('scan.started') }}</dt><dd><time datetime="{{ run.started_at }}" data-intl-datetime="medium">{{ run.started_at }}</time></dd></div>
-    <div class="field"><dt class="label">{{ t('scan.finished') }}</dt><dd>{% if run.finished_at %}<time datetime="{{ run.finished_at }}" data-intl-datetime="medium">{{ run.finished_at }}</time>{% else %}{{ t('common.unknown') }}{% endif %}</dd></div>
-  </dl>
-  {% if run.warnings %}
-  <h2>{{ t('scan.warnings') }}</h2>
-  <ul>{% for warning in run.warnings %}{% set winfo = warning_info(warning) %}<li>{% if winfo.key %}{{ t(winfo.key) }}{% else %}{{ winfo.raw }}{% endif %}</li>{% endfor %}</ul>
-  {% endif %}
-  {% if run.error_code %}
-  <p class="warning-box">{{ t('scan.error') }}: {% set ecode = error_code_info(run.error_code) %}{% if ecode.key %}{{ t(ecode.key) }} <code class="flag-code">{{ ecode.raw }}</code>{% else %}<span class="mono">{{ ecode.raw }}</span>{% endif %}</p>
+  <p class="muted small-note">{{ t('scan.stats_help') }}</p>
+  {% if run.warnings and 'llm_fallback' in run.warnings %}
+  <p class="warning-box">{{ t('scan.llm_fallback') }}</p>
   {% endif %}
 </section>
-
 <section class="panel">
   <h2>{{ t('scan.profile_stats') }}</h2>
-  {% if run.profiles %}
   <div class="table-wrap">
     <table>
       <thead>
         <tr>
           <th>{{ t('profiles.name') }}</th>
           <th>{{ t('common.status') }}</th>
-          <th>{{ t('scan.query_source') }}</th>
           <th class="num">{{ t('scan.stat.total') }}</th>
           <th class="num">{{ t('scan.stat.shortlisted') }}</th>
           <th class="num">{{ t('scan.stat.excluded') }}</th>
           <th class="num">{{ t('scan.stat.duplicates') }}</th>
-          <th>{{ t('scan.warnings') }}</th>
           <th>{{ t('common.actions') }}</th>
         </tr>
       </thead>
@@ -55,30 +38,60 @@
         {% for p in run.profiles %}
         <tr>
           <td>{{ p.profile_name }}</td>
-          <td><span class="tag">{{ t('scan.status.' ~ p.status) if ('scan.status.' ~ p.status) else p.status }}</span></td>
-          <td>{{ t('scan.query_source.' ~ p.query_source) }}</td>
+          <td><span class="tag">{{ t('scan.status.' ~ p.status) }}</span></td>
           <td class="num">{{ p.stats.get('total', 0) }}</td>
           <td class="num">{{ p.stats.get('shortlisted', 0) }}</td>
           <td class="num">{{ p.stats.get('excluded', 0) }}</td>
           <td class="num">{{ p.stats.get('duplicates', 0) }}</td>
-          <td>{% set ns = namespace(items=[]) %}{% for w in p.warnings %}{% set wi = warning_info(w) %}{% set _ = ns.items.append(t(wi.key) if wi.key else wi.raw) %}{% endfor %}{{ ns.items | join('; ') or t('common.none') }}</td>
           <td><a class="btn btn-secondary btn-small" href="/profiles/{{ p.profile_id }}/inbox">{{ t('review.open_inbox') }}</a></td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  {% else %}
-  <p class="muted">{{ t('scan.empty') }}</p>
-  {% endif %}
-  <p class="muted small-note">{{ t('scan.stats_help') }}</p>
-  {% if run.warnings and 'llm_fallback' in run.warnings %}
-  <p class="warning-box">{{ t('scan.llm_fallback') }}</p>
-  {% endif %}
 </section>
-
-<section class="panel">
-  <h2>{{ t('scan.fetches') }}</h2>
+{% else %}
+<section class="panel"><p class="muted">{{ t('scan.empty') }}</p></section>
+{% endif %}
+<details class="panel details-panel">
+  <summary>{{ t('scan.details_technical') }}</summary>
+  <p class="mono">{{ run.id }}</p>
+  <dl class="form-grid">
+    <div class="field"><dt class="label">{{ t('scan.status') }}</dt><dd><span class="tag">{{ t('scan.status.' ~ run.status) }}</span></dd></div>
+    <div class="field"><dt class="label">{{ t('scan.trigger') }}</dt><dd>{{ t('scan.trigger.' ~ run.trigger) }}</dd></div>
+    <div class="field"><dt class="label">{{ t('scan.started') }}</dt><dd><time datetime="{{ run.started_at }}" data-intl-datetime="medium">{{ run.started_at }}</time></dd></div>
+    <div class="field"><dt class="label">{{ t('scan.finished') }}</dt><dd>{% if run.finished_at %}<time datetime="{{ run.finished_at }}" data-intl-datetime="medium">{{ run.finished_at }}</time>{% else %}{{ t('common.unknown') }}{% endif %}</dd></div>
+  </dl>
+  {% if run.warnings %}
+  <h3>{{ t('scan.warnings') }}</h3>
+  <ul>{% for warning in run.warnings %}{% set winfo = warning_info(warning) %}<li>{% if winfo.key %}{{ t(winfo.key) }}{% else %}{{ winfo.raw }}{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if run.error_code %}
+  <p class="warning-box">{{ t('scan.error') }}: {% set ecode = error_code_info(run.error_code) %}{% if ecode.key %}{{ t(ecode.key) }} <code class="flag-code">{{ ecode.raw }}</code>{% else %}<span class="mono">{{ ecode.raw }}</span>{% endif %}</p>
+  {% endif %}
+  {% if run.profiles %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t('profiles.name') }}</th>
+          <th>{{ t('scan.query_source') }}</th>
+          <th>{{ t('scan.warnings') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in run.profiles %}
+        <tr>
+          <td>{{ p.profile_name }}</td>
+          <td>{{ t('scan.query_source.' ~ p.query_source) }}</td>
+          <td>{% set ns = namespace(items=[]) %}{% for w in p.warnings %}{% set wi = warning_info(w) %}{% set _ = ns.items.append(t(wi.key) if wi.key else wi.raw) %}{% endfor %}{{ ns.items | join('; ') or t('common.none') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  <h3>{{ t('scan.fetches') }}</h3>
   {% if run.fetches %}
   <div class="table-wrap">
     <table>
@@ -115,5 +128,5 @@
   {% else %}
   <p class="muted">{{ t('common.none') }}</p>
   {% endif %}
-</section>
+</details>
 {% endblock %}

@@ -32,6 +32,10 @@
         {% endif %}
         <a href="/account" {% if current_path == '/account' %}aria-current="page"{% endif %}>{{ t('nav.account') }}</a>
       </nav>
+      <nav class="locale-switch" aria-label="{{ t('nav.language') }}">
+        <a href="/locale/en?next={{ current_path }}" {% if locale == 'en' %}aria-current="true"{% endif %}>EN</a>
+        <a href="/locale/id?next={{ current_path }}" {% if locale == 'id' %}aria-current="true"{% endif %}>ID</a>
+      </nav>
       <div class="account-menu">
         <span class="muted">{{ account.display_name }} ({{ t('auth.role.' ~ account.role) }})</span>
         <form class="inline-form" action="/logout" method="post">
@@ -39,6 +43,11 @@
           <button type="submit" class="btn-secondary btn-small">{{ t('nav.logout') }}</button>
         </form>
       </div>
+      {% else %}
+      <nav class="locale-switch" aria-label="{{ t('nav.language') }}">
+        <a href="/locale/en?next={{ current_path }}" {% if locale == 'en' %}aria-current="true"{% endif %}>EN</a>
+        <a href="/locale/id?next={{ current_path }}" {% if locale == 'id' %}aria-current="true"{% endif %}>ID</a>
+      </nav>
       {% endif %}
     </div>
   </header>

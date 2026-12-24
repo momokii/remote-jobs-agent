@@ -36,7 +36,6 @@
     <div class="page-header">
       <div>
         <h2><a href="/profiles/{{ lane.profile.id }}/inbox">{{ lane.profile.name }}</a></h2>
-        <p>{{ lane.profile.criteria.titles_any | join(', ') or t('common.none') }}</p>
       </div>
       {% if lane.unread > 0 %}<span class="tag tag-warning">{{ lane.unread }} {{ t('review.unread') }}</span>{% endif %}
     </div>

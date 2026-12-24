@@ -13,11 +13,14 @@
       <label for="name">{{ t('profiles.name') }}</label>
       <input id="name" name="name" type="text" required maxlength="80" value="{{ form.name or '' }}" {% if errors and focus_field != 'criteria_json' %}data-focus-error aria-invalid="true"{% endif %}>
     </div>
-    <div class="field">
-      <label for="criteria_json">{{ t('profiles.import_criteria') }} ({{ t('common.optional') }})</label>
-      <textarea id="criteria_json" name="criteria_json" rows="6" spellcheck="false" {% if errors and focus_field == 'criteria_json' %}data-focus-error aria-invalid="true"{% endif %}>{{ form.criteria_json or '' }}</textarea>
-      <span class="help">{{ t('profiles.criteria_json_help') }}</span>
-    </div>
+    <details class="details-panel"{% if errors and focus_field == 'criteria_json' %} open{% endif %}>
+      <summary>{{ t('profiles.import_criteria') }} ({{ t('common.optional') }})</summary>
+      <div class="field">
+        <label for="criteria_json">{{ t('profiles.import_criteria') }}</label>
+        <textarea id="criteria_json" name="criteria_json" rows="6" spellcheck="false" {% if errors and focus_field == 'criteria_json' %}data-focus-error aria-invalid="true"{% endif %}>{{ form.criteria_json or '' }}</textarea>
+        <span class="help">{{ t('profiles.criteria_json_help') }}</span>
+      </div>
+    </details>
     <div class="checkbox-field">
       <input id="consent" name="consent" type="checkbox" value="1" required>
       <label for="consent">{{ t('auth.form.consent') }}</label>

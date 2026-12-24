@@ -275,6 +275,26 @@ _CRITERIA_FIELDS = (
 )
 
 
+def _localize_criteria_errors(errors: list[str]) -> list[str]:
+    localized: list[str] = []
+    for error in errors:
+        if "countries" in error:
+            localized.append("criteria.error.country")
+        elif "seniority" in error:
+            localized.append("criteria.error.seniority")
+        elif "employment_type" in error:
+            localized.append("criteria.error.employment_type")
+        elif "salary_currency" in error:
+            localized.append("criteria.error.currency")
+        elif "regions" in error:
+            localized.append("criteria.error.region")
+        elif "max_age_days" in error:
+            localized.append("criteria.error.max_age")
+        else:
+            localized.append(error)
+    return localized
+
+
 def _focus_field_for(section: str, messages: list[str]) -> str:
     text = " ".join(messages).lower()
     if section == "identity":
@@ -416,7 +436,7 @@ def profile_create(
             "profiles/new.html",
             {
                 "form": {"name": name, "criteria_json": criteria_json},
-                "errors": exc.errors,
+                "errors": _localize_criteria_errors(exc.errors),
                 "focus_field": "criteria_json",
             },
             status_code=400,
@@ -520,7 +540,7 @@ async def profile_criteria_update(
             request,
             account,
             profile,
-            errors=exc.errors,
+            errors=_localize_criteria_errors(exc.errors),
             status_code=400,
             criteria_form=_criteria_form_preview(form),
             error_section="criteria",

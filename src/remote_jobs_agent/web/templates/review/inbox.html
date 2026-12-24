@@ -14,64 +14,70 @@
 {% include "partials/flow_rail.html" %}
 {% include "review/_profile_shelf.html" %}
 {% include "review/_scan_strip.html" %}
-<form method="get" action="/profiles/{{ profile.id }}/inbox" class="panel form-grid">
-  <div class="field">
-    <label for="filter_status">{{ t('review.filter.status') }}</label>
-    <select id="filter_status" name="status">
-      {% for value in status_values %}
-      <option value="{{ value }}" {% if query.status == value %}selected{% endif %}>{{ t('review.status.' ~ value) if value != 'all' else t('review.status.all') }}</option>
-      {% endfor %}
-    </select>
+<form method="get" action="/profiles/{{ profile.id }}/inbox" class="panel">
+  <div class="form-grid">
+    <div class="field">
+      <label for="filter_status">{{ t('review.filter.status') }}</label>
+      <select id="filter_status" name="status">
+        {% for value in status_values %}
+        <option value="{{ value }}" {% if query.status == value %}selected{% endif %}>{{ t('review.status.' ~ value) if value != 'all' else t('review.status.all') }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="filter_q">{{ t('review.filter.q') }}</label>
+      <input id="filter_q" name="q" type="search" maxlength="100" placeholder="{{ t('review.filter.q_placeholder') }}" value="{{ query.q }}">
+    </div>
+    <div class="field">
+      <label for="filter_sort">{{ t('review.filter.sort') }}</label>
+      <select id="filter_sort" name="sort">
+        {% for value in sort_fields %}
+        <option value="{{ value }}" {% if query.sort == value %}selected{% endif %}>{{ t('review.sort.' ~ value) }}</option>
+        {% endfor %}
+      </select>
+    </div>
   </div>
-  <div class="field">
-    <label for="filter_freshness">{{ t('review.filter.freshness') }}</label>
-    <select id="filter_freshness" name="freshness">
-      {% for value in freshness_values %}
-      <option value="{{ value }}" {% if query.freshness == value %}selected{% endif %}>{{ t('review.freshness.' ~ value) }}</option>
-      {% endfor %}
-    </select>
-  </div>
-  <div class="field">
-    <label for="filter_link">{{ t('review.filter.link_kind') }}</label>
-    <select id="filter_link" name="link_kind">
-      {% for value in link_kinds %}
-      <option value="{{ value }}" {% if query.link_kind == value %}selected{% endif %}>{{ t('review.link_kind.' ~ value) }}</option>
-      {% endfor %}
-    </select>
-  </div>
-  <div class="field">
-    <label for="filter_q">{{ t('review.filter.q') }}</label>
-    <input id="filter_q" name="q" type="search" maxlength="100" value="{{ query.q }}">
-  </div>
-  <div class="field">
-    <label for="filter_sort">{{ t('review.filter.sort') }}</label>
-    <select id="filter_sort" name="sort">
-      {% for value in sort_fields %}
-      <option value="{{ value }}" {% if query.sort == value %}selected{% endif %}>{{ t('review.sort.' ~ value) }}</option>
-      {% endfor %}
-    </select>
-  </div>
-  <div class="field">
-    <label for="filter_order">{{ t('review.filter.order') }}</label>
-    <select id="filter_order" name="order">
-      <option value="asc" {% if query.order == 'asc' %}selected{% endif %}>↑</option>
-      <option value="desc" {% if query.order == 'desc' %}selected{% endif %}>↓</option>
-    </select>
-  </div>
-  <div class="field">
-    <label for="filter_per_page">{{ t('review.filter.per_page') }}</label>
-    <select id="filter_per_page" name="per_page">
-      {% for value in [20, 25, 50, 100] %}
-      <option value="{{ value }}" {% if query.page_query.per_page == value %}selected{% endif %}>{{ value }}</option>
-      {% endfor %}
-    </select>
-  </div>
-  <div class="form-actions full">
+  <details class="details-panel filter-advanced"{% if query.freshness != 'all' or query.link_kind != 'all' or query.order != 'asc' or query.page_query.per_page != 25 %} open{% endif %}>
+    <summary>{{ t('review.filter.more') }}</summary>
+    <div class="form-grid">
+      <div class="field">
+        <label for="filter_freshness">{{ t('review.filter.freshness') }}</label>
+        <select id="filter_freshness" name="freshness">
+          {% for value in freshness_values %}
+          <option value="{{ value }}" {% if query.freshness == value %}selected{% endif %}>{{ t('review.freshness.' ~ value) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="filter_link">{{ t('review.filter.link_kind') }}</label>
+        <select id="filter_link" name="link_kind">
+          {% for value in link_kinds %}
+          <option value="{{ value }}" {% if query.link_kind == value %}selected{% endif %}>{{ t('review.link_kind.' ~ value) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="filter_order">{{ t('review.filter.order') }}</label>
+        <select id="filter_order" name="order">
+          <option value="asc" {% if query.order == 'asc' %}selected{% endif %}>{{ t('review.order.asc') }}</option>
+          <option value="desc" {% if query.order == 'desc' %}selected{% endif %}>{{ t('review.order.desc') }}</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="filter_per_page">{{ t('review.filter.per_page') }}</label>
+        <select id="filter_per_page" name="per_page">
+          {% for value in [20, 25, 50, 100] %}
+          <option value="{{ value }}" {% if query.page_query.per_page == value %}selected{% endif %}>{{ value }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </details>
+  <div class="form-actions">
     <button type="submit">{{ t('review.filter.apply') }}</button>
     <a class="btn btn-secondary" href="/profiles/{{ profile.id }}/inbox">{{ t('review.filter.clear') }}</a>
   </div>
 </form>
-{% include "partials/flag_legend.html" %}
 {% if not latest_run %}
 <div class="empty-state">
   <h2>{{ t('scan.empty') }}</h2>
@@ -115,11 +121,14 @@
           <div class="match-meta">
             <span>{{ item.job.company }}</span>
             <span>{{ item.job.location or t('common.unknown') }}</span>
-            <span>{% if item.job.age_days is not none %}{{ item.job.age_days }}d{% else %}{{ t('common.unknown') }}{% endif %}</span>
+            <span>{% if item.job.age_days is not none %}{{ t('review.age_days', days=item.job.age_days) }}{% else %}{{ t('review.age_unknown') }}{% endif %}</span>
             <span class="tag">{{ t('review.status.' ~ item.status) }}</span>
             {% if item.unread %}<span class="tag tag-warning">{{ t('review.unread') }}</span>{% endif %}
             {% for flag in item.flags %}{% set info = flag_info(flag) %}<span class="tag tag-warning" title="{{ t(info.help_key) }}" data-flag="{{ flag }}">{{ t(info.label_key) }}</span>{% endfor %}
           </div>
+          {% if item.matched_titles or item.matched_skills %}
+          <div class="match-why muted">{{ t('review.why_matched') }}: {{ (item.matched_titles or item.matched_skills) | join(', ') }}</div>
+          {% endif %}
         </div>
         <div class="cluster">
           <a class="btn btn-secondary btn-small" href="{{ update_query(request, path='/profiles/' ~ profile.id ~ '/jobs/' ~ item.job.id, drop=('job',)) }}">{{ t('common.open') }}</a>
@@ -149,5 +158,6 @@
   </aside>
   {% endif %}
 </div>
+{% include "partials/flag_legend.html" %}
 {% endif %}
 {% endblock %}

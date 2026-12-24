@@ -4,7 +4,7 @@
 <div class="page-header">
   <div>
     <h1>{{ t('review.draft.title') }}</h1>
-    <p><a href="/profiles/{{ profile.id }}/inbox{% if item %}?job={{ item.job.id }}{% endif %}">{{ profile.name }}</a></p>
+    <p><a href="/profiles/{{ profile.id }}/inbox{% if item %}?job={{ item.job.id }}{% endif %}">{{ profile.name }}</a>{% if item %} · {{ item.job.title }} — {{ item.job.company }}{% endif %}</p>
   </div>
   <a class="btn btn-secondary" href="/profiles/{{ profile.id }}/drafts/{{ draft.draft_id }}/download">{{ t('review.action.download') }}</a>
 </div>
@@ -14,11 +14,21 @@
   {% if draft.generated_by == 'llm' %}<p>{{ t('review.draft.ai_banner') }}</p>{% endif %}
   {% if draft.warning %}<p>{{ t(draft.warning) }}</p>{% endif %}
 </section>
+<section class="panel next-steps">
+  <h4>{{ t('review.evidence.next_title') }}</h4>
+  <ol class="empty-steps">
+    <li>{{ t('review.evidence.next_step_1') }}</li>
+    <li>{{ t('review.draft.next_step') }}</li>
+    <li>{{ t('review.evidence.next_step_3') }}</li>
+  </ol>
+  <p class="muted small-note">{{ t('review.draft.apply_guide') }}</p>
+</section>
 {% if draft.missing_inputs %}
 <section class="panel">
   <h2>{{ t('review.draft.missing') }}</h2>
   <ul>{% for field in draft.missing_inputs %}{% set key = missing_field_key(field) %}<li>{{ t(key) if key else field }}</li>{% endfor %}</ul>
+  <a class="btn btn-secondary btn-small" href="/profiles/{{ profile.id }}#identity">{{ t('review.draft.fill_missing') }}</a>
 </section>
 {% endif %}
-<pre class="draft-content">{{ draft.content_markdown }}</pre>
+<section class="draft-content">{{ render_markdown(draft.content_markdown) }}</section>
 {% endblock %}

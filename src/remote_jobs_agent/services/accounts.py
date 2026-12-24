@@ -132,12 +132,14 @@ class AccountService:
         display_name: str,
         password: str,
         consent_accepted: bool = False,
+        locale: str = "en",
         now: datetime | None = None,
     ) -> Account:
         if not consent_accepted:
             raise ValidationError("consent is required")
         clean_email = validate_email(email)
         clean_name = validate_display_name(display_name)
+        clean_locale = validate_locale(locale)
         passwords.validate_password_policy(password)
         password_hash = passwords.hash_password(password)
         current = now or utc_now()
@@ -150,12 +152,13 @@ class AccountService:
             conn.execute(
                 "INSERT INTO accounts(id, email, display_name, password_hash, role, locale, "
                 "terms_consent_version, terms_consent_at, disabled_at, created_at, updated_at) "
-                "VALUES (?, ?, ?, ?, 'owner', 'en', ?, ?, NULL, ?, ?)",
+                "VALUES (?, ?, ?, ?, 'owner', ?, ?, ?, NULL, ?, ?)",
                 (
                     account_id,
                     clean_email,
                     clean_name,
                     password_hash,
+                    clean_locale,
                     CONSENT_VERSION,
                     timestamp,
                     timestamp,
@@ -323,11 +326,13 @@ class AccountService:
         display_name: str,
         password: str,
         consent_accepted: bool = False,
+        locale: str = "en",
         now: datetime | None = None,
     ) -> Account:
         if not consent_accepted:
             raise ValidationError("consent is required")
         clean_name = validate_display_name(display_name)
+        clean_locale = validate_locale(locale)
         passwords.validate_password_policy(password)
         password_hash = passwords.hash_password(password)
         current = now or utc_now()
@@ -349,13 +354,14 @@ class AccountService:
             conn.execute(
                 "INSERT INTO accounts(id, email, display_name, password_hash, role, locale, "
                 "terms_consent_version, terms_consent_at, disabled_at, created_at, updated_at) "
-                "VALUES (?, ?, ?, ?, ?, 'en', ?, ?, NULL, ?, ?)",
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)",
                 (
                     account_id,
                     row["email"],
                     clean_name,
                     password_hash,
                     row["role"],
+                    clean_locale,
                     CONSENT_VERSION,
                     timestamp,
                     timestamp,

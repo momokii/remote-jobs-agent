@@ -18,6 +18,7 @@ from remote_jobs_agent.web.presentation import (
     missing_field_key,
     present_flags,
     provenance_label,
+    render_markdown,
     tracker_event_info,
     warning_info,
 )
@@ -115,6 +116,7 @@ def render_template(
         "missing_field_key": missing_field_key,
         "present_flags": present_flags,
         "provenance_label": provenance_label,
+        "render_markdown": render_markdown,
         "tracker_event_info": tracker_event_info,
         "warning_info": warning_info,
         "account": account,

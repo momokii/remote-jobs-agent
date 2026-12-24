@@ -1,5 +1,10 @@
 # Readiness — pipeline agent untuk cari & lamar remote jobs atas nama user (2026-12-19)
 
+> **Historical snapshot (2026-12-19).** This file records research/planning/audit evidence
+> as of that date/commit, not a current contract. Current guides: [docs index](../README.md),
+> [architecture](../architecture.md), [user-flow](../user-flow.md); counts/labels may have
+> changed since this snapshot.
+
 **Pertanyaan:** Berdasarkan hal-hal yang sudah dibuat/diriset, apakah semuanya sudah ready dan siap digunakan, atau masih ada yang perlu diperhatikan?
 **Snapshot live:** 2026-12-19, 11:26 UTC (retry IPv4 setelah timeout Cloudflare/GitHub pada percobaan sebelumnya).
 **Ruang lingkup:** kesiapan sumber data dan pipeline agent untuk mencari lowongan remote sesuai kriteria user lalu membantu **mendaftar/melamar atas nama user**.

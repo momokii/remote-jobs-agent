@@ -1,10 +1,11 @@
-# User Flow — remote-jobs-agent (local dry-run workbench)
+# User Flow — remote-jobs-agent (local-first review workbench)
 
 Dokumen ini menjelaskan alur end-to-end aplikasi dari first-run sampai aksi
-manual, arti setiap badge/flag, dan batas keamanannya. Source of truth untuk
-detail teknis tetap `spec/SPEC-*.md`; ringkasan desain ada di
-`docs/plans/ui-flow-clarity-design-2026-12-20.md`; temuan riset di
-`docs/research/ui-flow-clarity-2026-12-20.md`.
+manual, arti setiap status/flag, batas keamanan, serta validasi dan tampilan
+ramah pengguna. Source of truth untuk detail teknis tetap kode + `spec/SPEC-*.md`
+(termasuk delta `spec/SPEC-ui-polish.md` dan `spec/SPEC-followup-hardening.md`);
+ringkasan desain historis ada di `docs/plans/ui-flow-clarity-design-2026-12-20.md`.
+Indeks dokumentasi lengkap: `docs/README.md`.
 
 > **Aturan utama:** aplikasi ini **tidak pernah mengirim lamaran**, tidak
 > membuat akun ATS, tidak mengisi form eksternal, dan tidak melewati
@@ -14,7 +15,7 @@ detail teknis tetap `spec/SPEC-*.md`; ringkasan desain ada di
 
 ```text
 [1 Set job preferences] → [2 Find jobs] → [3 Review matches] → [4 Check & prepare] → [5 My applications]
-   /profiles/new       Scan Now          Inbox + evidence       Evidence + draft       Tracker
+   /profiles/new       Find jobs         Inbox + evidence       Evidence + draft       Tracker
 ```
 
 | 1 | Atur preferensi kerja / Set job preferences | Beri tahu posisi yang Anda cari dan lokasi kerja yang memungkinkan. Bisa diubah kapan saja. |
@@ -43,23 +44,35 @@ preview, scan run detail, dan tracker. Langkah aktif ditandai
 
 ### 1) Set job preferences (`/profiles/new` → `/profiles/{id}`, Dossier)
 - Isi nama profil dan opsional import criteria JSON v1/v2.
-- Di **Profile**: identitas & application data (terenkripsi), criteria
-  yang dikelompokkan menjadi **What to look for / Where & freshness / Pay &
-  type / Exclusions & shortlist** (titles/skills/seniority/remote/max age/
-  salary/employment/exclusions), resume (PDF/DOCX/TXT ≤ 5 MB, terenkripsi),
-  **AI assistance** (opt-in; butuh `enabled` + `allow_profile_data` untuk
-  draft AI; label budget diterjemahkan), schedule & delivery.
+- Di **Profile**: identitas & application data (terenkripsi), preferensi kerja
+  yang dikelompokkan menjadi **What you want / Where & job age / Pay & type
+  (optional) / More preferences (optional) / Advanced filters (optional)**
+  (titles/skills/seniority/remote/max age/salary/employment/exclusions), resume
+  (PDF/DOCX/TXT ≤ 5 MB, terenkripsi), **AI help (optional)** (butuh `enabled` +
+  `allow_profile_data` untuk draft AI; budget label diterjemahkan), jadwal
+  pencarian, dan preferensi delivery.
 - Kriteria menentukan filter lokal: title/skill/seniority/location/age/
-  salary/employment/company/keyword; pipeline tetap otoritatif. Seniority dan
-  employment type dipilih lewat checkbox (bukan teks bebas); error preferensi
-  menampilkan ringkasan bertaut ke field + pesan di bawah field terkait.
+  salary/employment/company/keyword; pipeline tetap otoritatif. Negara wajib
+  kode ISO 3166-1 alpha-2 valid (datalist saran umum) dan mata uang wajib kode
+  ISO 4217 valid (dropdown umum + nilai kustom). Seniority (8), employment type
+  (6), wilayah (10), dan sumber dikecualikan (5) dipilih lewat checkbox; error
+  preferensi menampilkan ringkasan bertaut ke field + pesan di bawah field
+  terkait, membuka `<details>` yang relevan, dan mempertahankan nilai.
+- Ringkasan **"Your preferences at a glance"** di atas form preferensi
+  menampilkan nilai tersimpan (posisi, skill, level, negara, wilayah, umur,
+  gaji, tipe kerja, sumber dikecualikan, jadwal) dengan tautan **Change** yang
+  membuka bagian tertutup dan memfokuskan targetnya.
+- Hapus profil permanen membutuhkan ketikan persis `DELETE` dan diperiksa di
+  server; salah ketik menampilkan error kolom tertaut tanpa menghapus data.
 
-### 2) Find jobs (`Scan Now` di Dossier/Inbox/Dashboard)
+### 2) Find jobs (tombol `Find jobs` di Dossier/Inbox/Dashboard; `Scan all` di Dashboard)
 - Sumber V1: freehire public JSON API (`/api/v1/jobs/search`, hanya
   `work_mode=remote`, `source_type=ats`) dan zeroghostjobs `jobs.json`.
-- Satu scan membuat `scan_run` + `scan_run_profiles`: fetch source (rate limit,
-  cache, allowlist/SSRF guard) → pipeline filter/dedupe/rank → match per
-  profil → digest in-app → opsional explain dengan LLM (jika aktif).
+- Satu scan membuat `scan_run` + `scan_run_profiles`: fetch source bersama
+  (allowlist/SSRF guard, rate limit, cache, budget request per run) → pipeline
+  filter/dedupe/rank per profil → match per profil → digest in-app → opsional
+  explain dengan LLM (jika aktif). Tombol menampilkan status sibuk dan live
+  region `aria-live`; hasil scan tampil di halaman run detail (`/runs/{id}`).
 - Scan run detail menampilkan stats: **total** (diambil), **shortlisted**
   (lolos filter dan masuk limit), **excluded** (difilter kriteria/ranking),
   **duplicates** (perusahaan/judul/lokasi sama). Warning source/caveat
@@ -67,24 +80,25 @@ preview, scan run detail, dan tracker. Langkah aktif ditandai
 
 ### 3) Review matches (`/profiles/{id}/inbox`)
 - Flow rail menunjukkan langkah aktif **Review matches**.
-- Filter bar: status, freshness, link kind, cari judul/company, sort,
-  per_page; semua URL-synced.
-- Setiap row menampilkan judul, company, lokasi, umur, status, dan badge ramah
-  (friendly label). Badge tidak pernah menggantikan raw code: legend
-  **"What the badges mean (N)"** di halaman menjelaskan flag yang muncul di
-  halaman tersebut, lengkap dengan kode aslinya.
+- Filter default: Search (judul/company), Status, Sort. Filter lanjutan
+  dilipat di **More filters**: freshness, link kind, ascending/descending
+  order, dan per_page (20/25/50/100, default 25). Semua URL-synced dan
+  dipertahankan saat membuka evidence, menyimpan status, dan pagination.
+- Setiap row menampilkan judul, company, lokasi, umur, status, serta label flag
+  ramah. Legend badge (dilipat default) menjelaskan flag yang muncul di halaman
+  tersebut lengkap dengan kode asli; technical details menyimpan kode mentah.
 - Banner scan strip menampilkan status run, waktu, next run, ringkasan stats,
   warning, dan link ke run detail.
 - **Pilih match** untuk membuka Evidence Sheet (deep-link `?job=...`). Di layar
-  kecil, panel evidence tampil sebelum pagination (di bawah daftar lowongan),
-  dan perubahan urutan/fokus tetap membawa pengguna ke heading yang tepat. Panel
-  evidence kosong memberi orientasi 3 langkah dan tombol "Open the first
+  kecil, panel evidence tampil sebelum pagination dan memiliki tombol
+  **"Back to results"** yang menjaga filter/halaman lalu menuju `#matches-list`.
+  Panel evidence kosong memberi orientasi 3 langkah dan tombol "Open the first
   match". Setelah match dipilih, fokus keyboard berpindah ke heading Evidence;
   detail teknis (source_id, URL, skills, matched fields, LLM, provenance)
   dilipat di **"Technical details & provenance"**, dan status aktif dijelaskan
   di **"What does this status mean?"**.
 - **Unread** ditandai di row sampai match dibuka; jika tidak ada hasil, UI
-  membedakan **"No matches in this scan"** (tawarkan ubah kriteria/scan lagi)
+  membedakan **"No matches in this scan"** (tawarkan ubah preferensi/scan lagi)
   dari **"No jobs match these filters"** (tawarkan Clear).
 
 ### 4) Check & prepare (Evidence / Job Detail / Draft Preview)
@@ -98,22 +112,26 @@ preview, scan run detail, dan tracker. Langkah aktif ditandai
     (butuh paket berbayar).
   - `direct_ats` → link ATS/employer langsung; tetap verifikasi.
   - `link_unknown` / link tidak aman → tanpa link aktif + peringatan.
-- Aksi status: Save, Skip, Needs my input, Ready for manual action; **tidak ada
-  tombol submit/apply**. `user_reported_applied` hanya mencatat bahwa user
-  sudah melamar sendiri dan butuh konfirmasi checkbox.
+- Aksi status: **Save**, **Skip**, **I need to add info** (`needs_user_input`),
+  **Ready to apply** (`ready_for_manual_action`), dan **I applied — record it**
+  (`user_reported_applied`, butuh checkbox konfirmasi eksplisit). **Tidak ada
+  tombol submit/apply**; tombol "Open job page" membuka situs perusahaan di tab
+  baru (atau menampilkan peringatan bila link belum terverifikasi).
 - **Generate Draft lamaran** (deterministik) atau **Generate Draft with AI**
   (hanya jika consent AI aktif). Draft selalu banner "DRAFT FOR USER REVIEW
   ONLY — NOT SUBMITTED", berisi missing inputs; AI section diberi label
-  "AI-generated suggestions — review required". Download Markdown tersedia.
-- AI yang gagal/tidak tersedia fallback ke draft deterministik dengan
-  peringatan.
+  "AI-generated suggestions — review required". Preview menampilkan Markdown
+  aman sebagai HTML (tanpa HTML mentah), download `.md` tersedia, dan field yang
+  kosong ditampilkan sebagai missing input dengan panduan.
+- AI yang gagal/tidak tersedia/over budget fallback ke draft deterministik
+  dengan peringatan.
 
 ### 5) My applications (`/profiles/{id}/tracker`)
-- Tracker berisi event append-only (status change, draft preview, dll.) dan
-  guide **"What the statuses mean"** yang menegaskan aplikasi tidak pernah
-  mengirim lamaran.
+- Tracker berisi event append-only (status change, draft preview, dll.) dengan
+  link ke job, label status ramah, dan guide **"What does this status mean?"**
+  yang menegaskan aplikasi tidak pernah mengirim lamaran.
 - User melamar manual di luar aplikasi (jika memilih), lalu mencatat hasilnya
-  di sini. Tidak ada upload ke ATS.
+  di sini. Tidak ada upload ke ATS dan tidak ada status "submitted by app".
 
 ### Delivery & privacy (opsional)
 - In-app digest dibuat untuk scan sukses/partial; email/webhook hanya untuk
@@ -121,10 +139,19 @@ preview, scan run detail, dan tracker. Langkah aktif ditandai
 - **Delivery clarity:** `/settings/delivery`, digests, dan Dossier menjelaskan
   bahwa digest in-app selalu lokal; email/webhook opsional hanya untuk scan
   terjadwal dan tidak pernah dikirim ke employer.
-- **Data & Privacy** (`/settings/data-privacy`): inventory data apa yang
-  disimpan, consent, retention, export ZIP (perlu password ulang; mengecualikan
-  password hash, token/session, secret/vault key, cache, log, akun lain), dan
-  delete profile/account (cascade; last-owner dilindungi).
+- **Data & Privacy** (`/settings/data-privacy`): inventory data (kategori,
+  penyimpanan, tujuan, retensi; log tercatat sebagai `journald (systemd) /
+  stderr`), consent status/riwayat/withdraw, retention dalam batas aman
+  (default: cache lowongan 30h, cache AI 7h, digest 30h, outbox 30h, pemakaian
+  AI 90h, log keamanan 90h), export ZIP (perlu password ulang; ≤100 MiB;
+  mengecualikan password hash, token/session, invite, throttle, security event,
+  kunci/secret vault, cache, lock scheduler, config channel, dan akun lain), dan
+  delete profile/account (cascade; last-owner dilindungi; hapus profil butuh
+  ketik `DELETE`).
+- **Halaman error** (400/401/403/404/405/409/422/429/500) hanya menampilkan
+  detail yang dikenal di katalog i18n; teks exception mentah yang tidak dikenal
+  tidak pernah ditampilkan di HTML/JSON. Bahasa mengikuti akun/cookie/
+  Accept-Language.
 
 ## 2. Arti status
 
@@ -200,9 +227,11 @@ redirect, bukan link employer langsung.
 
 - Model terkunci `deepseek-v4.1-flash`; base URL terverifikasi
   `https://opencode.ai/inference/go/openai/v1`; API key dari environment service
-  (`OPENCODE_GO_API_KEY`, file `600` di luar git; belum ada UI vault; tidak
-  pernah ditulis ke git/log/export). Status configured/not-configured dan
-  pemakaian per profil tampil di Dossier.
+  (`OPENCODE_GO_API_KEY`, file `600` di luar git) atau lookup secret vault
+  internal (`llm.opencode_go_api_key`; belum ada UI pengisian); tidak pernah
+  ditulis ke git/log/export. Provider mengirim header `x-opencode-session` dan
+  menolak URL non-HTTPS kecuali flag dev loopback eksplisit. Status
+  configured/not-configured dan pemakaian per profil tampil di Dossier.
 - Role: structured query planner (allowlist filter), penjelasan match
   (advisory; tidak mengubah flags/eligibility), saran draft (review-only;
   topik sensitif/legal hanya di `missing_inputs`).
@@ -275,6 +304,8 @@ redirect, bukan link employer langsung.
 | `/setup` redirect ke `/login` | Owner sudah ada; login sebagai owner. |
 | Inbox kosong setelah scan | Cek Scan Run detail: status fetch, warning, `total`/`excluded`; longgarkan criteria atau cek sumber. |
 | Badge `age_weak` muncul di banyak job | Job Greenhouse; verifikasi tanggal posting asli di ATS, jangan andalkan angka umur. |
-| Draft AI tidak muncul | Pastikan API key/base URL, AI enabled, `allow_profile_data`, dan budget; cek warning `AI unavailable — deterministic draft shown` / fallback. |
+| Draft AI tidak muncul | Pastikan API key/base URL, AI enabled, `allow_profile_data`, dan budget; cek warning fallback deterministik. |
+| Error negara/mata uang saat simpan preferensi | Gunakan kode ISO 3166-1 alpha-2 (mis. ID, SG) / ISO 4217 (mis. USD, IDR) yang valid; lihat pesan kolom dan tautan ringkasan. |
+| Hapus profil ditolak | Ketik persis `DELETE` (huruf besar, tanpa spasi tambahan); profil tidak terhapus saat mismatch. |
 | Apply link hanya freehire redirect | Expected untuk freehire publik; URL employer asli butuh paid plan. |
 | Ingin melihat semua flag | Buka legend "What the badges mean" atau bagian 3 dokumen ini. |

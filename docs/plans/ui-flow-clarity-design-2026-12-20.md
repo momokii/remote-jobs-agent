@@ -1,5 +1,10 @@
 # Design Plan: UI Flow Clarity (Dispatch Desk) — 2026-12-20
 
+> **Historical snapshot (2026-12-20).** This file records research/planning/audit evidence
+> as of that date/commit, not a current contract. Current guides: [docs index](../README.md),
+> [architecture](../architecture.md), [user-flow](../user-flow.md); counts/labels may have
+> changed since this snapshot.
+
 Companion to `spec/SPEC-ui-flow-clarity.md` and
 `docs/research/ui-flow-clarity-2026-12-20.md`. Follows the `frontend-design`
 process: plan tokens/type/layout/principles, review against the brief, then

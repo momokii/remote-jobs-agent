@@ -1,5 +1,10 @@
 # Remaining gaps after UI-flow clarity & Waypoint brand — research (snapshot 2026-12-21)
 
+> **Historical snapshot (2026-12-21).** This file records research/planning/audit evidence
+> as of that date/commit, not a current contract. Current guides: [docs index](../README.md),
+> [architecture](../architecture.md), [user-flow](../user-flow.md); counts/labels may have
+> changed since this snapshot.
+
 **Question:** After the latest UI-flow clarity delta and the Waypoint logo/brand work, what is still missing, and what is optional/deferred, in the local-first `remote-jobs-agent` web app?
 
 **Snapshot:** Repo `remote-jobs-agent` at HEAD `b5a4935` (2026-12-21T22:56:28+07:00). The recent history is `00159be` (flow rail + flag explanations), `40b437f` (Waypoint logo/favicons), `cce3714` (brand docs), `c8126f2` (favicon semantics + logo accessibility), `b5a4935` (logo research + brand notes). Working tree was clean at research time; I changed no code, committed nothing, and wrote only this note. **All `file:line` citations below are against HEAD `b5a4935`.**

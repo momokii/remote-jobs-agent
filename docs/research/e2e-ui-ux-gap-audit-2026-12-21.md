@@ -1,5 +1,10 @@
 # End-to-end web app flow, UI/UX, and docs/ops readiness audit — remote-jobs-agent (snapshot 2026-12-21)
 
+> **Historical snapshot (2026-12-21).** This file records research/planning/audit evidence
+> as of that date/commit, not a current contract. Current guides: [docs index](../README.md),
+> [architecture](../architecture.md), [user-flow](../user-flow.md); counts/labels may have
+> changed since this snapshot.
+
 **Question:** After `docs/research/remaining-gaps-2026-12-21.md`, is the local web app end-to-end flow usable ("siap pakai"), which prior gaps still remain, and what NEW flow/UX/accessibility/docs/ops gaps are left?
 
 **Snapshot:** Research started at HEAD `009d8c6` (the remaining-gaps note commit). While this audit was running, two concurrent commits landed in the same checkout at `2026-12-21T23:27:08+07:00`: `e11415b` ("feat: close UI and UX clarity gaps across the review flow") and `cd141ce` ("docs: add operations runbook and document UI follow-ups"). **All findings and `file:line` citations below are re-pinned to `cd141ce`** (HEAD observed at `2026-12-21T23:30:24+07:00`; working tree clean). I changed no code, committed nothing, wrote only this note, and did not read secret env file contents. If HEAD moves again, re-check line numbers before acting. Paths below are repo-relative.

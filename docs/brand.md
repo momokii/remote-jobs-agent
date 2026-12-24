@@ -4,8 +4,8 @@
 
 The mark is a **routed waypoint**: a cream route starts at the lower-left,
 bends upward through the desk flow, and ends at an ochre waypoint with a paper
-core. It is a literal picture of the product's five-step review route (profile →
-scan → triage → verify & draft → track) and its promise: the app shows the
+core. It is a literal picture of the product's five-step review route (set job preferences →
+find jobs → review matches → check & prepare → my applications) and its promise: the app shows the
 path and stops at a human decision. There is no robot, briefcase, rocket, or
 generic gradient — the brand is a quiet dispatcher's stamp, not a SaaS badge.
 
@@ -13,6 +13,8 @@ generic gradient — the brand is a quiet dispatcher's stamp, not a SaaS badge.
 - **Route:** mist `#EDF2F0`, 6/64 stroke, rounded caps/joins.
 - **Waypoint:** ochre `#A76B2B` with surface `#FBFDFC` core.
 - All colors come from `web/static/css/tokens.css`; the mark adds no new color.
+- The mark is decorative in the header (`alt=""`) because the adjacent
+  `remote-jobs-agent` wordmark labels the link.
 
 Contrast (computed from the token hex values): mist on ink **13.78:1**;
 ochre on ink **3.55:1** (meets WCAG 2.2 non-text contrast 3:1); surface cores
@@ -71,8 +73,11 @@ accessible name.
 
 ## Research & verification
 
-- Research note: `docs/research/logo-identity-2026-12-21.md` (browser icon
-  requirements, accessibility, tab legibility, acceptance criteria).
+- Research note: `docs/research/logo-identity-2026-12-21.md` (dated snapshot;
+  browser icon requirements, accessibility, tab legibility, acceptance criteria).
+- Current audits: `docs/audits/browser-ui-audit-2026-12-23.md` and
+  `docs/audits/ui-polish-audit-2026-12-24.md` (headless Chromium + axe, 0
+  violations; logo loads at 32×32).
 - Tests: `tests/web/test_foundation_auth.py::test_brand_logo_assets_favicon_and_header_lockup`
   (links, header lockup, valid SVG geometry/palette, PNG/ICO signatures and
   dimensions, static serving); template hygiene tests still require no inline

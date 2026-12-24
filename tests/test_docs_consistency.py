@@ -1,0 +1,72 @@
+"""Keep current documentation aligned with implemented code."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from urllib.parse import unquote
+
+from remote_jobs_agent.models import Flag
+
+REPO = Path(__file__).resolve().parents[1]
+CURRENT_DOCS = (
+    "README.md",
+    "docs/README.md",
+    "docs/CONTEXT.md",
+    "docs/architecture.md",
+    "docs/user-flow.md",
+    "docs/operations.md",
+    "docs/brand.md",
+    "docs/live-smoke.md",
+    "spec/capability-map.md",
+    "AGENTS.md",
+)
+ENV_VAR_RE = re.compile(
+    r"\b(?:RJA_[A-Z0-9_]+|OPENCODE_GO_[A-Z0-9_]+|REMOTE_JOBS_AGENT_[A-Z0-9_]+)\b"
+)
+LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+
+
+def _text(rel: str) -> str:
+    return (REPO / rel).read_text(encoding="utf-8")
+
+
+def test_readme_documents_every_config_env_var_and_flag() -> None:
+    readme = _text("README.md")
+    envs: set[str] = set()
+    for path in (REPO / "src" / "remote_jobs_agent").rglob("*.py"):
+        envs.update(ENV_VAR_RE.findall(path.read_text(encoding="utf-8")))
+    missing_envs = sorted(env for env in envs if env not in readme)
+    assert missing_envs == [], f"env vars missing from README: {missing_envs}"
+    missing_flags = [flag.value for flag in Flag if f"`{flag.value}`" not in readme]
+    assert missing_flags == [], f"flags missing from README: {missing_flags}"
+
+
+def test_readme_migration_count_matches_repository() -> None:
+    migrations = list((REPO / "src/remote_jobs_agent/storage/migrations").glob("*.sql"))
+    readme = _text("README.md")
+    assert f"{len(migrations)} ordered SQL migrations" in readme
+    assert "9 ordered migrations" not in readme.lower()
+    assert f"migrations/{len(migrations)}" in readme or "001" in readme
+
+
+def test_current_docs_do_not_mark_specs_proposed_and_links_resolve() -> None:
+    for rel in CURRENT_DOCS:
+        text = _text(rel)
+        for href in LINK_RE.findall(text):
+            if href.startswith(("http://", "https://", "mailto:", "#")):
+                continue
+            target = unquote(href.split("#", 1)[0])
+            if not target:
+                continue
+            resolved = ((REPO / rel).parent / target).resolve()
+            assert resolved.exists(), (rel, href)
+    for spec in (REPO / "spec").glob("SPEC-*.md"):
+        assert "Proposed — awaiting human review" not in spec.read_text(encoding="utf-8"), spec.name
+
+
+def test_historical_snapshots_are_marked() -> None:
+    for folder in ("docs/research", "docs/plans", "docs/audits"):
+        for path in (REPO / folder).glob("*.md"):
+            head = "\n".join(path.read_text(encoding="utf-8").splitlines()[:6])
+            assert "Historical snapshot" in head, path.name

@@ -1,5 +1,10 @@
 # Sumber lowongan untuk pipeline lamaran agent: repo GitHub mana yang paling proper sebagai backend? (snapshot 2026-12-19 UTC)
 
+> **Historical snapshot (2026-12-19).** This file records research/planning/audit evidence
+> as of that date/commit, not a current contract. Current guides: [docs index](../README.md),
+> [architecture](../architecture.md), [user-flow](../user-flow.md); counts/labels may have
+> changed since this snapshot.
+
 **Pertanyaan:** Nanti agent harus mendaftarkan/melamar lowongan atas nama user berdasarkan kriteria yang user masukkan. Dari repo-repo remote-jobs yang dibahas (`maurobonfietti/remote-jobs`, `Nithur-M/work-from-anywhere`, `remoteintech/remote-jobs`, `lukasz-madon/awesome-remote-job`, `strelov1/freehire`, `speedyapply/2027-SWE-College-Jobs`, `zeroghostjobs/daily-remote-tech-jobs`, `remote-jp/remote-in-japan`), mana yang paling proper sebagai sumber/backend workflow itu, dan kenapa?
 **Snapshot data:** 2026-12-19, 03:08–03:35 UTC. Semua angka adalah snapshot live pada jendela itu; API/count live bisa berubah antar panggilan (freehire remote count berubah 432.282 → 430.896 dalam beberapa menit).
 **Melanjutkan:** `remote-jobs-github-repos-2026-12-18.md` dan `remote-jobs-freshness-recommendation-2026-12-19.md` (beberapa angka diverifikasi ulang; koreksi ada di §3).

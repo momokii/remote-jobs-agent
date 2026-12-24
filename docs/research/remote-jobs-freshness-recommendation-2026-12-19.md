@@ -1,5 +1,10 @@
 # Repo GitHub untuk lowongan remote: mana yang paling valid, fresh, dan direkomendasikan? (snapshot 2026-12-19 UTC)
 
+> **Historical snapshot (2026-12-19).** This file records research/planning/audit evidence
+> as of that date/commit, not a current contract. Current guides: [docs index](../README.md),
+> [architecture](../architecture.md), [user-flow](../user-flow.md); counts/labels may have
+> changed since this snapshot.
+
 **Pertanyaan:** Dari repo-repo GitHub seperti `remote-jobs` / `remote working` tadi, mana yang paling valid dan memang terbaru (fresh), dan mana yang kamu rekomendasikan dan kenapa?
 **Snapshot data:** 2026-12-19, 02:36–02:56 UTC. Semua tanggal/waktu di catatan ini UTC.
 **Melanjutkan:** `remote-jobs-github-repos-2026-12-18.md` (angka bintang/fork/commit diverifikasi ulang; beberapa angka freshness dikoreksi di bawah).

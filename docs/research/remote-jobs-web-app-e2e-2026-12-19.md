@@ -1,5 +1,10 @@
 # Riset E2E — Web App Multi-Profile & Evaluasi Jobbie (snapshot 2026-12-19)
 
+> **Historical snapshot (2026-12-19).** This file records research/planning/audit evidence
+> as of that date/commit, not a current contract. Current guides: [docs index](../README.md),
+> [architecture](../architecture.md), [user-flow](../user-flow.md); counts/labels may have
+> changed since this snapshot.
+
 **Pertanyaan:** Kalau user ingin langsung berbentuk web dengan konsep: (1) web-based, (2) customizable per job/account — banyak profil/akun dengan kebutuhan job masing-masing, lalu scan periodik mengirim hasil berdasarkan profil tersebut, (3) fokus web agar kustom dan mudah diakses — bagaimana flow E2E-nya? Lalu, apakah masuk akal mengintegrasikan Jobbie (https://x.com/usejobbie/status/2133608410931412993) atau tetap gunakan stack sekarang?
 
 **Snapshot:** 2026-12-19. Repo `remote-jobs-agent` di commit `35bc178` (V0 dry-run T2–T7 selesai).

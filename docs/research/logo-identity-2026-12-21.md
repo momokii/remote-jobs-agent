@@ -1,5 +1,10 @@
 # Brand logo mark & favicon — Dispatch Desk research (snapshot 2026-12-21)
 
+> **Historical snapshot (2026-12-21).** This file records research/planning/audit evidence
+> as of that date/commit, not a current contract. Current guides: [docs index](../README.md),
+> [architecture](../architecture.md), [user-flow](../user-flow.md); counts/labels may have
+> changed since this snapshot.
+
 **Question:** What does a proper brand mark + tab icon need for the local-first "Dispatch Desk"
 web app (`remote-jobs-agent`): browser favicon requirements, header-logo accessibility, a
 distinctive design direction in the existing palette/type, and concrete file/HTML/CSS changes

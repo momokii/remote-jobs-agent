@@ -1,5 +1,10 @@
 # UI polish audit — 2026-12-24
 
+> **Historical snapshot (2026-12-24).** This file records research/planning/audit evidence
+> as of that date/commit, not a current contract. Current guides: [docs index](../README.md),
+> [architecture](../architecture.md), [user-flow](../user-flow.md); counts/labels may have
+> changed since this snapshot.
+
 Scope: final non-technical UI polish in `spec/SPEC-ui-polish.md` — server-side
 validation without native bubbles, field-level errors everywhere, friendly
 country/region/currency inputs, mobile back-to-results, structured localized
@@ -71,12 +76,15 @@ Polish checks (including deliberate server-validation submissions):
 - Synthetic fixture data and local HTTP; no live external SMTP/webhook/TLS test
   (separate `scripts/live_transport_smoke.py` covers SMTP STARTTLS + HTTPS
   webhook HMAC locally).
-- ISO country/currency inputs are suggestion-backed (`datalist`/`select`) rather
-  than strict ISO-membership validation; the server keeps its existing
-  documented 2-letter/3-letter criteria contract and gives localized corrective
-  errors. Fully enumerating ISO membership remains a possible follow-up.
+- ISO country/currency validation was later tightened to strict embedded ISO
+  3166-1 alpha-2 / current ISO 4217 membership in follow-up hardening (below);
+  the UI still offers a common country suggestion list/currency dropdown while
+  the server accepts any valid ISO code and gives localized corrective errors.
 - No auto-submission path added; raw digest text remains available for email
   copy, now collapsed and labeled accurately.
+- At the time of the initial polish pass, profile deletion still relied on JS
+  confirmation; that was replaced by server-side typed `DELETE` in follow-up
+  hardening (below).
 
 ## Post-review fixes (2026-12-24)
 
@@ -104,18 +112,20 @@ Two-axis review of `7796019...071ce08` surfaced and the follow-up commit fixed:
   digest warning fallback localized without raw code in the primary view; login
   validation summary/field test added.
 
-Re-run after fixes: `uv run ruff check .` → All checks passed; `uv run pytest -o
-addopts=""` → **200 passed, 2 skipped**; standard and polish browser/axe scripts
-→ **0 axe violations, 0 unexpected console errors** on all listed pages/states.
+Re-run at the post-review commit: `uv run ruff check .` → All checks passed;
+`uv run pytest -o addopts=""` → **200 passed, 2 skipped** at that commit (final
+follow-up baseline below is 210 passed, 2 skipped (206 at the follow-up code commit plus 4 final docs-consistency tests)); standard and polish
+browser/axe scripts → **0 axe violations, 0 unexpected console errors** on all
+listed pages/states.
 
-Remaining follow-ups (not regressions): strict ISO-membership validation for
-country/currency codes; server-side confirmation for profile deletion (WCAG
-3.3.4); action-level privacy failures (rate limit, last-owner delete, consent
-withdraw) intentionally render a localized summary alert without a field link
-because no single field is wrong (see spec criterion); summary-vs-field initial
-focus convention is intentionally first invalid field (documented in
-`docs/user-flow.md`); human usability/screen-reader/native Indonesian review
-still manual.
+Remaining follow-ups (not regressions at that commit): strict ISO-membership
+validation and server-side profile-delete confirmation were completed in the
+follow-up hardening section below. Still design/manual: action-level privacy
+failures (rate limit, last-owner delete, consent withdraw) intentionally render a
+localized summary alert without a field link because no single field is wrong
+(see spec criterion); summary-vs-field initial focus convention is intentionally
+first invalid field (documented in `docs/user-flow.md`); human
+usability/screen-reader/native Indonesian review still manual.
 
 ## Follow-up hardening (2026-12-24, commits `c1595d4`, `8e98462`, `831e5aa`, `f9741a3`, `2b2a2d0`)
 
@@ -142,7 +152,7 @@ still manual.
 Verification at this follow-up (fresh):
 
 - `uv run ruff check .` → All checks passed
-- `uv run pytest -o addopts=""` → **206 passed, 2 skipped**
+- `uv run pytest -o addopts=""` → **210 passed, 2 skipped** (final docs state; 4 docs-consistency tests added after follow-up code commits)
 - Follow-up browser check (headless Chromium, synthetic fixture):
   - `dossier_followup`: summary present, 10 regions, 5 sources, delete confirm
     field present, salary details closed; summary `#salary_min` link opens

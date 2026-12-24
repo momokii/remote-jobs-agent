@@ -17,6 +17,10 @@ search request and a single `jobs.json` GET.
 
 ## Manual CLI smoke (read-only)
 
+All commands below are manual and opt-in. Default tests/CI never call the network.
+For offline replay use `--fixture tests/fixtures/<file>.json` (and optionally
+`--offline`), which bypasses HTTP entirely.
+
 1. Validate a local criteria file (copy `examples/criteria.example.json` to a gitignored
    path such as `criteria.json` or `profiles/criteria.json` and edit it with your criteria):
 
@@ -37,7 +41,7 @@ uv run remote-jobs-agent search --criteria criteria.json --source freehire --out
 uv run remote-jobs-agent search --criteria criteria.json --source zeroghostjobs --out out/watchlist/
 ```
 
-4. Preview a draft packet for a shortlisted job ID (never submits):
+4. Preview a draft packet for a shortlisted job ID from `out/shortlist.json` (never submits):
 
 ```bash
 uv run remote-jobs-agent preview-draft --job-id <id> --out out/ --profile profiles/candidate_profile.json
@@ -55,11 +59,12 @@ Live search from the UI makes one bounded GET per unique profile query (freehire
 shared zeroghostjobs GET; default freehire limiter is 60 req/min (below the guest 300/60s cap),
 with 429 cooldown and response allowlist/SSRF/size checks. The LLM agent is optional and uses
 the OpenCode Go subscription only with model `deepseek-v4.1-flash` (configure
-`OPENCODE_GO_BASE_URL=https://opencode.ai/inference/go/openai/v1` and `OPENCODE_GO_API_KEY`
-locally, or store the key via the vault; the provider adds the required `x-opencode-session`
-header);
-invalid/unavailable outputs fall back to deterministic results. Never expose a non-loopback
-bind without TLS/reverse proxy and `RJA_COOKIE_SECURE=true`.
+`OPENCODE_GO_BASE_URL=https://opencode.ai/inference/go/openai/v1` and
+`OPENCODE_GO_API_KEY` in the service environment, mode `600` outside git; the vault
+secret lookup key `llm.opencode_go_api_key` is also supported, though there is no UI to
+set it yet; the provider adds the required `x-opencode-session` header);
+invalid/unavailable/budget-exhausted outputs fall back to deterministic results. Never
+expose a non-loopback bind without TLS/reverse proxy and `RJA_COOKIE_SECURE=true`.
 
 ## Safety notes
 
@@ -92,8 +97,11 @@ real SMTP/webhook configuration and guardrails.
 
 ## Browser + axe audit (optional, local fixtures)
 
-The UI was audited in real headless Chromium with Playwright + axe-core against a
-fixture-backed local instance (1440×960 and 390×844): dashboard, inbox, evidence,
-dossier, privacy, delivery. Results and fixes are recorded in
-`docs/audits/browser-ui-audit-2026-12-23.md`; run again manually after UI changes
-with the local Playwright/axe installation. Default CI stays offline/TestClient.
+The UI was audited in real headless Chromium with Playwright + axe-core against
+fixture-backed local instances at desktop 1440×960 and mobile 390×844 (dashboard,
+inbox, evidence, dossier, privacy, delivery, structured digest, field validation
+errors, delete confirmation, error page, and Indonesian states). Results and fixes
+are recorded in `docs/audits/browser-ui-audit-2026-12-23.md` and
+`docs/audits/ui-polish-audit-2026-12-24.md` (0 axe violations, no unexpected console
+errors). The Playwright/axe harness is local manual tooling and not bundled as a
+runtime dependency; default CI stays offline/TestClient. Re-run after UI changes.

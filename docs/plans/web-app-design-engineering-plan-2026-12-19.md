@@ -1,5 +1,10 @@
 # Plan Desain & Engineering Web App — `remote-jobs-agent` (snapshot 2026-12-19)
 
+> **Historical snapshot (2026-12-19).** This file records research/planning/audit evidence
+> as of that date/commit, not a current contract. Current guides: [docs index](../README.md),
+> [architecture](../architecture.md), [user-flow](../user-flow.md); counts/labels may have
+> changed since this snapshot.
+
 **Status:** Revised after user decisions (2026-12-19). Keputusan Phase 0 sudah dijawab; plan siap direview/dieksekusi bertahap. Belum ada kode UI/web.
 **Basis riset:** `docs/research/remote-jobs-web-app-e2e-2026-12-19.md`; `docs/research/remote-jobs-app-concept-2026-12-19.md`; `spec/SPEC-v0.md`; `docs/architecture.md`.
 **Skills acuan:** `frontend-design` (arah visual, dua-pass), `frontend-ui-engineering` (arsitektur komponen/state/a11y/responsive/testing), `web-design-guidelines` (checklist + audit `file:line`; guidelines di-fetch 2026-12-19 dari <https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/main/command.md>).

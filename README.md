@@ -1,203 +1,648 @@
 # remote-jobs-agent
 
-Agent-assisted pipeline for **finding** remote jobs that match user-provided criteria and
-**preparing** application drafts for human review. It never submits applications or bypasses
-ATS protections.
+A local-first, **review-only** job search workbench: it finds remote jobs that match
+your own preferences, explains why each one matched (with honest source caveats),
+prepares application drafts for **you** to review, and keeps your search data on your
+machine.
 
-**Status:** V0 dry-run CLI (T2–T7), local-first multi-account web app v1
-(`spec/SPEC-foundation.md` … `spec/SPEC-privacy-data.md`), and UI flow clarity delta
-(`spec/SPEC-ui-flow-clarity.md`) are implemented. Real application submission remains
-blocked/deferred (T8/V2) until the user supplies criteria/profile/consent and approves a
-separate human-in-the-loop workflow. Research snapshots are under
-[`docs/research/`](docs/research/); the end-to-end user guide is
-[`docs/user-flow.md`](docs/user-flow.md).
+> **Safety contract:** this project never submits applications, never creates ATS
+> accounts, never bypasses CAPTCHAs/OTPs, and never emails employers. Every
+> "applied" status is a local note you record yourself after applying manually.
+> Real submission (V2/T8) is intentionally out of scope until separately designed,
+> approved, and consented.
 
-## What this repo does
+**Current version:** `0.1.0` — V0 dry-run CLI and the local web app v1 with all
+module specs plus the UI clarity, UI polish, and follow-up hardening delta specs
+implemented. See [Status & scope](#status--scope) and the [documentation index](docs/README.md).
 
-1. Fetches job listings from read-only free sources: freehire public API (`/jobs/search`) and
-   zeroghostjobs `jobs.json`, or local fixtures for offline demos/tests. Optional ATS public
-   read-only adapters are a future phase (not enabled in V1).
-2. Validates explicit user criteria (schema v1/v2) with clear errors.
-3. Normalizes, filters, deduplicates, ranks, and flags jobs deterministically.
-4. Runs a local web app with **multiple accounts → many profiles per account**, configurable
-   schedules/delivery, an optional LLM assistant pinned to `deepseek-v4.1-flash`, and
-   review-only drafts. No submission path exists.
+---
+
+## Table of contents
+
+- [What it does](#what-it-does)
+- [Quick start](#quick-start)
+- [End-to-end user flow](#end-to-end-user-flow)
+- [CLI reference](#cli-reference)
+- [Criteria and preference schema](#criteria-and-preference-schema)
+- [Sources, limits, and caveats](#sources-limits-and-caveats)
+- [Optional AI assistance](#optional-ai-assistance)
+- [Scheduler and delivery](#scheduler-and-delivery)
+- [Security, privacy, and data](#security-privacy-and-data)
+- [Configuration reference](#configuration-reference)
+- [Testing and verification](#testing-and-verification)
+- [Operations and deployment](#operations-and-deployment)
+- [Repository layout](#repository-layout)
+- [Status & scope](#status--scope)
+- [Troubleshooting](#troubleshooting)
+- [Documentation](#documentation)
+- [License](#license)
+
+---
+
+## What it does
+
+1. **Reads only approved public job sources** — freehire public JSON API
+   (`GET /api/v1/jobs/search`) and the zeroghostjobs `jobs.json` watchlist, or local
+   fixtures for offline demos/tests. Optional ATS adapters are not enabled.
+2. **Validates your criteria** (schema v1 or v2): titles, skills, seniority, countries
+   (strict ISO 3166-1 alpha-2), regions, pay, employment type, exclusions, age limit,
+   and result cap. Countries/currency are strictly ISO-validated; all regions and
+   excluded source types are visible checkbox options.
+3. **Normalizes, filters, deduplicates, ranks, and flags** jobs deterministically using
+   a local pipeline. The pipeline remains authoritative even when AI help is enabled.
+4. **Runs a local web app** with multiple accounts → many profiles per account:
+   encrypted profile data/CVs/drafts/secrets, a review inbox with evidence, review-only
+   drafts, an append-only local tracker, schedules/digests, optional email/webhook
+   alerts, and a Data & Privacy page with export/delete controls.
+5. **Stops at a human decision** — there is no apply/submit endpoint or browser
+   automation in the codebase. See [Status & scope](#status--scope).
+
+---
 
 ## Quick start
 
-Requires Python 3.12 and `uv`.
+**Requirements:** Python 3.12+ and [`uv`](https://docs.astral.sh/uv/). No Node build
+step and no external CDN; assets are self-hosted.
 
 ```bash
 uv sync --locked
-uv run pytest
 uv run ruff check .
+uv run pytest
 uv run remote-jobs-agent --help
 ```
 
-Run the local web app (binds `127.0.0.1` by default, stores all data under `data/` which is
-gitignored):
+Start the local web app (defaults to loopback `127.0.0.1:8765` and stores data in
+gitignored `data/`):
 
 ```bash
 uv run remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/
 ```
 
-Open `http://127.0.0.1:8765/` — with zero accounts it redirects to `/setup` to create the first
-owner account; once an owner exists, `/setup` is locked and `/login` is used. Create a profile,
-run a scan, then triage matches in the inbox. Optional dev flags:
+Open `http://127.0.0.1:8765/`:
+
+- With **zero accounts**, `/`, `/login`, and `/setup` redirect to `/setup` to create
+  the first owner account (email/username, display name, password ≥ 12 characters,
+  consent checkbox).
+- After an owner exists, `/setup` is locked (redirects to `/login`). Invite additional
+  members from `/accounts` as the owner.
+
+Useful development flags:
 
 ```bash
-uv run remote-jobs-agent web --no-scheduler --demo     # no background worker; synthetic profiles if owner exists
-uv run remote-jobs-agent maintenance --once --data-dir data/  # run retention cleanup once
+uv run remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/ --no-scheduler
+uv run remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/ --demo
+uv run remote-jobs-agent maintenance --once --data-dir data/
 ```
 
-## Web app features (v1)
+- `--no-scheduler` disables the background scheduler worker (manual scans still work).
+- `--demo` seeds synthetic demo profiles only if an owner account already exists
+  (dev/test convenience; never real data).
+- `maintenance --once` runs retention cleanup once (also runs periodically when the
+  scheduler worker is active).
 
-- **Accounts & profiles:** Argon2id passwords, server-side sessions, CSRF/Origin checks, login
-  throttling, owner invite links; every query is scoped by `account_id` (cross-account → 404).
-  Each account owns many profiles with profile data/answer bank/CV, criteria v1/v2, LLM
-  consent/budget, schedule and delivery settings.
-- **Encryption at rest & secrets:** profile data, CV files, drafts, LLM cache, outbox payloads,
-  and delivery channel configs are encrypted with AES-256-GCM via per-account keys wrapped by
-  a local master key (`data/.master.key` mode `0600`, or `RJA_DATA_KEY` base64 32 bytes).
-  LLM/SMTP/webhook secrets live in the vault or local env, never in git/logs/exports.
-- **Sources & scan:** freehire `/api/v1/jobs/search` and zeroghostjobs `jobs.json` only;
-  HTTPS-only allowlist with DNS/private-IP SSRF guard, no redirects, response size/type limits,
-  per-source rate limiter, 429 cooldown, shared cache/coalescing, per-profile deterministic
-  pipeline (criteria v2 salary/employment/exclusions + flags). Never calls
-  `/api/v1/go/`, paid `/data/jobs/*`, or scrapes HTML.
-- **LLM agent (optional):** uses the existing OpenCode Go subscription with model pinned to
-  **`deepseek-v4.1-flash` only**. Configure `OPENCODE_GO_BASE_URL` (verified:
-  `https://opencode.ai/inference/go/openai/v1`) and `OPENCODE_GO_API_KEY` in the service
-  environment (mode `600`, outside git). The Dossier shows whether AI is configured and the
-  profile usage; without env config, AI stays off and deterministic flow works. The provider sends the required
-  `x-opencode-session` routing header internally. Used for
-  structured query planning, match explanations, and review-only draft suggestions with strict
-  schema validation, budget/cache/usage, prompt-injection guards, and deterministic fallback
-  when disabled/unavailable/invalid. Sensitive topics (work authorization, salary, visa,
-  legal attestations, consent, etc.) are never generated—only listed as missing inputs.
-- **Inbox, evidence, drafts, tracker:** paginated inbox/filter/sort URL state, evidence sheet
-  with flags/caveats/provenance and link-kind honesty (`aggregator_redirect` ≠ direct employer
-  link), deterministic/AI-labeled draft packet with `MISSING — user input required`, and an
-  append-only local tracker. `user_reported_applied` only records an explicit user
-  confirmation; the app never submits.
-- **Flow clarity:** every main screen shows an ordered **"Your review route"** (Set profile →
-  Scan sources → Triage matches → Verify & draft → Track action) with `aria-current="step"`,
-  a contextual next action, and plain-language explanations for every pipeline flag (e.g.
-  `age_weak` = "Age is approximate — Greenhouse dates may use `updated_at`"). The inbox shows
-  a badge legend for flags on the page; the evidence sheet explains flags in place; the
-  tracker includes a status guide. See [`docs/user-flow.md`](docs/user-flow.md) for the full
-  E2E guide and flag dictionary.
-- **Scheduler & delivery:** per-profile manual/interval/daily/weekly schedule with timezone and
-  DST handling, DB lock anti-overlap, local worker optional (`--no-scheduler`), in-app digests
-  for every scan, optional email SMTP and HTTPS webhook delivery for scheduled scans only
-  (HMAC signature + idempotency key + outbox retries/backoff).
-- **Data & Privacy:** Data Inventory lists every stored table/file, retention defaults and
-  controls, consent status/withdrawal, password-confirmed export ZIP (excludes password hashes,
-  session tokens, CSRF tokens, secrets, keys, caches, other accounts), and password-confirmed
-  account deletion. Logs are filtered to redact secrets/PII; no telemetry/cloud sync default.
-- **Brand & logo:** original "Waypoint" route mark (`web/static/img/logo-mark.svg`) with a
-  header lockup and complete browser-tab assets (`favicon.svg`, multi-size `favicon.ico`,
-  `favicon-32.png`, `apple-touch-icon.png`), documented in [`docs/brand.md`](docs/brand.md).
-- **UI:** job-seeker language by default (progressive technical details), language switch
-  before login, bilingual `en`/`id` with English fallback, design tokens/CSS, responsive local pages,
-  clean fork of `web-design-guidelines` rules (semantic HTML, focus-visible, labels, pagination
-  `aria-current`, reduced motion, no inline JS/CSS, no submit/apply controls). Static assets are
-  self-hosted; no CDN or Node build step.
+> **Never expose the web app directly to an untrusted network.** Without TLS/reverse
+> proxy use loopback or a private encrypted overlay such as Tailscale, and keep
+> `RJA_COOKIE_SECURE=false` only for plain HTTP over that trusted transport. With
+> HTTPS, set `RJA_COOKIE_SECURE=true`. See [docs/operations.md](docs/operations.md).
 
-## CLI usage (dry-run + web)
+---
+
+## End-to-end user flow
+
+The UI is written in plain job-seeker language (EN/ID) and renders an ordered five-step
+route on main screens: **Set job preferences → Find jobs → Review matches →
+Check & prepare → My applications**. The same flow in detail:
+
+### 0. First run, login, and language
+
+- `/setup` creates the first **owner** (Argon2id password hash, ≥ 12 characters,
+  consent recorded with version `2026-12-19`). A pre-auth session and CSRF token
+  protect the form.
+- `/login` uses server-side sessions (`rja_session`), Origin checks on POST, and login
+  throttling. Logout revokes the session and redirects to `/login` with a localized
+  notice.
+- Switch language with the header links (or `/locale/en`, `/locale/id`). The choice
+  is stored in the `rja_locale` cookie and persisted to a logged-in account. Auth
+  pages, forms, field errors, flashes, and the 404/error page honor the locale.
+- As owner, `/accounts` manages the owner/member accounts and invite links: create
+  invites, view the absolute invite URL and pending list, revoke/recreate, and
+  enable/disable members (last owner is protected). Invitees accept at `/invite/{token}`.
+- `/account` updates your display name/locale and changes your password (requires
+  current password; other sessions are revoked).
+
+### 1. Set job preferences (`/profiles/new` → `/profiles/{id}`, the dossier)
+
+- Create a profile with a name, optional criteria JSON paste/import (v1 or v2), and
+  consent. Every account can own many profiles; ownership checks return 404 across
+  accounts.
+- The dossier has progressive sections:
+  - **About you** — identity/contact fields (`full_name`, `email`, `phone`, `location`,
+    `timezone`, `links`, `work_authorization`, `salary_expectation`,
+    `earliest_start_date`, `standard_answers` JSON, `notes`). Stored encrypted
+    (AES-256-GCM); optional fields stay empty and are shown as missing inputs later.
+  - **Job preferences** — grouped fieldsets for titles/skills/seniority, countries
+    (datalist of common localized suggestions) + regions (10 checkbox options),
+    job age + worldwide-only, pay (minimum + currency dropdown + optional common
+    currencies/custom value), employment type checkboxes, and advanced exclusions
+    (sources as 5 checkbox options, limit, companies, keywords, agencies). A
+    read-back **"Your preferences at a glance"** summary lists saved values with
+    labelled **Change** links; following a link opens a closed `<details>` section
+    and focuses the target. Server-side validation uses `novalidate` forms, a linked
+    error summary, inline field errors, `aria-invalid`/`aria-describedby`, preserved
+    non-secret values, and localized messages (EN/ID).
+  - **Resume / CV** — upload PDF, DOCX, or TXT up to **5 MiB**; files are encrypted
+    under the account's profile data directory. Delete/replace is available.
+  - **AI help (optional)** — opt-in LLM settings and budgets; see
+    [Optional AI assistance](#optional-ai-assistance).
+  - **Scheduled searches** — manual, interval (15–10080 minutes), daily, or weekly
+    with IANA timezone/time/weekday and enabled toggle; plus per-profile delivery
+    preferences (in-app digest always on; optional email/webhook).
+  - **Archive & delete** — archive/restore; permanent deletion requires typing exact
+    `DELETE`. A mismatch returns a linked field error and deletes nothing.
+- Criteria import/export works as JSON v1/v2; import errors are localized and linked.
+
+### 2. Find jobs (`Find jobs` on dashboard/inbox/dossier; `Scan all` on dashboard)
+
+- A scan is synchronous in the request (the button shows a busy label and a live
+  region announces it). It fetches each source once per run, sharing normalized jobs
+  across the profiles in that run, then runs the deterministic pipeline per profile
+  and writes matches, scan stats, and an in-app digest.
+- Source safety is built in: host/path allowlist, HTTPS-only outbound URLs, DNS + IP
+  SSRF guard (public addresses only), response type/size limits, no redirect
+  following, per-source rate limits, 429 cooldown, shared cache, and a per-run request
+  budget. Default limits: freehire 60 req/min (override via
+  `RJA_FREEHIRE_MAX_REQUESTS_PER_MINUTE`, clamped 1–300), zeroghostjobs 10 req/min,
+  20 source requests per run (`RJA_MAX_SOURCE_REQUESTS_PER_RUN`, 1–60), source cache
+  TTL 300 s (`RJA_SOURCE_CACHE_TTL_SECONDS`, 0–86400).
+- The run detail page (`/runs/{run_id}`) shows fetches, profile stats, warnings,
+  source error codes (localized), and links to digests.
+- Fixture adapters (`--fixture` CLI / test fixtures) allow fully offline demos and
+  deterministic tests.
+
+### 3. Review matches (`/profiles/{id}/inbox`)
+
+- URL-synced filters: default Search / Status / Sort, with **More filters** for
+  freshness, link type, ascending/descending order, and per-page (20/25/50/100,
+  default 25). Pagination preserves filters; validation errors preserve form values.
+- Each match row shows title/company/location/age/status/friendly flags. Collapsible
+  badge legends explain every flag on the page (friendly label, raw code, help text).
+- Selecting a match opens the evidence sheet (`?job=...`): salary (humanized ranges),
+  remote confidence, link kind, source notes, "What to do next" steps, "Why it
+  matched", a **Verify before applying** checklist, collapsed technical details and
+  provenance, status help, and action buttons: Save, Skip, "I need to add info",
+  "Ready to apply". On mobile the evidence sheet appears before pagination and has a
+  **Back to results** link that keeps filters and targets the matches list.
+- Apply links are honest: `direct_ats` means a direct company/ATS URL; freehire public
+  `apply_url` is an `aggregator_redirect` (a `freehire.me` redirect, not an employer
+  link); unknown/unsafe links are not made clickable.
+- Empty states distinguish **no matches in this scan** from **no jobs match these
+  filters**; zero-match scans link back to preferences.
+- The separate **Applied — record it** action asks for explicit confirmation that you
+  applied yourself; it only records a local note.
+
+### 4. Check & prepare (evidence and draft preview)
+
+- Generate a deterministic draft or, when AI consent/budget/config allow, an
+  AI-assisted draft. Drafts are always labelled review-only ("DRAFT FOR USER REVIEW
+  ONLY — NOT SUBMITTED"), stored encrypted, marked `draft_preview` (or left at a later
+  status), and downloadable as Markdown.
+- Missing profile fields stay explicit (`MISSING — user input required`); the UI
+  lists missing inputs with hints. Sensitive/legal topics (work authorization, salary,
+  visa, attestations, consent) are never generated as answers.
+- If AI is disabled/unavailable/invalid, the app falls back to a deterministic draft
+  and shows a warning.
+- Draft preview renders the safe Markdown subset as HTML (no raw HTML injection) with
+  a raw-text download option.
+
+### 5. My applications (`/profiles/{id}/tracker`)
+
+- Append-only local event log per profile (status changes, draft previews) with
+  job links, status labels, and a **"What does this status mean?"** guide. Timestamps
+  are formatted via the browser's locale-aware `Intl` with a readable server fallback.
+- Statuses: `new` (New), `saved` (Saved), `skipped` (Skipped), `needs_user_input`
+  (Needs more info), `draft_preview` (Draft ready to review),
+  `ready_for_manual_action` (Ready to apply), `user_reported_applied`
+  (Applied (recorded)). There is no submitted-by-app status.
+
+### Delivery, digests, and Data & Privacy
+
+- **Digests** (`/profiles/{id}/digests`, detail page): every successful/partial scan
+  produces a deterministic in-app digest. The page renders localized summary stats,
+  structured match rows (title/company/location/age/friendly flag labels/link kind),
+  translated known warnings with a localized generic fallback for unknown source
+  notes, and a collapsed raw text version for email/copy. Raw flag codes appear only in
+  legends/technical disclosures.
+- **Scan alerts** (`/settings/delivery`): configure optional SMTP email or HTTPS
+  webhook channels (encrypted secrets; non-secret fields preserved on error, secrets
+  never echoed), toggle channels, and send rate-limited test messages (1/min). Email
+  supports STARTTLS/SSL with public-host DNS/IP validation (`RJA_ALLOW_PRIVATE_SMTP=1`
+  affects **only** email dev/test, never webhooks). Webhooks require `https://`, public
+  host, ≥16-char secret, HMAC-SHA256 signature, and idempotency header.
+- **Data & Privacy** (`/settings/data-privacy`): data inventory (categories, storage
+  tables/files, purpose, retention), consent status/history/withdrawal, retention
+  settings (within documented bounds), password-reauthenticated export ZIP, and
+  password-reauthenticated account deletion. Consent types: terms, profile storage,
+  LLM profile data, LLM drafting, email delivery, webhook delivery (terms/profile
+  storage are managed by account creation/deletion; the rest are withdrawable).
+- **Export ZIP** excludes password hashes, sessions/pre-auth sessions, invites,
+  throttles, security events, vault keys/secrets, source/LLM caches, scheduler locks,
+  channel configs, and all other accounts; it has a 100 MiB safety cap and is not a
+  full backup. Retention defaults: job cache 30 days, LLM cache 7 days, digests 30
+  days, delivery outbox 30 days, LLM usage 90 days, security events 90 days, all
+  configurable in bounded ranges (LLM cache allows 0; others 1–365, job cache 1–365).
+
+### Error recovery
+
+- All normal POST forms use `novalidate`; validation is authoritative on the server.
+- Failures render a linked error summary and matching inline field errors
+  (`id="error-<field>"`), `aria-invalid`/`aria-describedby`, focus the first invalid
+  field, and open the relevant collapsed section. Login shows a titled alert with
+  aria wiring; validation errors on login use the linked summary/field pattern.
+- Action-level failures not tied to one field (rate limit, last-owner protection,
+  consent state) show a localized summary alert.
+- Error pages (400/401/403/404/405/409/422/429/500) only display `detail` when it is a
+  known bilingual catalog key; unknown raw exception text is omitted from HTML and
+  JSON error bodies. Error pages resolve locale from account/cookie/Accept-Language.
+
+---
+
+## CLI reference
+
+All commands operate locally; none submit applications or create ATS accounts.
 
 ```text
+remote-jobs-agent --help
+remote-jobs-agent --version
 remote-jobs-agent validate-criteria --criteria criteria.json
 remote-jobs-agent search --criteria criteria.json --source freehire --out out/
 remote-jobs-agent search --criteria criteria.json --source zeroghostjobs --out out/
 remote-jobs-agent preview-draft --job-id <id> --out out/ [--profile profiles/candidate_profile.json]
-remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/ [--no-scheduler] [--demo]
-remote-jobs-agent maintenance --once --data-dir data/
+remote-jobs-agent web [--host 127.0.0.1] [--port 8765] [--data-dir data/] [--no-scheduler] [--demo]
+remote-jobs-agent maintenance --once [--data-dir data/]
 ```
 
-`search --fixture PATH` parses a local fixture without network; `search --offline` refuses
-network; `search --as-of ISO-8601` fixes the clock for deterministic age checks.
+- `search --fixture PATH` parses a local fixture with **no network**; `--offline`
+  refuses network and requires `--fixture`. `--as-of ISO-8601` fixes the clock for
+  deterministic age/ranking checks.
+- `validate-criteria` exits non-zero on schema errors and prints warnings for weak
+  criteria.
+- V0 outputs (all gitignored): `out/shortlist.json`, `out/shortlist.md`,
+  `out/draft-<id>.md`, and append-only `out/tracker.jsonl`.
 
-### Offline fixture walkthrough
+Offline fixture walkthrough (verified):
 
 ```bash
 uv run remote-jobs-agent validate-criteria --criteria examples/criteria.example.json
 uv run remote-jobs-agent search --criteria examples/criteria.example.json \
   --source freehire --fixture tests/fixtures/freehire_search_ignored.json \
   --out out/ --as-of 2026-12-19T12:00:00Z
-uv run remote-jobs-agent preview-draft --job-id <id-from-out/shortlist.json> \
+# pick an id from out/shortlist.json:
+uv run remote-jobs-agent preview-draft --job-id <id-from-shortlist> \
   --out out/ --profile examples/candidate_profile.example.json
 ```
 
-## Criteria schema (`criteria.json`, version 1 or 2)
+---
 
-Copy `examples/criteria.example.json` to a local gitignored path (`criteria.json` or
-`profiles/criteria.json`). Version 1 remains accepted; version 2 adds optional `salary_min`,
-`salary_currency`, `employment_type`, `exclude_companies`, `exclude_keywords`. Unknown keys fail
-validation; no criteria text is executed as code/free-text queries. Missing lists default to
-empty; missing `max_age_days` means no cutoff; `limit` defaults to 20. See
-[`spec/SPEC-profiles.md`](spec/SPEC-profiles.md) for full semantics and flags.
+## Criteria and preference schema
 
-## Outputs & local data
+`criteria.json` accepts **version 1 or 2**. Copy/adapt
+[`examples/criteria.example.json`](examples/criteria.example.json) to a local
+gitignored path (`criteria.json` or `profiles/criteria.json`).
 
-All outputs/local data are gitignored: `out/`, `data/`, `profiles/`, `cv/`, `resume/`,
-`applications/`, `logs/`, `.env*`, `/criteria.json`, `/candidate_profile.json`.
+- v1 keys: `version`, `titles_any`, `titles_exclude`, `skills_any`, `skills_all`,
+  `seniority`, `remote` (`worldwide_only`, `countries`, `regions`), `max_age_days`,
+  `exclude_sources`, `exclude_agencies`, `limit`.
+- v2 adds: `salary_min`, `salary_currency`, `employment_type`, `exclude_companies`,
+  `exclude_keywords`.
+- Unknown keys fail validation (never silently ignored). Lists are normalized/deduped
+  case-insensitively; `seniority` accepts `mid` as an alias for `middle`.
+- **Country codes** must belong to the embedded ISO 3166-1 alpha-2 set (249 codes).
+- **Currency codes** must belong to the embedded ISO 4217 set (164 currency/salary
+  codes from the current SIX List One, excluding non-currency metal/accounting/test
+  codes); `salary_currency` requires `salary_min`, and freehire further restricts the
+  currency parameter to `{USD, EUR, GBP, RUB}` for its public API.
+- **Regions** (10): `global`, `north_america`, `latam`, `eu`, `uk`, `mena`, `africa`,
+  `apac`, `cis`, `none`. **Excluded sources** (5): `ats`, `company`, `aggregator`,
+  `social`, `unknown`.
+- `max_age_days` is a non-negative integer (absent = no age cutoff); `limit` is 1–100
+  (default 20). `salary_min` is a non-negative integer. `exclude_agencies` is boolean.
+- Full semantics and flags: [`spec/SPEC-profiles.md`](spec/SPEC-profiles.md),
+  [`spec/SPEC-sources-scan.md`](spec/SPEC-sources-scan.md), and
+  [`docs/user-flow.md`](docs/user-flow.md).
 
-- V0 CLI outputs: `out/shortlist.json`, `out/shortlist.md`, `out/draft-<id>.md`,
-  `out/tracker.jsonl`.
-- Web app data lives under `data/`: SQLite (`app.sqlite3`), encrypted resumes/drafts in DB/files,
-  and `.master.key` (mode `0600`). Back up the master key securely; losing it makes encrypted
-  data unrecoverable. Use Data & Privacy → Export before deleting data.
+---
 
-Operational runbook (systemd, Tailscale/TLS, backup/restore, logs, SMTP/webhook, update):
-[`docs/operations.md`](docs/operations.md).
+## Sources, limits, and caveats
 
-## Source caveats & safety boundaries
+- **freehire public API** (`https://freehire.me/api/v1/jobs/search`): guest limit
+  300 req/60s; the app identifies itself and defaults lower. Only documented read-only
+  query parameters are sent (`work_mode=remote`, `source_type=ats`, plus supported
+  filters); the app never calls `/api/v1/go/` (disallowed by robots.txt), paid
+  `/data/jobs/*`, or scrapes HTML. Public `apply_url` is a `freehire.me` redirect
+  (`aggregator_redirect`); original employer URLs require a paid plan and are not
+  pretended to exist. `meta.ignored_params` and rate-limit/429 responses are surfaced.
+- **zeroghostjobs `jobs.json`**: small pilot watchlist (GitHub raw). Ashby `isRemote`
+  can be true for Hybrid roles, and Greenhouse `age_days` may come from `updated_at`
+  (flagged `age_weak`). Treat as a secondary signal, not ground truth.
+- **No zero-risk claims:** a successful fetch/filter/flag is not proof a listing is
+  open, remote-valid, correctly paid, or still accepting applications. Always open
+  and verify the source/ATS page. Every job keeps provenance, caveats, and link-kind
+  honesty.
+- **Pipeline flags** (all 28 are presented with friendly EN/ID labels + help):
+  `age_unknown`, `age_exceeds_limit`, `age_weak`, `fake_freshness`, `remote_weak`,
+  `remote_unknown`, `non_remote`, `source_not_ats`, `source_excluded`,
+  `aggregator_redirect`, `link_unknown`, `duplicate_of`, `title_excluded`,
+  `title_not_matched`, `skill_missing`, `seniority_mismatch`, `seniority_unknown`,
+  `agency_excluded`, `location_mismatch`, `location_unknown`, `closed`,
+  `limit_exceeded`, `salary_unknown`, `salary_below_min`,
+  `employment_type_mismatch`, `employment_type_unknown`, `company_excluded`,
+  `keyword_excluded`. The full dictionary with meanings is in
+  [`docs/user-flow.md`](docs/user-flow.md#3-kamus-flag--badge-lengkap) and
+  [`web/presentation.py`](src/remote_jobs_agent/web/presentation.py).
 
-- **Freehire public API** (guest 300 req/60s) aggregates third-party listings and does not
-  guarantee a listing is open; public `apply_url` is a `freehire.me` redirect and original links
-  require a paid plan. Never crawl `/api/v1/go/` or call paid `/data/jobs/*`.
-- **Zeroghostjobs** is a small pilot watchlist; Ashby `isRemote` can be true for Hybrid roles
-  and Greenhouse age may use `updated_at`. Verify at the ATS.
-- **ATS submission is out of scope:** no accounts, no CAPTCHA/OTP bypass, no auto-submit, no
-  inventing authorizations/salary/legal answers. V1 stops at review-only drafts and explicit
-  local tracking; future submission requires a separate approved design/consent/ToS review.
+---
 
-## Testing & verification
+## Optional AI assistance
+
+- **Provider:** OpenCode Go only; model is **pinned to `deepseek-v4.1-flash`**
+  (`PINNED_MODEL`); any other model is rejected with a config error.
+- **Configuration:** set `OPENCODE_GO_BASE_URL`
+  (verified: `https://opencode.ai/inference/go/openai/v1`) and
+  `OPENCODE_GO_API_KEY` in the **service environment** (e.g. a mode-600 env file
+  outside the repo, not committed) or store the key through the vault secret lookup
+  (`llm.opencode_go_api_key`). No API key is stored in git, logs, or exports. The
+  provider sends the required `x-opencode-session` header and refuses non-HTTPS URLs
+  unless `RJA_LLM_ALLOW_INSECURE_HTTP=1` is explicitly set for loopback dev.
+- **Opt-in per profile:** requires `enabled` + `allow_profile_data` (ranking toggle
+  optional); disabling these leaves everything deterministic. Budgets:
+  `max_calls_per_run` (1–50), `max_tokens_per_run` (1000–200000), and
+  `max_tokens_per_call` (200–4000, default 3000).
+- **Uses:** structured query planning within documented source filters, advisory
+  match explanations/ranking hints (never changes eligibility/flags), and review-only
+  draft suggestions. Responses must be strict JSON matching schemas; prompt-injection
+  guards and sensitive-topic denylists apply. Budgets, encrypted cache (keyed by
+  account/model/purpose/input), usage records, and deterministic fallback on any
+  config/network/schema/budget failure keep the pipeline safe.
+- **Status:** the dossier shows AI configured/not-configured and per-profile usage.
+
+---
+
+## Scheduler and delivery
+
+- Per-profile schedules: `manual` (default), `interval` (15–10080 minutes), `daily`,
+  `weekly` with weekday, time, IANA timezone, and enabled flag. A single local
+  `SchedulerWorker` daemon thread (started on app lifespan unless
+  `--no-scheduler`/`RJA_SCHEDULER_ENABLED=false`, polling every
+  `RJA_SCHEDULER_POLL_SECONDS`, default 30 s) runs due scans, drains the delivery
+  outbox, and runs retention cleanup. A DB lock prevents overlapping scheduled runs.
+- In-app digests are always created for successful/partial scans (manual triggers
+  create the digest but do not enqueue external delivery).
+- **Scheduled** scans may enqueue email/webhook delivery only when both the profile
+  delivery toggle and the configured account channel are enabled. Email uses SMTP
+  with `starttls` (default) or `ssl`, public-host validation, and a vault-encrypted
+  password; test emails are rate-limited to 1/minute. Webhooks use HTTPS only, public
+  host checks, HMAC-SHA256 `X-RJA-Signature: sha256=<hex>`, `X-RJA-Event`, and
+  `X-RJA-Idempotency-Key`. Outbox sends retry up to 3 attempts with 60 s/300 s
+  backoff. Webhook secrets require at least 16 characters.
+- Vault encryption covers channel configs/payloads; the UI never echoes stored
+  passwords/secrets (blank means keep existing on edit). `RJA_ALLOW_PRIVATE_SMTP=1`
+  exists only for local SMTP testing and never relaxes webhook SSRF checks.
+
+---
+
+## Security, privacy, and data
+
+- **No submission path:** code tests enforce the absence of submit/apply/ATS-account
+  primitives; there are no auto-submit tokens, POSTs to employers, browser automation,
+  or CAPTCHA/OTP handling.
+- **Auth:** Argon2id password hashing (min 12/max 256 chars, non-blank), server-side
+  sessions, pre-auth sessions for auth forms, CSRF tokens on all POSTs, Origin/Host
+  checks via `TrustedHostMiddleware`, login throttling, account isolation
+  (`account_id` in queries; cross-account access returns 404), and append-only
+  security events.
+- **Vault encryption at rest:** AES-256-GCM for profile data, resumes, drafts, LLM
+  cache, outbox payloads, delivery channel configs, and stored secrets. A local master
+  key (`data/.master.key`, mode `0600`) wraps per-account keys; alternatively provide
+  a base64 32-byte `RJA_DATA_KEY`. Master-key rotation (`VaultService.rotate_master_key`)
+  and tamper/wrong-context rejection are implemented/tested. Back up the master key
+  (or `RJA_DATA_KEY`) securely: losing it makes encrypted data unrecoverable.
+- **Web hardening:** strict CSP (`default-src 'self'; ...`), `X-Content-Type-Options`,
+  `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Permissions-Policy`,
+  `Cache-Control: no-store` for dynamic pages, HSTS when HTTPS/`cookie_secure`, a
+  6 MiB body ceiling, self-hosted CSS/JS/images, no inline styles/scripts/handlers,
+  autoescaped Jinja templates, and safe external URL filtering.
+- **Privacy:** local-by-default storage; no telemetry/cloud sync; log redaction for
+  secrets/PII; Data Inventory documents every category/storage/purpose/retention;
+  export excludes secrets/caches/other accounts; delete cascades local DB/files/vault
+  entries; retention cleanup is bounded and configurable.
+- **Local data locations:** `data/app.sqlite3` (SQLite WAL), `data/.master.key`
+  (0600), encrypted resumes under `data/accounts/<account_id>/profiles/<profile_id>/resumes/<resume_id>.enc`;
+  optional external `.env*` files remain outside git. Gitignored user data:
+  `data/`, `profiles/`, `out/`, `cv/`, `resume/`, `applications/`, `logs/`,
+  `criteria.json`, `candidate_profile.json`, `.env*`, `opencode-go.env`, `service.env`.
+- **Brand/PWA:** original Waypoint mark + self-hosted favicon set
+  (`favicon.svg`, `favicon.ico` 16/32/48/64, `favicon-32.png`,
+  `apple-touch-icon.png`) and an optional `manifest.webmanifest` with 192/512 icons
+  (no service worker/offline promise). See [`docs/brand.md`](docs/brand.md).
+- **UI/bilingual:** complete `en`/`id` catalogs with enforced key parity; design
+  tokens and responsive layout; skip link, landmarks, focus states, 44 px mobile
+  targets, no horizontal overflow at 390 px (audited), `aria-current` flow rail, and
+  locale-aware date/number formatting with server fallbacks.
+
+---
+
+## Configuration reference
+
+Web settings are read from environment variables (`web/config.py`); CLI flags can
+override host/port/data dir/no-scheduler for `web` and `--data-dir` for `maintenance`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `RJA_DATA_DIR` | `data` | Local data directory (gitignored) |
+| `RJA_HOST` | `127.0.0.1` | Bind host for `web` (non-loopback logs a TLS warning) |
+| `RJA_PORT` | `8765` | Bind port (1–65535) |
+| `RJA_ENV` | `dev` | `dev` or `prod` |
+| `RJA_TRUSTED_HOSTS` | `127.0.0.1,localhost,testserver` | Comma-separated allowed Host headers |
+| `RJA_COOKIE_SECURE` | `false` | Set `Secure` cookies + HSTS; use `true` with HTTPS |
+| `RJA_SCHEDULER_ENABLED` | `true` | Start background scheduler/delivery/retention worker |
+| `RJA_SCHEDULER_POLL_SECONDS` | `30` | Worker poll interval (seconds, > 0) |
+| `RJA_DATA_KEY` | unset | Optional base64 32-byte master key (overrides file) |
+| `RJA_ALLOW_PRIVATE_SMTP` | unset | `1` allows private SMTP hosts for local email testing only |
+| `RJA_LLM_ALLOW_INSECURE_HTTP` | unset | `1` allows loopback HTTP LLM base URL for dev only |
+| `RJA_FREEHIRE_MAX_REQUESTS_PER_MINUTE` | `60` | Freehire limiter override (clamped 1–300) |
+| `RJA_MAX_SOURCE_REQUESTS_PER_RUN` | `20` | Shared source request budget per scan run (1–60) |
+| `RJA_SOURCE_CACHE_TTL_SECONDS` | `300` | Shared source query cache TTL (0–86400) |
+| `OPENCODE_GO_BASE_URL` | unset | OpenCode Go base URL (`https://opencode.ai/inference/go/openai/v1`) |
+| `OPENCODE_GO_API_KEY` | unset | OpenCode Go API key (kept outside git in service env) |
+| `REMOTE_JOBS_AGENT_LIVE_SMOKE` | unset | `1` opts into live read-only smoke tests; default CI never calls network |
+
+---
+
+## Testing and verification
 
 ```bash
 uv sync --locked
-uv run pytest
 uv run ruff check .
+uv run pytest
 ```
 
-Default tests are offline (fixtures + fake LLM/email/webhook transports; no network calls).
-Manual live read-only source/LLM smoke is opt-in only; see [`docs/live-smoke.md`](docs/live-smoke.md).
+- **Default suite is offline:** fixtures/fake LLM/email/webhook transports; live
+  read-only smoke tests are skipped unless `REMOTE_JOBS_AGENT_LIVE_SMOKE=1`
+  (see [`docs/live-smoke.md`](docs/live-smoke.md)). Recent baseline at the
+  `2026-12-24` docs/verification commit: **210 passed, 2 skipped**.
+- **CI:** `.github/workflows/ci.yml` runs `uv sync --locked`,
+  `uv run ruff check .`, and `uv run pytest` on Python 3.12 for pushes to `main` and
+  pull requests.
+- **Live local transport smoke (offline, opt-in):**
+
+  ```bash
+  uv run python scripts/live_transport_smoke.py   # expects: live_transport_smoke: PASS
+  ```
+
+  Exercises SMTP STARTTLS and HTTPS webhook HMAC against local TLS sinks with a
+  self-signed cert trusted via `SSL_CERT_FILE`; no external network/credentials.
+- **Browser + axe audits:** recorded in [`docs/audits/`](docs/audits/). Headless
+  Chromium + axe-core runs covered desktop 1440×960 and mobile 390×844 across
+  dashboard, inbox, evidence, dossier, privacy, delivery, digest, field-error,
+  delete-confirmation, error-page, and Indonesian states with **0 axe violations**
+  and no unexpected console errors. These audit harnesses are local manual tooling
+  (Playwright/axe not bundled as runtime dependencies).
+- **Test areas:** criteria/ISO validation (`tests/test_criteria_v2.py`,
+  `test_models_criteria.py`), sources/SSRF/scan (`test_sources_*.py`,
+  `test_pipeline.py`), vault (`test_vault.py`), profiles, LLM agent, review/inbox,
+  scheduler/delivery, privacy/export/delete/retention, CLI, and web route/E2E tests
+  (`tests/web/` including `test_ui_flow.py`, `test_ui_polish.py`, `test_web_flow.py`,
+  `test_foundation_auth.py`, `test_cli_web.py`).
+- **Manual checks still recommended:** human usability sessions with non-technical
+  job seekers, screen-reader pass (NVDA/VoiceOver), native Indonesian copy review,
+  backup/restore drill, and real external SMTP/webhook/TLS delivery tests when
+  configured.
+
+---
+
+## Operations and deployment
+
+The full runbook is [`docs/operations.md`](docs/operations.md). Key points:
+
+- Run as a single local process (default loopback) or behind a private network/TLS
+  reverse proxy for remote access. For a systemd user service, keep env files under
+  `~/.config/remote-jobs-agent/` with mode `600`, data under a mode-`700` directory,
+  and a dedicated unit that sets `RJA_DATA_DIR`, `RJA_HOST`, `RJA_PORT`,
+  `RJA_TRUSTED_HOSTS`, and `RJA_COOKIE_SECURE`.
+- Health check: `GET /healthz` → `{"status":"ok","version":"0.1.0","db":"ok"}` (503 if
+  DB check fails). Public assets: `/favicon.ico`, `/favicon.svg`, `/favicon-32.png`,
+  `/apple-touch-icon.png`, `/manifest.webmanifest`.
+- Backups must include the whole `data/` directory (SQLite database + `.master.key`
+  + encrypted resume files) and service env files; stop the service or use SQLite
+  `.backup` for consistency. The UI export ZIP is **not** a backup (it intentionally
+  excludes secrets/keys/caches). Restore env files to the config directory, never
+  into the repo, and verify `git status` stays clean.
+- Logs go to stdout/stderr (systemd journal) — no application log files are written;
+  log redaction is enabled. Retention cleanup runs in the scheduler worker and via
+  `maintenance --once`.
+
+---
 
 ## Repository layout
 
 ```text
 src/remote_jobs_agent/
-  core V0: models.py criteria.py pipeline.py report.py tracker.py sources/
-  auth/              # passwords, sessions, throttles
-  vault/             # AES-GCM crypto, keys, secret store
-  services/          # accounts, profiles, scan, llm/, inbox, drafts, delivery, scheduler, privacy
-  storage/           # SQLite DB + 9 ordered migrations
-  web/               # FastAPI app, routes, Jinja templates, static tokens/CSS/JS, i18n en/id
-  scheduler_worker.py
-  cli.py
-spec/                # V0 spec + capability map + module specs
-docs/                # context, architecture, live smoke, research notes, web app plan
-examples/            # synthetic criteria/profile examples
-tests/               # offline tests (+ opt-in live smoke)
+  __init__.py               # version
+  models.py criteria.py iso_codes.py pipeline.py report.py tracker.py cli.py
+  auth/                     # Argon2id passwords, sessions, throttles
+  vault/                    # AES-256-GCM crypto, keys, secret store, service
+  services/                 # accounts, profiles, scan, inbox, drafts, scheduler, privacy, delivery
+  services/llm/             # provider protocol, OpenCode Go pinned provider, schemas, agent service
+  sources/                  # base, http, allowlist/SSRF, links, rate_limit, registry, freehire, zeroghostjobs
+  storage/                  # db.py + migrations/001..010 (10 ordered SQL migrations)
+  web/                      # app factory, config, headers, i18n, presentation, form_errors, templating, routes
+    templates/              # base + auth/, profiles/, review/, scan/, delivery/, privacy/, errors/, partials/
+    static/                 # css/tokens.css, css/app.css, js/app.js, img/ (Waypoint + PWA icons), manifest.webmanifest
+    i18n/                   # en.json, id.json (key parity enforced)
+  scheduler_worker.py       # background worker thread
+scripts/live_transport_smoke.py   # local SMTP STARTTLS + HTTPS webhook smoke
+examples/                   # synthetic criteria/profile examples
+spec/                       # V0 + module specs, capability map, delta specs (implemented)
+docs/                       # current guides, ops runbook, docs index, dated audits/research/plans
+tests/                      # offline unit/integration/web tests + fixtures
+.github/workflows/ci.yml    # CI: uv sync --locked, ruff, pytest
 ```
 
-## Open user inputs (required before any future application submission)
+---
 
-- Real criteria and profiles (role/skills/seniority/remote definition/countries/timezone/salary/
-  max age/exclusions/limit).
-- Profile/CV and standard answers, work authorization, salary expectations; consent/storage and
-  approval rules.
-- Optional freehire paid plan decision if original employer links are needed instead of redirects.
-- Future V2 submission workflow design (explicit per-application approval, human submit; never
-  CAPTCHA/OTP bypass or account creation by the agent).
+## Status & scope
+
+**Implemented and verified:**
+
+- V0 deterministic dry-run CLI: criteria validation, read-only source adapters,
+  pipeline normalize/filter/dedupe/rank/flags, shortlists, review-only draft packets,
+  append-only local tracker.
+- Web app v1 (all nine module specs): local multi-account auth/isolation, encrypted
+  vault, many profiles with criteria v1/v2 + encrypted data/CV, optional pinned
+  OpenCode Go LLM, scan orchestration with allowlist/SSRF/rate limits/cache, inbox +
+  evidence + review-only drafts + tracker, per-profile scheduler/digest/SMTP/webhook
+  delivery, Data Inventory/consent/export/delete/retention/log redaction.
+- UI flow clarity (V1.1), non-technical plain-language pass + bilingual EN/ID UI,
+  mobile navigation, server-side validation/error recovery, ISO-validated preference
+  controls, preference check-answers summary, typed server-side profile delete,
+  structured localized digests, safe error pages, Waypoint brand/PWA assets
+  (V1.2/V1.3 delta specs `SPEC-ui-flow-clarity.md`, `SPEC-ui-polish.md`,
+  `SPEC-followup-hardening.md`).
+
+**Explicitly deferred / blocked (do not assume available):**
+
+- Real application submission (V2/T8): browser form automation, ATS account
+  creation, CAPTCHA/OTP bypass, emailing employers, or auto-submit. Requires explicit
+  user approval, real criteria/profile/consent, legal/ToS review, and a separate
+  human-in-the-loop design. No such code exists.
+- Paid freehire plans/original employer links; direct public ATS integrations beyond
+  the two approved sources; hosted multi-tenant deployment; email invite/password
+  reset via SMTP; async scan progress/streaming; SMS/push notifications; multi-worker
+  scheduler.
+- Manual/human validation listed under [Testing and verification](#testing-and-verification)
+  (non-technical usability tests, real screen reader, native Indonesian review,
+  backup/restore drill, live external delivery test).
+
+---
+
+## Troubleshooting
+
+| Symptom | Meaning / action |
+|---|---|
+| `/` or `/login` redirects to `/setup` | No accounts exist yet; create the first owner. |
+| `/setup` redirects to `/login` | An owner already exists; sign in instead. |
+| Login says email or password is incorrect | Check credentials; repeated failures are throttled. |
+| Scan says no matches in this scan | Check the run detail for fetch/warning/stat details; loosen preferences or verify the source; empty inbox distinct from filtered-empty. |
+| A badge like `age_weak` appears often | Source freshness caveat (e.g. Greenhouse age may reflect `updated_at`); verify the original posting at the company page. |
+| Apply link is a freehire redirect | Expected for the freehire public API; original employer URLs require a paid plan and are not fabricated. |
+| AI draft does not appear | Confirm `OPENCODE_GO_BASE_URL` + `OPENCODE_GO_API_KEY` in the service environment, profile AI enabled + `allow_profile_data`, and budget not exhausted; failures fall back deterministically with a warning. |
+| Delivery test fails / channel disabled | Configure/ enable the channel in `/settings/delivery`; SMTP needs a public host unless `RJA_ALLOW_PRIVATE_SMTP=1` for local dev; webhook must be public HTTPS with a ≥16-char secret. |
+| "Invalid request" or 404 error page | Error pages never echo unknown raw details; check the run/profile URL and account ownership (cross-account returns 404). |
+| Forgot master key / cannot decrypt | Restore `data/.master.key` (or `RJA_DATA_KEY`); without it encrypted data cannot be recovered. |
+
+---
+
+## Documentation
+
+Start with [`docs/README.md`](docs/README.md) for the full documentation index,
+which distinguishes current guides from dated historical research/plans/audits:
+
+- [`docs/user-flow.md`](docs/user-flow.md) — complete end-to-end guide, statuses, and all 28 flag definitions (EN/ID).
+- [`docs/CONTEXT.md`](docs/CONTEXT.md) — current project context and decisions for contributors/agents.
+- [`docs/architecture.md`](docs/architecture.md) — current architecture, seams, data ownership, and flows.
+- [`docs/operations.md`](docs/operations.md) — generic systemd/Tailscale/TLS deployment, backup/restore, logs, and updates.
+- [`docs/live-smoke.md`](docs/live-smoke.md) — opt-in live read-only and local TLS smoke checks.
+- [`docs/brand.md`](docs/brand.md) — Waypoint brand, icon/PWA assets, and usage rules.
+- [`spec/`](spec/) — V0 spec, capability map, nine module specs, and implemented delta specs (`SPEC-ui-flow-clarity.md`, `SPEC-ui-polish.md`, `SPEC-followup-hardening.md`).
+- [`tasks/plan.md`](tasks/plan.md) — completed task/verification history and blocked T8/V2.
+- [`docs/audits/`](docs/audits/) and [`docs/research/`](docs/research/) — dated verification evidence and historical source research (snapshots, not current contracts).
+- [`AGENTS.md`](AGENTS.md) — non-negotiable rules for contributors/agents.
+
+---
+
+## License
+
+No open-source license has been added yet. Until a license is chosen, the repository
+is shared for the owner's use; contact the repository owner before redistributing or
+reusing the code. Third-party source APIs (freehire, zeroghostjobs) remain subject to
+their own terms and rate limits.

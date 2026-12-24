@@ -1,158 +1,201 @@
 # Operations Runbook — remote-jobs-agent (local-first)
 
-Panduan ini untuk deployment lokal di mesin ini (systemd user + Tailscale), backup/restore,
-log, TLS/tailnet, delivery eksternal, dan update. Secret tidak pernah ditulis di dokumen ini
-atau di git; file konfigurasi host berada di `~/.config/remote-jobs-agent/` (mode `600`).
+Runbook for a single-process local deployment (for example a `systemd --user`
+service reachable over a private encrypted network such as Tailscale, or behind a
+TLS reverse proxy). Secrets are never written into this document or git; host
+configuration lives in mode-`600` env files under `~/.config/remote-jobs-agent/`.
 
-## 1. Deploy saat ini
+Placeholders used below: `<repo>` = checkout path, `<data-dir>` = `RJA_DATA_DIR`
+(default `<repo>/data`), `<bind-host>` / `<port>` = `RJA_HOST` / `RJA_PORT`
+(defaults `127.0.0.1` / `8765`), `<base-url>` = `http://<bind-host>:<port>` (or
+`https://<host>` behind TLS). Keep real paths/IPs/credentials out of git.
 
-| Item | Nilai |
+## 1. Runtime model and health
+
+| Item | Value |
 |---|---|
-| Repo / working dir | `<repo>` |
-| Service | `systemctl --user remote-jobs-agent.service` (enabled, lingering aktif) |
-| Bind | `<bind-host>:<port>` (hanya IP Tailscale) |
-| URL | `<base-url>` |
-| Data dir | `<repo>/data` (mode `700`, gitignored) |
-| Env channel/OpenCode | `~/.config/remote-jobs-agent/opencode-go.env` (mode `600`) |
-| Env app | `~/.config/remote-jobs-agent/service.env` (mode `600`) |
-| Health | `GET /healthz` → `{"status":"ok","version":"0.1.0","db":"ok"}` |
+| Process | Single Uvicorn worker; background `SchedulerWorker` thread unless disabled |
+| Default bind | `127.0.0.1:8765` (loopback only) |
+| Data dir | `<data-dir>` (mode `700`, gitignored); DB `<data-dir>/app.sqlite3`, master key `<data-dir>/.master.key` (mode `600`) |
+| Service unit (example) | `~/.config/systemd/user/remote-jobs-agent.service` with `EnvironmentFile` entries or `Environment=` values loading `~/.config/remote-jobs-agent/*.env` |
+| Health | `GET /healthz` → `{"status":"ok","version":"0.1.0","db":"ok"}` (503 if DB check fails) |
+| Public assets | `/favicon.ico`, `/favicon.svg`, `/favicon-32.png`, `/apple-touch-icon.png`, `/manifest.webmanifest` |
 
-Scan berjalan sinkron di request (manual scan); batas aman default adalah `RJA_MAX_SOURCE_REQUESTS_PER_RUN`
-(maks 20 query per run) dan timeout fetch 20 detik per source, sehingga worst-case teoritis beberapa menit
-bila semua source lambat; UI menampilkan status "Scanning sources…" + live region. Untuk banyak profil,
-gunakan scan per profil atau scheduler.
-
-Perintah operasional:
+Manual scans run synchronously in the request: the button shows a busy label and a
+live region (`aria-live`), and the safe default budget is
+`RJA_MAX_SOURCE_REQUESTS_PER_RUN=20` with bounded per-source timeouts, so a worst
+case can take a while if sources are slow. For many profiles use per-profile scans
+(from the dashboard/inbox/dossier) or the scheduler; scan-all is also available.
+`GET /runs/{run_id}` shows fetch/warning/stats details.
 
 ```bash
 systemctl --user status remote-jobs-agent.service
 systemctl --user restart remote-jobs-agent.service
-journalctl --user -u remote-jobs-agent.service -n 100 --no-pager
+journalctl --user -u remote-jobs-agent.service -n 100 --no-pager -o cat
 curl -fsS <base-url>/healthz
 ```
 
-Aplikasi bind ke IP Tailscale saja (bukan `0.0.0.0`), jadi tidak terbuka ke LAN. Tailnet
-mengenkripsi transport dengan WireGuard. Karena belum ada TLS/reverse proxy di atas HTTP,
-`RJA_COOKIE_SECURE=false`; jika nanti dipasang HTTPS (`tailscale serve`/Caddy/nginx), ubah env
-tersebut menjadi `true` dan restart service, lalu verifikasi cookie `Secure` di browser.
+Bind to a private interface (e.g. a Tailscale IP) rather than `0.0.0.0` when remote
+access is needed. Plain HTTP is only acceptable over an encrypted private transport
+such as WireGuard/Tailscale; otherwise put TLS in front (reverse proxy or
+`tailscale serve`) and set `RJA_COOKIE_SECURE=true`, plus `RJA_TRUSTED_HOSTS`
+containing the exact host(s)/IP(s) clients use. With HTTPS, secure cookies and HSTS
+are enabled; `X-Forwarded-Proto: https` is also honored for cookie/HSTS decisions.
+Never expose the app to the public internet without TLS and a deliberate host/port
+review.
 
-## 2. Backup & restore
+## 2. Environment files (never commit)
 
-Data yang perlu di-backup: seluruh direktori `data/` (SQLite `app.sqlite3`, `.master.key`,
-file resume terenkripsi, dan file state lain) **dan** file env channel/OpenCode. Jangan pernah
-commit backup, `.master.key`, atau file env ke git.
+Put service configuration outside the repository, e.g.:
 
-Disarankan backup dalam keadaan service berhenti agar SQLite konsisten:
+- `~/.config/remote-jobs-agent/service.env` (mode `600`):
+  `RJA_DATA_DIR`, `RJA_HOST`, `RJA_PORT`, `RJA_TRUSTED_HOSTS`, `RJA_ENV=prod`,
+  `RJA_COOKIE_SECURE=false|true`, `RJA_SCHEDULER_ENABLED`, `RJA_SCHEDULER_POLL_SECONDS`.
+- `~/.config/remote-jobs-agent/opencode-go.env` (mode `600`):
+  `OPENCODE_GO_BASE_URL=https://opencode.ai/inference/go/openai/v1`,
+  `OPENCODE_GO_API_KEY=...` (only if optional AI is used).
+- Optional host-only overrides: `RJA_DATA_KEY` (base64 32-byte master key
+  alternative to `.master.key`), `RJA_ALLOW_PRIVATE_SMTP=1` (email local dev/test
+  only), `RJA_LLM_ALLOW_INSECURE_HTTP=1` (loopback LLM dev only),
+  `RJA_FREEHIRE_MAX_REQUESTS_PER_MINUTE` (1–300, default 60),
+  `RJA_MAX_SOURCE_REQUESTS_PER_RUN` (1–60, default 20),
+  `RJA_SOURCE_CACHE_TTL_SECONDS` (0–86400, default 300).
+
+The repository `.gitignore` blocks `.env*`, `*.env`, `opencode-go.env`,
+`service.env`, `data/`, `profiles/`, `out/`, `cv/`, `resume/`, `applications/`,
+`logs/`, `criteria.json`, and `candidate_profile.json`. Keep the data dir mode
+`700` and the key/env files mode `600`.
+
+## 3. Backup and restore
+
+Back up **both**:
+
+1. the whole `<data-dir>` directory (SQLite DB + WAL/SHM, `.master.key` if used,
+   encrypted resume files, any state), and
+2. the env files under `~/.config/remote-jobs-agent/`.
+
+Never commit backups, `.master.key`, env files, or PII-bearing data. Prefer stopping
+the service briefly for a consistent SQLite copy:
 
 ```bash
-# Backup (hentikan service sebentar agar SQLite konsisten)
+# Backup
 systemctl --user stop remote-jobs-agent.service
 STAMP=$(date +%Y%m%d-%H%M%S)
-tar -C <repo> -czf /path/aman/rja-data-$STAMP.tgz data
-tar -C ~/.config/remote-jobs-agent -czf /path/aman/rja-config-$STAMP.tgz \
+tar -C <repo> -czf /path/secure/rja-data-$STAMP.tgz data
+tar -C ~/.config/remote-jobs-agent -czf /path/secure/rja-config-$STAMP.tgz \
   opencode-go.env service.env
-chmod 600 /path/aman/rja-data-$STAMP.tgz /path/aman/rja-config-$STAMP.tgz
+chmod 600 /path/secure/rja-data-$STAMP.tgz /path/secure/rja-config-$STAMP.tgz
 systemctl --user start remote-jobs-agent.service
 curl -fsS <base-url>/healthz
 ```
 
-Alternatif tanpa stop: `sqlite3 <repo>/data/app.sqlite3 ".backup '/path/aman/app.sqlite3'"`,
-lalu salin file resume terenkripsi & `.master.key` terpisah. Export ZIP dari UI **bukan**
-pengganti backup penuh karena sengaja mengecualikan secret, vault key, cache, dan log.
-
-Restore:
+Without stopping, you can use SQLite's online backup instead:
+`sqlite3 <data-dir>/app.sqlite3 ".backup '/path/secure/app.sqlite3'"`, then copy
+the resume files and `.master.key` separately. The UI export ZIP is **not** a full
+backup: it deliberately excludes secrets, vault keys, caches, security events,
+other accounts, and logs.
 
 ```bash
+# Restore (stop first; extract env files outside the repo)
 systemctl --user stop remote-jobs-agent.service
-# 1) data ke repo; 2) env files ke ~/.config/remote-jobs-agent (BUKAN ke repo)
-tar -C <repo> -xzf /path/aman/rja-data-YYYYMMDD-HHMMSS.tgz
+tar -C <repo> -xzf /path/secure/rja-data-YYYYMMDD-HHMMSS.tgz
 mkdir -p ~/.config/remote-jobs-agent
-tar -C ~/.config/remote-jobs-agent -xzf /path/aman/rja-config-YYYYMMDD-HHMMSS.tgz
+tar -C ~/.config/remote-jobs-agent -xzf /path/secure/rja-config-YYYYMMDD-HHMMSS.tgz
 chmod 700 ~/.config/remote-jobs-agent
-chmod 600 ~/.config/remote-jobs-agent/opencode-go.env ~/.config/remote-jobs-agent/service.env
+chmod 600 ~/.config/remote-jobs-agent/*.env
 systemctl --user start remote-jobs-agent.service
 curl -fsS <base-url>/healthz
-git -C <repo> status --short   # pastikan tidak ada file env/secret yang muncul di repo
+git -C <repo> status --short   # confirm no env/secret files leaked into the repo
 ```
 
-Jika ingin satu arsip, ekstrak bertahap: `tar -xzf arsip.tgz -C <repo> data` lalu
-`tar -xzf arsip.tgz -C ~/.config/remote-jobs-agent opencode-go.env service.env`. Jangan
-pernah mengekstrak seluruh arsip yang berisi env ke root repo.
+**Key-loss warning:** losing `.master.key` (and having no `RJA_DATA_KEY`) makes
+encrypted profiles, resumes, drafts, caches, and channel configs unrecoverable.
+Keep a secure separate copy of the key; do not store it beside a shared archive.
+SQLite migrations run forward on startup; never roll back database files without a
+matching data backup.
 
-Peringatan: kehilangan `.master.key` (dan tidak punya `RJA_DATA_KEY`) membuat data terenkripsi
-(profil sensitif, resume, draft, cache, secret) tidak bisa dipulihkan. Backup `.master.key`
-secara terpisah dan aman; jangan menaruhnya di folder yang sama dengan arsip yang dibagikan.
+## 4. Logs and retention
 
-## 3. Log & retensi
+- The app writes logs to stdout/stderr only (systemd journald in service mode);
+  no application log files are created. Data Inventory lists logs as
+  `journald (systemd) / stderr` (not deletable from the app). Manage retention with
+  journald (e.g. `journalctl --vacuum-time=...`).
+- Application logging goes through `install_log_redaction()` to mask passwords,
+  tokens, secrets, API keys, and sensitive fields. Do not add request bodies, full
+  query strings, auth/cookie headers, LLM prompts, or email/webhook payloads to
+  logs.
+- `RetentionService.cleanup()` runs periodically from the scheduler worker and via
+  `remote-jobs-agent maintenance --once --data-dir <data-dir>`. It prunes expired
+  job cache, LLM cache/usage, digests/outbox, security events, sessions, and
+  unreferenced jobs according to the per-account retention settings (defaults: job
+  cache 30 days, LLM cache 7 days, digests 30 days, outbox 30 days, LLM usage 90
+  days, security events 90 days; admin UI bounds apply). There is no rotating file
+  handler; if adding file logging later, add rotation and update Data Inventory.
 
-- Di deployment systemd, stdout/stderr aplikasi masuk ke **journald** dan dirotasi oleh
-  journald (`journalctl --vacuum-time=...` sesuai kebijakan host). Tidak ada file
-  `data/logs/*.log` yang dibuat oleh aplikasi; Data Inventory mencatat lokasi
-  `journald (systemd) / stderr` (tidak dapat dihapus dari aplikasi; kelola lewat journald).
-- Log aplikasi sudah melewati filter redaksi (`install_log_redaction`) sehingga password,
-  token, secret, API key, dan field sensitif lain disamarkan. Jangan pernah menambah log
-  request body, query string penuh, header auth/cookie, prompt LLM, atau payload email/webhook.
-- `RetentionService.cleanup()` (dipanggil worker periodik dan `maintenance --once`) membersihkan
-  `security_events` sesuai `security_log_days`, cache, session, digest/outbox, dan job yang tidak
-  direferensikan. Rotasi file log aplikasi (`RotatingFileHandler`) belum diimplementasikan; jika
-  membutuhkan file log lokal, tambahkan handler dengan rotasi dan sesuaikan Data Inventory.
-- Rotasi log pada deployment ini adalah tanggung jawab journald (bukan file handler aplikasi);
-  kebijakan retensi `data/` dan `security_events` tetap diatur lewat Data & Privacy.
+## 5. SMTP / webhook / LLM
 
-## 4. SMTP / webhook / LLM
+- **OpenCode Go (optional):** `OPENCODE_GO_BASE_URL=https://opencode.ai/inference/go/openai/v1`
+  and `OPENCODE_GO_API_KEY` in a mode-`600` service env file (or vault secret lookup
+  key `llm.opencode_go_api_key`). Model is locked to `deepseek-v4.1-flash`; the
+  provider sends the required `x-opencode-session` header. Enable AI per profile
+  (`enabled` + `allow_profile_data`) and run a scan; fallback is deterministic on
+  any failure/budget/config issue. Rotate the key by updating the env file,
+  restarting, checking `/healthz`, and running a scan; the old key is not stored in
+  DB/logs.
+- **SMTP:** configure host (public DNS, guarded against private/loopback IPs),
+  port 1–65535, `starttls` or `ssl`, username/password (encrypted in vault),
+  from/to addresses. Test button sends a rate-limited (1/minute) test message.
+  Email is only enqueued for **scheduled** scans when both the profile delivery
+  toggle and the configured/enabled account channel allow it. `RJA_ALLOW_PRIVATE_SMTP=1`
+  is only for local dev/test (e.g. the TLS smoke script) and never relaxes webhook
+  guards.
+- **Webhook:** requires `https://`, a public host (private/loopback/metadata IPs
+  blocked on configure and send), and a ≥16-character secret stored encrypted.
+  Requests include `X-RJA-Signature: sha256=<HMAC-SHA256 hex>`,
+  `X-RJA-Idempotency-Key`, and `X-RJA-Event`; outbox retries up to 3 attempts with
+  60 s/300 s backoff. Test sending via `/settings/delivery` (rate-limited 1/minute).
+- **Local transport smoke (no external network):**
+  `uv run python scripts/live_transport_smoke.py` exercises SMTP STARTTLS and HTTPS
+  webhook HMAC against local TLS sinks; expected final line
+  `live_transport_smoke: PASS`. Never use its resolver stub/private-SMTP flag in
+  production.
 
-- **OpenCode Go:** `OPENCODE_GO_BASE_URL=https://opencode.ai/inference/go/openai/v1`,
-  `OPENCODE_GO_API_KEY` di env service (mode `600`; belum ada UI/CLI vault secret). Model terkunci
-  `deepseek-v4.1-flash`. Uji live: aktifkan AI di profil (`enabled` + `allow_profile_data`), scan,
-  lalu cek `llm_usage`/hasil explanation; kegagalan selalu fallback deterministik. Rotasi key:
-  perbarui file env `600`, restart service, verifikasi `healthz` dan satu scan; key lama tidak
-  disimpan di DB/log.
-- **SMTP:** host harus public/terdaftar DNS; port + `starttls`/`ssl`; password disimpan
-  terenkripsi di vault. Tombol Test di `/settings/delivery` mengirim pesan uji (rate limit
-  1/menit per channel). Email hanya di-enqueue untuk scan **terjadwal** bila channel akun dan
-  toggle profil sama-sama aktif.
-- **Webhook:** wajib `https://` + host public (private/loopback/metadata diblokir di configure
-  dan send); secret ≥16 karakter untuk HMAC `X-RJA-Signature`; header idempotency
-  `X-RJA-Idempotency-Key`; retry max 3 dengan backoff. Uji live dengan endpoint HTTPS milik
-  Anda, lalu cek status outbox/digest.
-- `RJA_ALLOW_PRIVATE_SMTP=1` hanya untuk dev/test email lokal; **tidak** melonggarkan guard
-  webhook.
-
-## 5. Update & rollback kode
+## 6. Update and rollback
 
 ```bash
-# dari repo; pastikan working tree bersih dan commit sudah ada
+# from the repo; working tree should be clean and commit present
 git status --short
 uv sync --locked
 uv run ruff check .
-uv run pytest
+uv run pytest                 # offline; live smoke skipped by default
 systemctl --user restart remote-jobs-agent.service
 curl -fsS <base-url>/healthz
 ```
 
-Rollback: checkout commit sebelumnya, `uv sync --locked`, jalankan test, restart service.
-Jangan rollback database tanpa backup `data/` yang sesuai; migrasi SQLite berjalan maju saat
-startup.
+Rollback: check out the previous commit, `uv sync --locked`, run tests, restart the
+service. Protect `<data-dir>` with a backup before any rollback; migrations only run
+forward on startup.
 
-## 6. Tailscale & akses
+## 7. Access, first-run, and quick checks
 
-- IP Tailscale saat ini `<bind-host>`; jika IP/host berubah, perbarui
-  `RJA_HOST`/`RJA_TRUSTED_HOSTS` di `service.env` lalu restart.
-- `/setup` hanya terbuka saat `accounts == 0`; setelah owner ada, `/setup` terkunci dan semua
-  halaman mengarah ke `/login` bila belum login.
-- Member baru hanya lewat undangan owner di `/accounts`; jangan berbagi password/owner.
-
-## 7. Cek cepat "siap pakai"
+- `/setup` is open only while zero accounts exist; after the first owner is created,
+  `/setup` locks (redirects to `/login`) and other pages redirect to `/login` when
+  signed out.
+- New members are created only via owner invitations at `/accounts` (absolute URL,
+  removable/revocable and recreatable). Do not share owner credentials.
+- If the private IP/host or TLS setup changes, update `RJA_HOST`/`RJA_TRUSTED_HOSTS`/
+  `RJA_COOKIE_SECURE` in the env file and restart.
 
 ```bash
 systemctl --user is-active remote-jobs-agent.service
 curl -fsS <base-url>/healthz
-curl -fsS -o /dev/null -w 'setup=%{http_code}\n' <base-url>/setup
-curl -fsS -o /dev/null -w 'favicon=%{http_code}\n' <base-url>/favicon.ico
+curl -sS -o /dev/null -w 'setup=%{http_code}\n' <base-url>/setup
+curl -sS -o /dev/null -w 'favicon=%{http_code}\n' <base-url>/favicon.ico
 journalctl --user -u remote-jobs-agent.service -n 30 --no-pager
 ```
 
-Checklist manual yang belum bisa dibuktikan dari test offline: tab icon 16/32px di browser
-light/dark, focus keyboard, screen reader, live SMTP/webhook, dan TLS/reverse proxy bila
-dipakai. Lihat `docs/research/logo-identity-2026-12-21.md` dan
-`docs/research/e2e-ui-ux-gap-audit-2026-12-21.md` untuk daftar gap terbaru.
+Manual verification not covered by offline tests: human usability sessions,
+screen-reader pass, native Indonesian copy review, backup/restore drill, real
+external SMTP/webhook/TLS delivery, and browser tab icons in light/dark themes.
+See [`docs/audits/`](audits/) for the latest automated browser/axe evidence and
+[`docs/live-smoke.md`](live-smoke.md) for opt-in live checks.

@@ -1,5 +1,10 @@
 # UI flow clarity & job flag dictionary — Dispatch Desk research (snapshot 2026-12-20)
 
+> **Historical snapshot (2026-12-20).** This file records research/planning/audit evidence
+> as of that date/commit, not a current contract. Current guides: [docs index](../README.md),
+> [architecture](../architecture.md), [user-flow](../user-flow.md); counts/labels may have
+> changed since this snapshot.
+
 **Question:** For the local-first "Dispatch Desk" web app: what exactly does every pipeline flag mean and why does it appear, where is the current setup → profile/criteria → scan → inbox → evidence → draft → tracker/delivery flow unclear, and what frontend/UX/accessibility changes turn it into an understandable step-by-step desk?
 
 **Snapshot:** Repo `remote-jobs-agent` at HEAD `d405b88` (2026-12-20). While this note was being written, concurrent uncommitted edits appeared in the working tree (`web/presentation.py`, `partials/flow_rail.html`, `partials/flag_legend.html`, `review.flag.*`/`flow.*` i18n keys, template/CSS/route edits, `tests/web/test_ui_flow.py`). **All `file:line` citations below refer to HEAD `d405b88`** (checked with `git show HEAD:<path>`) unless explicitly marked as in-progress; re-check line numbers before applying the delta. I changed no code, committed nothing, and ran no live source/LLM/network calls beyond read-only fetches of public UX guidance.

@@ -1,5 +1,10 @@
 # Web Interface Guidelines review — 2026-12-24
 
+> **Historical snapshot (2026-12-24).** This file records research/planning/audit evidence
+> as of that date/commit, not a current contract. Current guides: [docs index](../README.md),
+> [architecture](../architecture.md), [user-flow](../user-flow.md); counts/labels may have
+> changed since this snapshot.
+
 Fresh guidelines fetched from
 `https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/main/command.md`
 (191 lines) and applied to the header, flow rail, alerts, and login screenshot

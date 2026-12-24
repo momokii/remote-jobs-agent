@@ -1,5 +1,10 @@
 # UI polish: validation, ISO inputs, mobile evidence, digests, and Indonesian copy (remote-jobs-agent, snapshot 2026-12-24)
 
+> **Historical snapshot (2026-12-24).** This file records research/planning/audit evidence
+> as of that date/commit, not a current contract. Current guides: [docs index](../README.md),
+> [architecture](../architecture.md), [user-flow](../user-flow.md); counts/labels may have
+> changed since this snapshot.
+
 **Question:** What are the proper, evidence-based patterns to finish the remaining non-technical UI polish: (1) suppressing native browser validation bubbles via `novalidate` + complete field-level/inline errors + summary links/focus across login/setup/invite/account/profiles/dossier/privacy/delivery; (2) better country/currency/region inputs for non-technical users (datalist/select/checkbox patterns, ISO codes, multi-value constraints); (3) mobile evidence navigation/back-to-results; (4) making in-app/email digests readable/localized without raw flag/link-kind codes; (5) Indonesian plain-language terminology/naturalness for job-seeker UI?
 
 **Snapshot:** HEAD `7796019680e3c1415e8c711201dca3cd0ecb9bfc` (`7796019`, 2026-12-24). While this note was being written, another worker was concurrently editing the working tree (validation/input/digest routes, templates, i18n, CSS, `spec/SPEC-ui-polish.md`). **All `file:line` citations below refer to HEAD `7796019`**, read from an isolated `git archive HEAD` snapshot in `/tmp/rja-head`; do not confuse them with in-progress working-tree line numbers. I edited no code/secrets, committed nothing, and wrote only this note.

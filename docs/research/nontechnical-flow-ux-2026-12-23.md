@@ -1,5 +1,10 @@
 # Non-technical job-seeker flow & UI/UX clarity — remote-jobs-agent (snapshot 2026-12-23)
 
+> **Historical snapshot (2026-12-23).** This file records research/planning/audit evidence
+> as of that date/commit, not a current contract. Current guides: [docs index](../README.md),
+> [architecture](../architecture.md), [user-flow](../user-flow.md); counts/labels may have
+> changed since this snapshot.
+
 **Question:** For a non-technical job seeker (not a developer or ops user), is the current first-run → profile → scan → inbox → evidence → draft → tracker path understandable, and which remaining clarity/usability/data-presentation gaps should be fixed first?
 
 **Snapshot:** HEAD `1ef7c4275431cc38e804d61bf526e93c17106ff7` (`1ef7c42`, 2026-12-23; post browser/axe + PWA + final P2 commits). Working tree clean at audit time. The audit itself ran 2026-12-24 03:45 UTC (10:45 WIB). All `file:line` citations below are repo-relative and refer to this HEAD; re-check line numbers if HEAD moves. I changed no code, committed nothing, and wrote only this note.

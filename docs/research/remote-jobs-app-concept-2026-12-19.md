@@ -1,5 +1,10 @@
 # Ide & Arsitektur App — dari V0 dry-run ke aplikasi remote-jobs-agent (snapshot 2026-12-19)
 
+> **Historical snapshot (2026-12-19).** This file records research/planning/audit evidence
+> as of that date/commit, not a current contract. Current guides: [docs index](../README.md),
+> [architecture](../architecture.md), [user-flow](../user-flow.md); counts/labels may have
+> changed since this snapshot.
+
 **Pertanyaan:** "$research secara sekarang berarti secara ide gimana jadi appnya?" — dengan kondisi repo saat ini, bagaimana ide/ bentuk aplikasi yang masuk akal dan jalur bertahap dari V0 dry-run ke app yang bisa dipakai?
 
 **Snapshot:** 2026-12-19; repo `remote-jobs-agent` di commit `35bc178` (V0 dry-run T2–T7 selesai).

@@ -1,5 +1,10 @@
 # Repo GitHub untuk remote jobs: apakah `remoteintech/remote-jobs` yang paling populer? (snapshot 2026-12-19 UTC)
 
+> **Historical snapshot (2026-12-18).** This file records research/planning/audit evidence
+> as of that date/commit, not a current contract. Current guides: [docs index](../README.md),
+> [architecture](../architecture.md), [user-flow](../user-flow.md); counts/labels may have
+> changed since this snapshot.
+
 **Pertanyaan:** `remoteintech/remote-jobs` dan repo sejenis sedang ramai dibicarakan; apakah `remoteintech/remote-jobs` benar-benar repo GitHub paling populer/ramai untuk remote jobs, atau ada yang lain?
 **Snapshot data:** 2026-12-19, 02:08–02:18 UTC. Verifikasi ganda metrik 31 repo: **02:12:16Z dan 02:13:35Z** (semua angka identik); cross-check akhir untuk dua repo teratas: **02:17:54Z**.
 **Sumber utama:** GitHub REST API publik (API version `2026-03-10`) dan dokumentasi resmi GitHub. Tidak ada sumber sekunder untuk angka-angka utama.

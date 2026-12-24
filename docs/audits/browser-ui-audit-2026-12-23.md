@@ -1,5 +1,10 @@
 # Browser + axe UI audit — 2026-12-23
 
+> **Historical snapshot (2026-12-23).** This file records research/planning/audit evidence
+> as of that date/commit, not a current contract. Current guides: [docs index](../README.md),
+> [architecture](../architecture.md), [user-flow](../user-flow.md); counts/labels may have
+> changed since this snapshot.
+
 **Scope:** real Chromium run against a temporary fixture-backed instance of the
 local web app (synthetic owner/profile, freehire + zeroghostjobs fixtures, scan,
 digest, draft), at desktop 1440×960 and mobile 390×844.

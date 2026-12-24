@@ -24,7 +24,7 @@
   </ul>
 </details>
 {% endif %}
-<section class="panel">
+<section class="panel" data-digest-card>
   <h2>{{ t('delivery.digest.matches_title', count=digest.matches|length) }}</h2>
   <p class="muted">{{ t('delivery.digest.stats', shortlisted=digest.stats.get('shortlisted', 0), excluded=digest.stats.get('excluded', 0), duplicates=digest.stats.get('duplicates', 0)) }}</p>
   {% if digest.warnings %}

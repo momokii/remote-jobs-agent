@@ -447,7 +447,9 @@ def test_mobile_back_link_and_structured_localized_digest(logged_in) -> None:
     assert "Back to results" not in detail.text
     # Structured primary card uses friendly labels and no raw flag codes.
     card = re.search(
-        r'<section class="panel">\s*<h2>Matches in this digest.*?</section>', detail.text, re.S
+        r'<section class="panel" data-digest-card>\s*<h2>Matches in this digest.*?</section>',
+        detail.text,
+        re.S,
     )
     assert card is not None
     assert "Age is approximate" in card.group(0)
@@ -471,7 +473,7 @@ def test_mobile_back_link_and_structured_localized_digest(logged_in) -> None:
     assert "Lowongan di ringkasan ini" in localized.text
     assert "AI tidak tersedia atau dilewati" in localized.text
     id_card = re.search(
-        r'<section class="panel">\s*<h2>Lowongan di ringkasan ini.*?</section>',
+        r'<section class="panel" data-digest-card>\s*<h2>Lowongan di ringkasan ini.*?</section>',
         localized.text,
         re.S,
     )

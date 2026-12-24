@@ -13,9 +13,7 @@
     <a class="btn" href="/profiles/new">{{ t('profiles.new') }}</a>
   </div>
 </div>
-{% if errors %}
-<div class="danger-box" role="alert"><ul>{% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}</ul></div>
-{% endif %}
+{% include "partials/error_summary.html" %}
 {% if profiles %}
 <div class="table-wrap panel">
   <table>

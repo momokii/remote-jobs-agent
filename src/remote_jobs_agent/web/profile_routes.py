@@ -36,6 +36,16 @@ def _csv(value: str) -> list[str]:
     return [item.strip() for item in value.split(",") if item.strip()]
 
 
+def _form_csv(form: Any, key: str) -> list[str]:
+    if hasattr(form, "getlist"):
+        values = [str(item) for item in form.getlist(key)]
+        if values:
+            if len(values) == 1:
+                return _csv(values[0])
+            return [item.strip() for item in values if item.strip()]
+    return _csv(str(form.get(key, "") or ""))
+
+
 def _criteria_form_values(criteria: Criteria) -> dict[str, Any]:
     return {
         "titles_any": ", ".join(criteria.titles_any),
@@ -43,6 +53,7 @@ def _criteria_form_values(criteria: Criteria) -> dict[str, Any]:
         "skills_any": ", ".join(criteria.skills_any),
         "skills_all": ", ".join(criteria.skills_all),
         "seniority": ", ".join(criteria.seniority),
+        "seniority_values": list(criteria.seniority),
         "exclude_sources": ", ".join(criteria.exclude_sources),
         "countries": ", ".join(criteria.remote.countries),
         "regions": ", ".join(criteria.remote.regions),
@@ -53,6 +64,7 @@ def _criteria_form_values(criteria: Criteria) -> dict[str, Any]:
         "salary_min": "" if criteria.salary_min is None else criteria.salary_min,
         "salary_currency": criteria.salary_currency or "",
         "employment_type": ", ".join(criteria.employment_type),
+        "employment_type_values": list(criteria.employment_type),
         "exclude_companies": ", ".join(criteria.exclude_companies),
         "exclude_keywords": ", ".join(criteria.exclude_keywords),
     }
@@ -73,23 +85,23 @@ def _parse_int(raw: str, field: str, *, optional: bool = True) -> int | None:
 def _build_criteria_from_form(form: Any) -> Criteria:
     payload: dict[str, Any] = {
         "version": 2,
-        "titles_any": _csv(form.get("titles_any", "")),
-        "titles_exclude": _csv(form.get("titles_exclude", "")),
-        "skills_any": _csv(form.get("skills_any", "")),
-        "skills_all": _csv(form.get("skills_all", "")),
-        "seniority": _csv(form.get("seniority", "")),
-        "exclude_sources": _csv(form.get("exclude_sources", "")),
+        "titles_any": _form_csv(form, "titles_any"),
+        "titles_exclude": _form_csv(form, "titles_exclude"),
+        "skills_any": _form_csv(form, "skills_any"),
+        "skills_all": _form_csv(form, "skills_all"),
+        "seniority": _form_csv(form, "seniority"),
+        "exclude_sources": _form_csv(form, "exclude_sources"),
         "remote": {
             "worldwide_only": form.get("worldwide_only") is not None,
-            "countries": _csv(form.get("countries", "")),
-            "regions": _csv(form.get("regions", "")),
+            "countries": _form_csv(form, "countries"),
+            "regions": _form_csv(form, "regions"),
         },
         "max_age_days": _parse_int(form.get("max_age_days", ""), "max_age_days"),
         "limit": _parse_int(form.get("limit", "20"), "limit", optional=False),
         "exclude_agencies": form.get("exclude_agencies") is not None,
-        "employment_type": _csv(form.get("employment_type", "")),
-        "exclude_companies": _csv(form.get("exclude_companies", "")),
-        "exclude_keywords": _csv(form.get("exclude_keywords", "")),
+        "employment_type": _form_csv(form, "employment_type"),
+        "exclude_companies": _form_csv(form, "exclude_companies"),
+        "exclude_keywords": _form_csv(form, "exclude_keywords"),
     }
     salary_min = _parse_int(form.get("salary_min", ""), "salary_min")
     currency = (form.get("salary_currency", "") or "").strip()
@@ -173,6 +185,8 @@ def _criteria_form_preview(form: Any) -> dict[str, Any]:
         "salary_min": form.get("salary_min", ""),
         "salary_currency": form.get("salary_currency", ""),
         "employment_type": form.get("employment_type", ""),
+        "seniority_values": _form_csv(form, "seniority"),
+        "employment_type_values": _form_csv(form, "employment_type"),
         "exclude_companies": form.get("exclude_companies", ""),
         "exclude_keywords": form.get("exclude_keywords", ""),
     }
@@ -340,6 +354,28 @@ def _focus_field_for(section: str, messages: list[str]) -> str:
     return ""
 
 
+_CRITERIA_ERROR_FIELDS = {
+    "criteria.error.country": "countries",
+    "criteria.error.seniority": "seniority",
+    "criteria.error.employment_type": "employment_type",
+    "criteria.error.currency": "salary_currency",
+    "criteria.error.region": "regions",
+    "criteria.error.max_age": "max_age_days",
+}
+
+
+def _field_errors_for(
+    section: str, messages: list[str]
+) -> tuple[dict[str, str], list[dict[str, str]]]:
+    field_errors: dict[str, str] = {}
+    for message in messages:
+        field = _CRITERIA_ERROR_FIELDS.get(message) or _focus_field_for(section, [message])
+        if field and field not in field_errors:
+            field_errors[field] = message
+    items = [{"field": field, "message": message} for field, message in field_errors.items()]
+    return field_errors, items
+
+
 def _render_dossier(
     request: Request,
     account: Account,
@@ -431,19 +467,22 @@ def profile_create(
                 raise ValidationError("criteria JSON is invalid") from exc
         profile = services.profiles.create_profile(account.id, name=name, criteria=criteria)
     except CriteriaError as exc:
+        messages = _localize_criteria_errors(exc.errors)
         return render_template(
             request,
             "profiles/new.html",
             {
                 "form": {"name": name, "criteria_json": criteria_json},
-                "errors": _localize_criteria_errors(exc.errors),
+                "errors": messages,
+                "error_items": [{"field": "criteria_json", "message": messages[0]}],
+                "field_errors": {"criteria_json": messages[0]} if messages else {},
                 "focus_field": "criteria_json",
             },
             status_code=400,
         )
     except ValidationError as exc:
         messages = error_messages(exc)
-        focus_field = (
+        field = (
             "criteria_json"
             if any("criteria" in message.lower() for message in messages)
             else "name"
@@ -454,7 +493,9 @@ def profile_create(
             {
                 "form": {"name": name, "criteria_json": criteria_json},
                 "errors": messages,
-                "focus_field": focus_field,
+                "error_items": [{"field": field, "message": message} for message in messages],
+                "field_errors": {field: messages[0]} if messages else {},
+                "focus_field": field,
             },
             status_code=400,
         )
@@ -507,16 +548,20 @@ async def profile_identity_update(
         data = _parse_profile_data_from_form(form)
         services.profiles.set_profile_data(account.id, profile_id, data)
     except ValidationError as exc:
+        messages = error_messages(exc)
+        field_errors, error_items = _field_errors_for("identity", messages)
         return _render_dossier(
             request,
             account,
             profile,
-            errors=error_messages(exc),
+            errors=messages,
             status_code=400,
+            field_errors=field_errors,
+            error_items=error_items,
             profile_data=_profile_data_preview(form),
             standard_answers_text=str(form.get("standard_answers", "")),
             error_section="identity",
-            focus_field=_focus_field_for("identity", error_messages(exc)),
+            focus_field=next(iter(field_errors), "full_name"),
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 
@@ -536,26 +581,34 @@ async def profile_criteria_update(
         criteria = _build_criteria_from_form(form)
         services.profiles.import_criteria(account.id, profile_id, criteria.to_dict())
     except CriteriaError as exc:
+        messages = _localize_criteria_errors(exc.errors)
+        field_errors, error_items = _field_errors_for("criteria", messages)
         return _render_dossier(
             request,
             account,
             profile,
-            errors=_localize_criteria_errors(exc.errors),
+            errors=messages,
             status_code=400,
+            field_errors=field_errors,
+            error_items=error_items,
             criteria_form=_criteria_form_preview(form),
             error_section="criteria",
-            focus_field=_focus_field_for("criteria", [exc.errors[0]] if exc.errors else []),
+            focus_field=next(iter(field_errors), "titles_any"),
         )
     except ValidationError as exc:
+        messages = error_messages(exc)
+        field_errors, error_items = _field_errors_for("criteria", messages)
         return _render_dossier(
             request,
             account,
             profile,
-            errors=error_messages(exc),
+            errors=messages,
             status_code=400,
+            field_errors=field_errors,
+            error_items=error_items,
             criteria_form=_criteria_form_preview(form),
             error_section="criteria",
-            focus_field=_focus_field_for("criteria", error_messages(exc)),
+            focus_field=next(iter(field_errors), "titles_any"),
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 
@@ -645,15 +698,19 @@ async def profile_llm_update(
                     profile_id=profile_id,
                 )
     except ValidationError as exc:
+        messages = error_messages(exc)
+        field_errors, error_items = _field_errors_for("llm", messages)
         return _render_dossier(
             request,
             account,
             profile,
-            errors=error_messages(exc),
+            errors=messages,
             status_code=400,
+            field_errors=field_errors,
+            error_items=error_items,
             llm_settings=_llm_settings_preview(form),
             error_section="llm",
-            focus_field=_focus_field_for("llm", error_messages(exc)),
+            focus_field=next(iter(field_errors), "llm_enabled"),
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 
@@ -688,15 +745,19 @@ async def profile_schedule_update(
         services.profiles.set_schedule(account.id, profile_id, schedule)
         services.scheduler.ensure_schedule_state(account.id, profile_id)
     except ValidationError as exc:
+        messages = error_messages(exc)
+        field_errors, error_items = _field_errors_for("schedule", messages)
         return _render_dossier(
             request,
             account,
             profile,
-            errors=error_messages(exc),
+            errors=messages,
             status_code=400,
+            field_errors=field_errors,
+            error_items=error_items,
             schedule=_schedule_preview(form),
             error_section="schedule",
-            focus_field=_focus_field_for("schedule", error_messages(exc)),
+            focus_field=next(iter(field_errors), "schedule_mode"),
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 
@@ -730,15 +791,19 @@ async def profile_delivery_update(
                     profile_id=profile_id,
                 )
     except ValidationError as exc:
+        messages = error_messages(exc)
+        field_errors, error_items = _field_errors_for("delivery", messages)
         return _render_dossier(
             request,
             account,
             profile,
-            errors=error_messages(exc),
+            errors=messages,
             status_code=400,
+            field_errors=field_errors,
+            error_items=error_items,
             delivery=_delivery_preview(form),
             error_section="delivery",
-            focus_field=_focus_field_for("delivery", error_messages(exc)),
+            focus_field=next(iter(field_errors), "delivery_email"),
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.saved"))
 

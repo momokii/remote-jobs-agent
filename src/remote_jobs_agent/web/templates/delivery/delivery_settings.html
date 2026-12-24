@@ -7,9 +7,7 @@
     <p><a href="/profiles">{{ t('nav.profiles') }}</a> · <a href="/settings/data-privacy">{{ t('nav.data_privacy') }}</a></p>
   </div>
 </div>
-{% if errors %}
-<div class="danger-box" role="alert"><ul>{% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}</ul></div>
-{% endif %}
+{% include "partials/error_summary.html" %}
 <section class="panel">
   <h2>{{ t('delivery.clarity.title') }}</h2>
   <p class="muted">{{ t('delivery.clarity.body') }}</p>

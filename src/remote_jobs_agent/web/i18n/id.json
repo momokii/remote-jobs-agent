@@ -832,5 +832,17 @@
   "auth.login.throttled_title": "Masuk dijeda sebentar",
   "errors.check_title": "Periksa kembali isian Anda",
   "nav.main": "Menu utama",
-  "auth.logout.done": "Anda sudah keluar."
+  "auth.logout.done": "Anda sudah keluar.",
+  "profiles.seniority.intern": "Magang",
+  "profiles.seniority.junior": "Junior",
+  "profiles.seniority.mid": "Menengah",
+  "profiles.seniority.senior": "Senior",
+  "profiles.seniority.lead": "Lead",
+  "profiles.seniority.staff": "Staff",
+  "profiles.seniority.principal": "Principal",
+  "profiles.employment.full_time": "Penuh waktu",
+  "profiles.employment.part_time": "Paruh waktu",
+  "profiles.employment.contract": "Kontrak",
+  "profiles.employment.internship": "Magang",
+  "profiles.employment.freelance": "Lepas"
 }

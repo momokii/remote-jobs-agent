@@ -7,11 +7,7 @@
     <p>{{ account.email }} — {{ t('auth.role.' ~ account.role) }}</p>
   </div>
 </div>
-{% if errors %}
-<div class="danger-box" role="alert">
-  <ul>{% for error in errors %}<li>{{ t(error) }}</li>{% endfor %}</ul>
-</div>
-{% endif %}
+{% include "partials/error_summary.html" %}
 <div class="stack narrow-md">
   <section class="panel">
     <h2>{{ t('auth.form.display_name') }} &amp; {{ t('auth.form.locale') }}</h2>

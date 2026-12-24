@@ -7,9 +7,7 @@
     <p>{{ t('privacy.intro') }}</p>
   </div>
 </div>
-{% if errors %}
-<div class="danger-box" role="alert"><ul>{% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}</ul></div>
-{% endif %}
+{% include "partials/error_summary.html" %}
 <div class="stack">
   <section class="panel">
     <p><strong>{{ t('privacy.intro') }}</strong></p>

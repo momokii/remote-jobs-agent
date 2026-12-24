@@ -1,23 +1,24 @@
 {% extends "base.html" %}
+{% macro field_error(field) %}{% if field_errors and field_errors.get(field) %}<p class="error-text" id="error-{{ field }}">{{ t(field_errors[field]) }}</p>{% endif %}{% endmacro %}
 {% block title %}{{ t('profiles.create.title') }} — {{ t('app.name') }}{% endblock %}
 {% block content %}
 <div class="page-header"><h1>{{ t('profiles.create.title') }}</h1></div>
 {% include "partials/flow_rail.html" %}
-{% if errors %}
-<div class="danger-box" role="alert"><ul>{% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}</ul></div>
-{% endif %}
+{% include "partials/error_summary.html" %}
 <section class="panel narrow">
   <form method="post" action="/profiles" class="stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="field">
       <label for="name">{{ t('profiles.name') }}</label>
       <input id="name" name="name" type="text" required maxlength="80" value="{{ form.name or '' }}" {% if errors and focus_field != 'criteria_json' %}data-focus-error aria-invalid="true"{% endif %}>
+      {{ field_error('name') }}
     </div>
     <details class="details-panel"{% if errors and focus_field == 'criteria_json' %} open{% endif %}>
       <summary>{{ t('profiles.import_criteria') }} ({{ t('common.optional') }})</summary>
       <div class="field">
         <label for="criteria_json">{{ t('profiles.import_criteria') }}</label>
         <textarea id="criteria_json" name="criteria_json" rows="6" spellcheck="false" {% if errors and focus_field == 'criteria_json' %}data-focus-error aria-invalid="true"{% endif %}>{{ form.criteria_json or '' }}</textarea>
+      {{ field_error('criteria_json') }}
         <span class="help">{{ t('profiles.criteria_json_help') }}</span>
       </div>
     </details>

@@ -1,0 +1,16 @@
+{% if errors %}
+<div class="danger-box" role="alert" id="errors-{{ error_section or 'page' }}">
+  <p class="alert-title">{{ t(error_title or 'errors.check_title') }}</p>
+  {% if error_items %}
+  <ul class="error-summary-list">
+    {% for item in error_items %}
+    <li><a href="#{{ item.field }}">{{ t(item.message) }}</a></li>
+    {% endfor %}
+  </ul>
+  {% elif errors|length == 1 %}
+  <p class="alert-body">{{ t(errors[0]) }}</p>
+  {% else %}
+  <ul>{% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}</ul>
+  {% endif %}
+</div>
+{% endif %}

@@ -450,6 +450,8 @@ def test_profile_form_validation_preserves_values_and_handles_criteria_errors(lo
     assert "data-focus-error" in identity.text
     assert re.search(r'id="email"[^>]*data-focus-error', identity.text) is not None
     assert re.search(r'id="email"[^>]*aria-invalid="true"', identity.text) is not None
+    assert 'href="#email"' in identity.text
+    assert 'id="error-email"' in identity.text
 
     token = csrf_from(client.get(f"/profiles/{profile_id}").text)
     bad_answers = client.post(
@@ -487,6 +489,8 @@ def test_profile_form_validation_preserves_values_and_handles_criteria_errors(lo
     assert 'value="go-role"' in criteria.text
     assert 'value="USA"' in criteria.text
     assert re.search(r'id="countries"[^>]*data-focus-error', criteria.text) is not None
+    assert 'href="#countries"' in criteria.text
+    assert 'id="error-countries"' in criteria.text
 
     token = csrf_from(client.get(f"/profiles/{profile_id}").text)
     llm = client.post(
@@ -496,6 +500,8 @@ def test_profile_form_validation_preserves_values_and_handles_criteria_errors(lo
     assert llm.status_code == 400
     assert 'value="0"' in llm.text
     assert re.search(r'id="max_calls_per_run"[^>]*data-focus-error', llm.text) is not None
+    assert 'href="#max_calls_per_run"' in llm.text
+    assert 'id="error-max_calls_per_run"' in llm.text
 
     token = csrf_from(client.get(f"/profiles/{profile_id}").text)
     schedule = client.post(
@@ -531,6 +537,30 @@ def test_nontechnical_copy_progressive_ui_and_localized_criteria_errors(logged_i
     assert "What is the job title" not in dossier.text
     assert "Advanced: AI limits" in dossier.text
     assert "More about you (optional)" in dossier.text
+    assert 'type="checkbox" name="seniority"' in dossier.text
+    assert 'type="checkbox" name="employment_type"' in dossier.text
+    token = csrf_from(dossier.text)
+    from urllib.parse import urlencode
+
+    checked = client.post(
+        f"/profiles/{profile_id}/criteria",
+        content=urlencode(
+            [
+                ("titles_any", "engineer"),
+                ("seniority", "mid"),
+                ("seniority", "senior"),
+                ("employment_type", "full_time"),
+                ("limit", "20"),
+                ("csrf_token", token),
+            ]
+        ),
+        headers={"content-type": "application/x-www-form-urlencoded"},
+        follow_redirects=False,
+    )
+    assert checked.status_code == 303
+    saved_profile = env.services.profiles.get_profile(env.owner.id, profile_id)
+    assert set(saved_profile.criteria.seniority) == {"middle", "senior"}
+    assert saved_profile.criteria.employment_type == ("full_time",)
     assert 'placeholder="e.g. Backend Engineer, Data Analyst"' in dossier.text
     token = csrf_from(dossier.text)
     bad = client.post(

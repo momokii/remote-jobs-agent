@@ -466,6 +466,31 @@ main {
   font-size: var(--text-sm);
 }
 
+.error-summary-list a {
+  color: var(--color-madder-dark);
+  font-weight: 600;
+}
+
+.field .error-text {
+  margin-top: var(--space-1);
+}
+
+.checkbox-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-1) 0;
+}
+
+.checkbox-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
 .tag {
   display: inline-flex;
   align-items: center;
@@ -1180,7 +1205,38 @@ section[id],
   .dossier-layout {
     grid-template-columns: 1fr;
   }
-  .dossier-nav,
+  .split-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .results-column {
+    display: contents;
+  }
+  .results-column > .matches-heading {
+    order: 1;
+  }
+  .results-column > .match-list {
+    order: 2;
+  }
+  .split-layout > .evidence-sheet {
+    order: 3;
+  }
+  .results-column > .pagination {
+    order: 4;
+  }
+  .dossier-nav {
+    position: static;
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: var(--space-2);
+    gap: var(--space-2);
+  }
+  .dossier-nav a {
+    white-space: nowrap;
+    border: var(--line-width) solid var(--color-line);
+    background: var(--color-surface);
+  }
   .evidence-sheet {
     position: static;
   }

@@ -832,5 +832,17 @@
   "auth.login.throttled_title": "Sign-in paused",
   "errors.check_title": "Please check the form",
   "nav.main": "Main",
-  "auth.logout.done": "You have been signed out."
+  "auth.logout.done": "You have been signed out.",
+  "profiles.seniority.intern": "Intern",
+  "profiles.seniority.junior": "Junior",
+  "profiles.seniority.mid": "Mid-level",
+  "profiles.seniority.senior": "Senior",
+  "profiles.seniority.lead": "Lead",
+  "profiles.seniority.staff": "Staff",
+  "profiles.seniority.principal": "Principal",
+  "profiles.employment.full_time": "Full-time",
+  "profiles.employment.part_time": "Part-time",
+  "profiles.employment.contract": "Contract",
+  "profiles.employment.internship": "Internship",
+  "profiles.employment.freelance": "Freelance"
 }

@@ -81,6 +81,23 @@
     }
   }
 
+  function openDetailsForHash() {
+    var hash = window.location.hash;
+    if (!hash || hash.length < 2) return;
+    var target = document.getElementById(hash.slice(1));
+    if (!target) return;
+    var details = target.closest ? target.closest("details") : null;
+    if (details && !details.open) {
+      details.open = true;
+    }
+    if (target !== document && typeof target.focus === "function") {
+      target.focus({ preventScroll: true });
+    }
+    if (typeof target.scrollIntoView === "function") {
+      target.scrollIntoView({ block: "start" });
+    }
+  }
+
   function restorePageFocus() {
     if (
       !/[?&](page|status|freshness|link_kind|q|sort|order|per_page)=/.test(
@@ -147,5 +164,7 @@
     focusSelectedEvidence();
     enhanceScanForms();
     wireScheduleFields();
+    openDetailsForHash();
+    window.addEventListener("hashchange", openDetailsForHash);
   });
 })();

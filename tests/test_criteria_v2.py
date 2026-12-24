@@ -7,7 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from remote_jobs_agent.criteria import CriteriaError, export_criteria_dict, parse_criteria
+from remote_jobs_agent.criteria import (
+    REGION_ORDER,
+    SOURCE_TYPE_ORDER,
+    CriteriaError,
+    export_criteria_dict,
+    parse_criteria,
+)
 from remote_jobs_agent.iso_codes import ISO_3166_ALPHA2, ISO_4217_CODES
 
 
@@ -110,3 +116,12 @@ def test_iso_membership_validates_country_and_currency_codes() -> None:
     )
     assert parsed.remote.countries == ("AQ", "US")
     assert parsed.salary_currency == "CHF"
+
+
+def test_region_and_source_orders_cover_all_allowed_values() -> None:
+    assert set(REGION_ORDER) == {
+        "global", "north_america", "latam", "eu", "uk", "mena", "africa", "apac", "cis", "none"
+    }
+    assert len(REGION_ORDER) == 10
+    assert set(SOURCE_TYPE_ORDER) == {"ats", "company", "aggregator", "social", "unknown"}
+    assert len(SOURCE_TYPE_ORDER) == 5

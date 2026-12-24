@@ -43,7 +43,7 @@ SENIORITY_ORDER = (
 )
 SENIORITY_VALUES = set(SENIORITY_ORDER)
 SENIORITY_ALIASES = {"mid": "middle"}
-REGION_VALUES = {
+REGION_ORDER = (
     "global",
     "north_america",
     "latam",
@@ -54,8 +54,10 @@ REGION_VALUES = {
     "apac",
     "cis",
     "none",
-}
-SOURCE_TYPE_VALUES = {"ats", "company", "aggregator", "social", "unknown"}
+)
+REGION_VALUES = set(REGION_ORDER)
+SOURCE_TYPE_ORDER = ("ats", "company", "aggregator", "social", "unknown")
+SOURCE_TYPE_VALUES = set(SOURCE_TYPE_ORDER)
 EMPLOYMENT_TYPE_ORDER = (
     "full_time",
     "part_time",

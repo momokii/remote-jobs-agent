@@ -1296,3 +1296,58 @@ section[id],
 @media (max-width: 900px) {
   .back-to-results { display: block; }
 }
+
+
+/* Read-back summary of saved job preferences (check-answers pattern). */
+.preference-summary {
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  border: var(--line-width) solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.preference-summary h3 {
+  margin-top: 0;
+  font-size: var(--text-lg);
+}
+
+.summary-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.summary-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 0.9fr) minmax(0, 2fr) auto;
+  gap: var(--space-3);
+  align-items: baseline;
+  padding: var(--space-2) 0;
+  border-bottom: var(--line-width) solid var(--color-line);
+}
+
+.summary-row:last-child {
+  border-bottom: 0;
+}
+
+.summary-row dt {
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.summary-row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.summary-change a {
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .summary-row {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+}

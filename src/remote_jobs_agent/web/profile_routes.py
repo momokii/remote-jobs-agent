@@ -10,7 +10,9 @@ from fastapi.responses import HTMLResponse, Response
 
 from remote_jobs_agent.criteria import (
     EMPLOYMENT_TYPE_ORDER,
+    REGION_ORDER,
     SENIORITY_ORDER,
+    SOURCE_TYPE_ORDER,
     CriteriaError,
     parse_criteria,
 )
@@ -66,7 +68,7 @@ def _criteria_form_values(criteria: Criteria) -> dict[str, Any]:
         "seniority_values": list(criteria.seniority),
         "exclude_sources": ", ".join(criteria.exclude_sources),
         "countries": ", ".join(criteria.remote.countries),
-        "regions": ", ".join(criteria.remote.regions),
+        "region_values": list(criteria.remote.regions),
         "worldwide_only": criteria.remote.worldwide_only,
         "max_age_days": "" if criteria.max_age_days is None else criteria.max_age_days,
         "limit": criteria.limit,
@@ -74,6 +76,7 @@ def _criteria_form_values(criteria: Criteria) -> dict[str, Any]:
         "salary_min": "" if criteria.salary_min is None else criteria.salary_min,
         "salary_currency": criteria.salary_currency or "",
         "employment_type_values": list(criteria.employment_type),
+        "exclude_source_values": list(criteria.exclude_sources),
         "exclude_companies": ", ".join(criteria.exclude_companies),
         "exclude_keywords": ", ".join(criteria.exclude_keywords),
     }
@@ -160,6 +163,8 @@ def _profile_context(services: Any, profile: Profile, **extra: Any) -> dict[str,
         "criteria_form": _criteria_form_values(profile.criteria),
         "seniority_options": SENIORITY_ORDER,
         "employment_options": EMPLOYMENT_TYPE_ORDER,
+        "region_options": REGION_ORDER,
+        "source_type_options": SOURCE_TYPE_ORDER,
         "currency_options": COMMON_CURRENCIES,
         "country_codes": COUNTRY_CODES,
         "criteria_json": json.dumps(
@@ -187,9 +192,9 @@ def _criteria_form_preview(form: Any) -> dict[str, Any]:
         "titles_exclude": form.get("titles_exclude", ""),
         "skills_any": form.get("skills_any", ""),
         "skills_all": form.get("skills_all", ""),
-        "exclude_sources": form.get("exclude_sources", ""),
+        "exclude_source_values": _form_csv(form, "exclude_sources"),
         "countries": form.get("countries", ""),
-        "regions": form.get("regions", ""),
+        "region_values": _form_csv(form, "regions"),
         "worldwide_only": form.get("worldwide_only") is not None,
         "max_age_days": form.get("max_age_days", ""),
         "limit": form.get("limit", "20"),

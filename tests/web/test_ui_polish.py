@@ -225,7 +225,9 @@ def test_profile_inputs_currency_select_datalists_and_field_errors(logged_in) ->
     dossier = client.get(f"/profiles/{profile_id}")
     assert 'list="countries-list"' in dossier.text
     assert '<datalist id="countries-list">' in dossier.text
-    assert '<datalist id="regions-list">' in dossier.text
+    assert 'type="checkbox" name="regions"' in dossier.text
+    assert 'type="checkbox" name="exclude_sources"' in dossier.text
+    assert '<datalist id="regions-list">' not in dossier.text
     assert '<select id="salary_currency" name="salary_currency"' in dossier.text
     assert "Mata uang" not in dossier.text  # EN default
 
@@ -268,6 +270,96 @@ def test_profile_new_consent_error_links_consent_field(logged_in) -> None:
     assert response.status_code == 400
     assert 'id="error-consent"' in response.text
     assert 'href="#consent"' in response.text
+
+
+def test_region_source_checkboxes_and_preference_summary(logged_in) -> None:
+    from urllib.parse import urlencode
+
+    env = logged_in
+    client = env.client
+    profile_id = _create_profile(client, "Summary Test")
+    dossier = client.get(f"/profiles/{profile_id}")
+    token = csrf_from(dossier.text)
+    response = client.post(
+        f"/profiles/{profile_id}/criteria",
+        content=urlencode(
+            [
+                ("titles_any", "Backend Engineer"),
+                ("skills_any", "go, python"),
+                ("countries", "ID, SG"),
+                ("regions", "apac"),
+                ("regions", "eu"),
+                ("salary_min", "1000"),
+                ("salary_currency", "IDR"),
+                ("employment_type", "full_time"),
+                ("max_age_days", "14"),
+                ("exclude_sources", "aggregator"),
+                ("exclude_sources", "social"),
+                ("limit", "20"),
+                ("csrf_token", token),
+            ]
+        ),
+        headers={"content-type": "application/x-www-form-urlencoded"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    saved = env.services.profiles.get_profile(env.owner.id, profile_id)
+    assert saved.criteria.remote.regions == ("apac", "eu")
+    assert saved.criteria.exclude_sources == ("aggregator", "social")
+
+    dossier = client.get(f"/profiles/{profile_id}")
+    assert "Your preferences at a glance" in dossier.text
+    assert "Backend Engineer" in dossier.text
+    assert "Indonesia (ID)" in dossier.text and "Singapore (SG)" in dossier.text
+    assert "Asia-Pacific" in dossier.text and "Europe (EU)" in dossier.text
+    assert "1000 IDR" in dossier.text
+    assert "Full-time" in dossier.text
+    assert "Job board / aggregator" in dossier.text
+    assert "Social / community" in dossier.text
+    assert 'href="#titles_any"' in dossier.text
+    assert 'href="#regions"' in dossier.text
+    assert 'href="#salary_min"' in dossier.text
+    assert 'href="#schedule_mode"' in dossier.text
+    assert re.search(
+        r'value="apac"[^>]*checked', dossier.text
+    ) or re.search(r'checked[^>]*value="apac"', dossier.text)
+    assert re.search(
+        r'value="aggregator"[^>]*checked', dossier.text
+    ) or re.search(r'checked[^>]*value="aggregator"', dossier.text)
+
+    token = csrf_from(dossier.text)
+    bad = client.post(
+        f"/profiles/{profile_id}/criteria",
+        content=urlencode(
+            [
+                ("titles_any", "Backend Engineer"),
+                ("countries", "ZZZ"),
+                ("regions", "apac"),
+                ("regions", "eu"),
+                ("exclude_sources", "social"),
+                ("limit", "20"),
+                ("csrf_token", token),
+            ]
+        ),
+        headers={"content-type": "application/x-www-form-urlencoded"},
+        follow_redirects=False,
+    )
+    assert bad.status_code == 400
+    assert 'id="error-countries"' in bad.text
+    assert re.search(r'value="apac"[^>]*checked', bad.text) or re.search(
+        r'checked[^>]*value="apac"', bad.text
+    )
+    assert re.search(r'value="social"[^>]*checked', bad.text) or re.search(
+        r'checked[^>]*value="social"', bad.text
+    )
+
+    client.get(f"/locale/id?next=/profiles/{profile_id}", follow_redirects=False)
+    localized = client.get(f"/profiles/{profile_id}")
+    assert "Ringkasan preferensi Anda" in localized.text
+    assert "Asia-Pasifik" in localized.text
+    assert "Eropa (UE)" in localized.text
+    assert "Indonesia (ID)" in localized.text
+    assert "Singapura (SG)" in localized.text
 
 
 def test_mobile_back_link_and_structured_localized_digest(logged_in) -> None:
@@ -379,6 +471,8 @@ def test_indonesian_inputs_placeholders_and_plain_language(logged_in) -> None:
     assert "Wilayah (opsional)" in dossier.text
     assert '<datalist id="countries-list">' in dossier.text
     assert '<option value="SG">Singapura</option>' in dossier.text
+    assert "Asia-Pasifik" in dossier.text
+    assert "Ringkasan preferensi Anda" in dossier.text
 
 
 def test_login_validation_error_uses_linked_summary_and_field_error(app_env) -> None:

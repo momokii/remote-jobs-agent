@@ -238,10 +238,26 @@ redirect, bukan link employer langsung.
   pindah ke kolom pertama yang bermasalah. Bagian dalam `<details>` (retensi,
   email/webhook, preferensi lanjutan) otomatis terbuka saat error. Nilai yang
   sudah diketik (non-rahasia) dipertahankan.
-- **Pilihan kode yang lebih mudah.** Negara dan wilayah punya saran datalist
-  (kode ISO tetap diterima, beberapa nilai dipisah koma); mata uang memakai
-  dropdown umum (USD, EUR, GBP, IDR, SGD, MYR, AUD, CAD, INR, JPY, RUB) dan
-  tetap menyimpan nilai lain yang sudah ada. Placeholder mengikuti bahasa UI.
+- **Pilihan kode yang lebih mudah dan tervalidasi ketat.** Negara harus kode
+  ISO 3166-1 alpha-2 yang valid (datalist menampilkan saran umum dengan nama
+  terlokalisasi; beberapa negara dipisah koma); mata uang harus kode ISO 4217
+  yang valid (dropdown berisi mata uang umum dan tetap menyimpan nilai lain
+  yang sudah ada). Wilayah dan jenis sumber yang dikecualikan memakai checkbox
+  dengan label yang jelas, bukan teks kode mentah. Placeholder mengikuti
+  bahasa UI.
+- **Ringkasan preferensi.** Di bagian preferensi ada ringkasan “Your
+  preferences at a glance” / “Ringkasan preferensi Anda” (posisi, skill, level,
+  negara, wilayah, umur lowongan, gaji, tipe kerja, sumber dikecualikan,
+  jadwal) dengan tautan **Change/Ubah** ke kolomnya; tautan ke kolom dalam
+  bagian tertutup otomatis membuka bagian itu.
+- **Hapus profil aman.** Menghapus profil meminta Anda mengetik `DELETE` dan
+  diperiksa di server; salah ketik mengembalikan pesan error di kolom dan tidak
+  menghapus data. Halaman error tidak pernah menampilkan detail exception mentah
+  yang tidak dikenal.
+- **Daftar sumber dan wilayah.** Semua 10 wilayah (`global`, `north_america`,
+  `latam`, `eu`, `uk`, `mena`, `afrika`, `apac`, `cis`, `none`) dan 5 jenis
+  sumber (`ats`, `company`, `aggregator`, `social`, `unknown`) tersedia sebagai
+  checkbox.
 - **Kembali ke hasil di ponsel.** Saat detail lowongan dibuka di layar sempit,
   tombol “Kembali ke daftar” / “Back to results” membawa kembali ke daftar hasil
   dengan filter dan halaman yang sama (`#matches-list`).

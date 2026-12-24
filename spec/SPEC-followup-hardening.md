@@ -1,6 +1,6 @@
 # Spec Delta: Follow-up Hardening — ISO Codes, Preference Summary, Safe Delete & Error Pages — V1.3
 
-Status: implemented (2026-12-24)
+Status: implemented (2026-12-24; commits `c1595d4`, `8e98462`, `831e5aa`, `f9741a3`, `2b2a2d0`)
 Origin specs: `spec/SPEC-ui-polish.md`, `spec/SPEC-profiles.md`,
 `spec/SPEC-review-tracker.md`, `spec/SPEC-privacy-data.md`.
 

@@ -49,7 +49,7 @@ from remote_jobs_agent.web.auth_routes import RedirectToLogin
 from remote_jobs_agent.web.auth_routes import router as auth_router
 from remote_jobs_agent.web.config import Settings
 from remote_jobs_agent.web.headers import SecurityHeadersMiddleware
-from remote_jobs_agent.web.i18n import get_translator, resolve_locale
+from remote_jobs_agent.web.i18n import Translator, get_translator, resolve_locale
 from remote_jobs_agent.web.templating import render_template, safe_next
 
 logger = logging.getLogger(__name__)
@@ -60,7 +60,7 @@ IMAGE_DIR = STATIC_DIR / "img"
 @dataclass
 class Services:
     settings: Settings
-    translator: object
+    translator: Translator
     db: Database
     vault: VaultService
     accounts: AccountService
@@ -124,12 +124,11 @@ def _wants_json(request: Request) -> bool:
     return request.url.path.startswith("/api") or "application/json" in accept
 
 
-def safe_error_detail(translator: object, locale: str, detail: str | None) -> str | None:
+def safe_error_detail(translator: Translator, locale: str, detail: str | None) -> str | None:
     """Return a detail only when it is a known bilingual catalog key."""
     if not detail:
         return None
-    has_key = getattr(translator, "has_key", None)
-    if callable(has_key) and (has_key(locale, detail) or has_key("en", detail)):
+    if translator.has_key(locale, detail) or translator.has_key("en", detail):
         return detail
     return None
 
@@ -155,7 +154,7 @@ def _error_response(
         body: dict[str, object] = {
             "error": {
                 "code": code or f"http_{status_code}",
-                "message": visible_detail or message_key,
+                "message": translator.t(locale, visible_detail or message_key),
             }
         }
         return JSONResponse(body, status_code=status_code)

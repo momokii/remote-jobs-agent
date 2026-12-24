@@ -66,7 +66,6 @@ def _criteria_form_values(criteria: Criteria) -> dict[str, Any]:
         "skills_any": ", ".join(criteria.skills_any),
         "skills_all": ", ".join(criteria.skills_all),
         "seniority_values": list(criteria.seniority),
-        "exclude_sources": ", ".join(criteria.exclude_sources),
         "countries": ", ".join(criteria.remote.countries),
         "region_values": list(criteria.remote.regions),
         "worldwide_only": criteria.remote.worldwide_only,
@@ -180,6 +179,7 @@ def _profile_context(services: Any, profile: Profile, **extra: Any) -> dict[str,
         "next_run_at": services.scheduler.next_run_at(profile.account_id, profile.id),
         "delivery": profile.delivery,
         "errors": [],
+        "delete_confirm_value": "",
         **flow_context("profile", profile.id),
     }
     context.update(extra)
@@ -670,16 +670,25 @@ async def profile_criteria_import(
             raise ValidationError("criteria file is too large")
         services.profiles.import_criteria(account.id, profile_id, data)
     except ValidationError as exc:
-        messages = error_messages(exc)
+        messages = _localize_criteria_errors(error_messages(exc))
+        file_error = any("criteria file" in message.lower() for message in messages)
+        if file_error:
+            field_errors = {"criteria_file": messages[0]}
+            error_items = [{"field": "criteria_file", "message": messages[0]}]
+            focus_field = "criteria_file"
+        else:
+            field_errors, error_items = _field_errors_for("criteria", messages)
+            focus_field = next(iter(field_errors), "criteria_file")
         return _render_dossier(
             request,
             account,
             profile,
             errors=messages,
             status_code=400,
-            error_items=[{"field": "criteria_file", "message": messages[0]}],
-            field_errors={"criteria_file": messages[0]} if messages else {},
-            focus_field="criteria_file",
+            error_items=error_items,
+            field_errors=field_errors,
+            focus_field=focus_field,
+            error_section="criteria",
         )
     return redirect(redirect_with_notice(f"/profiles/{profile_id}", "profiles.criteria_imported"))
 
@@ -935,7 +944,7 @@ def profile_delete(
     validate_session_csrf(request, csrf_token)
     services = request.app.state.services
     profile = services.profiles.get_profile(account.id, profile_id)
-    if confirm_text.strip() != "DELETE":
+    if confirm_text != "DELETE":
         return _render_dossier(
             request,
             account,

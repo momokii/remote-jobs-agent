@@ -84,13 +84,19 @@
   function openDetailsForHash() {
     var hash = window.location.hash;
     if (!hash || hash.length < 2) return;
-    var target = document.getElementById(hash.slice(1));
+    var id;
+    try {
+      id = decodeURIComponent(hash.slice(1));
+    } catch (err) {
+      id = hash.slice(1);
+    }
+    var target = document.getElementById(id);
     if (!target) return;
     var details = target.closest ? target.closest("details") : null;
     if (details && !details.open) {
       details.open = true;
     }
-    if (target !== document && typeof target.focus === "function") {
+    if (typeof target.focus === "function") {
       target.focus({ preventScroll: true });
     }
     if (typeof target.scrollIntoView === "function") {

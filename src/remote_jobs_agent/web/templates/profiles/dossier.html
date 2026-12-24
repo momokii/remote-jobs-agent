@@ -113,52 +113,52 @@
           <div class="summary-row">
             <dt>{{ t('profiles.summary.roles') }}</dt>
             <dd>{{ profile.criteria.titles_any | join(', ') if profile.criteria.titles_any else t('profiles.summary.any') }}</dd>
-            <dd class="summary-change"><a href="#titles_any">{{ t('profiles.summary.change') }}</a></dd>
+            <dd class="summary-change"><a href="#titles_any" aria-label="{{ t('profiles.summary.change') }}: {{ t('profiles.summary.roles') }}">{{ t('profiles.summary.change') }}</a></dd>
           </div>
           <div class="summary-row">
             <dt>{{ t('profiles.summary.skills_any') }}</dt>
             <dd>{{ profile.criteria.skills_any | join(', ') if profile.criteria.skills_any else t('profiles.summary.any') }}</dd>
-            <dd class="summary-change"><a href="#skills_any">{{ t('profiles.summary.change') }}</a></dd>
+            <dd class="summary-change"><a href="#skills_any" aria-label="{{ t('profiles.summary.change') }}: {{ t('profiles.summary.skills_any') }}">{{ t('profiles.summary.change') }}</a></dd>
           </div>
           <div class="summary-row">
             <dt>{{ t('profiles.summary.skills_all') }}</dt>
             <dd>{{ profile.criteria.skills_all | join(', ') if profile.criteria.skills_all else t('profiles.summary.any') }}</dd>
-            <dd class="summary-change"><a href="#skills_all">{{ t('profiles.summary.change') }}</a></dd>
+            <dd class="summary-change"><a href="#skills_all" aria-label="{{ t('profiles.summary.change') }}: {{ t('profiles.summary.skills_all') }}">{{ t('profiles.summary.change') }}</a></dd>
           </div>
           <div class="summary-row">
             <dt>{{ t('profiles.summary.seniority') }}</dt>
             <dd>{% if profile.criteria.seniority %}{% for value in profile.criteria.seniority %}{{ t('profiles.seniority.' ~ value) }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}{{ t('profiles.summary.any') }}{% endif %}</dd>
-            <dd class="summary-change"><a href="#seniority">{{ t('profiles.summary.change') }}</a></dd>
+            <dd class="summary-change"><a href="#seniority" aria-label="{{ t('profiles.summary.change') }}: {{ t('profiles.summary.seniority') }}">{{ t('profiles.summary.change') }}</a></dd>
           </div>
           <div class="summary-row">
             <dt>{{ t('profiles.summary.countries') }}</dt>
             <dd>{% if profile.criteria.remote.countries %}{% for code in profile.criteria.remote.countries %}{% if code in country_codes %}{{ t('profiles.country.' ~ code) }} ({{ code }}){% else %}{{ code }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}{{ t('profiles.summary.any') }}{% endif %}</dd>
-            <dd class="summary-change"><a href="#countries">{{ t('profiles.summary.change') }}</a></dd>
+            <dd class="summary-change"><a href="#countries" aria-label="{{ t('profiles.summary.change') }}: {{ t('profiles.summary.countries') }}">{{ t('profiles.summary.change') }}</a></dd>
           </div>
           <div class="summary-row">
             <dt>{{ t('profiles.summary.regions') }}</dt>
             <dd>{% if profile.criteria.remote.regions %}{% for region in profile.criteria.remote.regions %}{{ t('profiles.region.' ~ region) }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}{{ t('profiles.summary.any') }}{% endif %}</dd>
-            <dd class="summary-change"><a href="#regions">{{ t('profiles.summary.change') }}</a></dd>
+            <dd class="summary-change"><a href="#regions" aria-label="{{ t('profiles.summary.change') }}: {{ t('profiles.summary.regions') }}">{{ t('profiles.summary.change') }}</a></dd>
           </div>
           <div class="summary-row">
             <dt>{{ t('profiles.summary.age') }}</dt>
             <dd>{% if profile.criteria.max_age_days is not none %}{{ t('profiles.summary.days', days=profile.criteria.max_age_days) }}{% else %}{{ t('profiles.summary.any') }}{% endif %}</dd>
-            <dd class="summary-change"><a href="#max_age_days">{{ t('profiles.summary.change') }}</a></dd>
+            <dd class="summary-change"><a href="#max_age_days" aria-label="{{ t('profiles.summary.change') }}: {{ t('profiles.summary.age') }}">{{ t('profiles.summary.change') }}</a></dd>
           </div>
           <div class="summary-row">
             <dt>{{ t('profiles.summary.pay') }}</dt>
             <dd>{% if profile.criteria.salary_min is not none %}{{ profile.criteria.salary_min }}{% if profile.criteria.salary_currency %} {{ profile.criteria.salary_currency }}{% endif %}{% else %}{{ t('profiles.summary.not_set') }}{% endif %}</dd>
-            <dd class="summary-change"><a href="#salary_min">{{ t('profiles.summary.change') }}</a></dd>
+            <dd class="summary-change"><a href="#salary_min" aria-label="{{ t('profiles.summary.change') }}: {{ t('profiles.summary.pay') }}">{{ t('profiles.summary.change') }}</a></dd>
           </div>
           <div class="summary-row">
             <dt>{{ t('profiles.summary.employment') }}</dt>
             <dd>{% if profile.criteria.employment_type %}{% for value in profile.criteria.employment_type %}{{ t('profiles.employment.' ~ value) }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}{{ t('profiles.summary.any') }}{% endif %}</dd>
-            <dd class="summary-change"><a href="#employment_type">{{ t('profiles.summary.change') }}</a></dd>
+            <dd class="summary-change"><a href="#employment_type" aria-label="{{ t('profiles.summary.change') }}: {{ t('profiles.summary.employment') }}">{{ t('profiles.summary.change') }}</a></dd>
           </div>
           <div class="summary-row">
             <dt>{{ t('profiles.summary.exclude_sources') }}</dt>
             <dd>{% if profile.criteria.exclude_sources %}{% for value in profile.criteria.exclude_sources %}{{ t('profiles.source_type.' ~ value) }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}{{ t('common.none') }}{% endif %}</dd>
-            <dd class="summary-change"><a href="#exclude_sources">{{ t('profiles.summary.change') }}</a></dd>
+            <dd class="summary-change"><a href="#exclude_sources" aria-label="{{ t('profiles.summary.change') }}: {{ t('profiles.summary.exclude_sources') }}">{{ t('profiles.summary.change') }}</a></dd>
           </div>
           <div class="summary-row">
             <dt>{{ t('profiles.summary.schedule') }}</dt>
@@ -171,7 +171,7 @@
               {% else %}{{ t('profiles.schedule.' ~ sc.mode) }}{% endif %}
               {% if sc.mode != 'manual' and not sc.enabled %} · {{ t('profiles.summary.schedule_disabled') }}{% endif %}
             </dd>
-            <dd class="summary-change"><a href="#schedule_mode">{{ t('profiles.summary.change') }}</a></dd>
+            <dd class="summary-change"><a href="#schedule_mode" aria-label="{{ t('profiles.summary.change') }}: {{ t('profiles.summary.schedule') }}">{{ t('profiles.summary.change') }}</a></dd>
           </div>
         </dl>
       </section>
@@ -200,7 +200,7 @@
             <input id="skills_all" name="skills_all" type="text" value="{{ criteria_form.skills_all }}"{{ invalid('skills_all') }} placeholder="{{ t('profiles.placeholder.skills_all') }}">
 {{ field_error('skills_all') }}
           </div>
-          <div class="field" id="seniority">
+          <div class="field" id="seniority" tabindex="-1">
             <span class="label">{{ t('profiles.field.seniority') }}</span>
             <div class="checkbox-group" role="group" aria-labelledby="seniority-label">
               <span class="visually-hidden" id="seniority-label">{{ t('profiles.field.seniority') }}</span>
@@ -225,7 +225,7 @@
             <span class="help">{{ t('profiles.field.countries_help') }}</span>
 {{ field_error('countries') }}
           </div>
-          <div class="field" id="regions">
+          <div class="field" id="regions" tabindex="-1">
             <span class="label">{{ t('profiles.field.regions') }}</span>
             <div class="checkbox-group" role="group" aria-labelledby="regions-label">
               <span class="visually-hidden" id="regions-label">{{ t('profiles.field.regions') }}</span>
@@ -270,7 +270,7 @@
             <span class="help">{{ t('profiles.field.salary_currency_help') }}</span>
 {{ field_error('salary_currency') }}
           </div>
-          <div class="field" id="employment_type">
+          <div class="field" id="employment_type" tabindex="-1">
             <span class="label">{{ t('profiles.field.employment_type') }}</span>
             <div class="checkbox-group" role="group" aria-labelledby="employment-type-label">
               <span class="visually-hidden" id="employment-type-label">{{ t('profiles.field.employment_type') }}</span>
@@ -289,7 +289,7 @@
         <fieldset class="criteria-group">
           <legend>{{ t('profiles.criteria.group.exclude') }}</legend>
           <p class="criteria-support">{{ t('profiles.criteria.group.exclude_help') }}</p>
-          <div class="field" id="exclude_sources">
+          <div class="field" id="exclude_sources" tabindex="-1">
             <span class="label">{{ t('profiles.field.exclude_sources') }}</span>
             <div class="checkbox-group" role="group" aria-labelledby="exclude-sources-label">
               <span class="visually-hidden" id="exclude-sources-label">{{ t('profiles.field.exclude_sources') }}</span>

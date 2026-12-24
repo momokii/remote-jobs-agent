@@ -255,7 +255,7 @@ redirect, bukan link employer langsung.
   menghapus data. Halaman error tidak pernah menampilkan detail exception mentah
   yang tidak dikenal.
 - **Daftar sumber dan wilayah.** Semua 10 wilayah (`global`, `north_america`,
-  `latam`, `eu`, `uk`, `mena`, `afrika`, `apac`, `cis`, `none`) dan 5 jenis
+  `latam`, `eu`, `uk`, `mena`, `africa`, `apac`, `cis`, `none`) dan 5 jenis
   sumber (`ats`, `company`, `aggregator`, `social`, `unknown`) tersedia sebagai
   checkbox.
 - **Kembali ke hasil di ponsel.** Saat detail lowongan dibuka di layar sempit,

@@ -72,6 +72,7 @@ def test_query_params_validation_and_build_source_request() -> None:
         "freehire",
         {"skills": "go,kubernetes", "countries": "id", "limit": "20", "open_within_days": "7"},
     )
+    assert validate_query_params(FREEHIRE_CAPABILITIES, {"countries": "AQ"})["countries"] == "AQ"
     assert params["work_mode"] == "remote"
     assert params["source_type"] == "ats"
     assert "Skills" not in url

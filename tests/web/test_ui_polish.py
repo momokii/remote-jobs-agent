@@ -316,6 +316,10 @@ def test_region_source_checkboxes_and_preference_summary(logged_in) -> None:
     assert "Full-time" in dossier.text
     assert "Job board / aggregator" in dossier.text
     assert "Social / community" in dossier.text
+    assert dossier.text.count('name="regions"') == 10
+    assert dossier.text.count('name="exclude_sources"') == 5
+    assert 'aria-label="Change: Job titles"' in dossier.text
+    assert 'aria-label="Change: Regions"' in dossier.text
     assert 'href="#titles_any"' in dossier.text
     assert 'href="#regions"' in dossier.text
     assert 'href="#salary_min"' in dossier.text
@@ -385,6 +389,15 @@ def test_profile_delete_requires_typed_server_side_confirmation(logged_in) -> No
     assert env.services.profiles.get_profile(env.owner.id, profile_id) is not None
 
     token = csrf_from(missing.text)
+    spaced = client.post(
+        f"/profiles/{profile_id}/delete",
+        data={"csrf_token": token, "confirm_text": " DELETE "},
+        follow_redirects=False,
+    )
+    assert spaced.status_code == 400
+    assert env.services.profiles.get_profile(env.owner.id, profile_id) is not None
+
+    token = csrf_from(spaced.text)
     deleted = client.post(
         f"/profiles/{profile_id}/delete",
         data={"csrf_token": token, "confirm_text": "DELETE"},
@@ -447,7 +460,7 @@ def test_mobile_back_link_and_structured_localized_digest(logged_in) -> None:
     assert "Back to results" not in detail.text
     # Structured primary card uses friendly labels and no raw flag codes.
     card = re.search(
-        r'<section class="panel" data-digest-card>\s*<h2>Matches in this digest.*?</section>',
+        r'<section class="panel" id="digest-matches">\s*<h2>Matches in this digest.*?</section>',
         detail.text,
         re.S,
     )
@@ -473,7 +486,7 @@ def test_mobile_back_link_and_structured_localized_digest(logged_in) -> None:
     assert "Lowongan di ringkasan ini" in localized.text
     assert "AI tidak tersedia atau dilewati" in localized.text
     id_card = re.search(
-        r'<section class="panel" data-digest-card>\s*<h2>Lowongan di ringkasan ini.*?</section>',
+        r'<section class="panel" id="digest-matches">\s*<h2>Lowongan di ringkasan ini.*?</section>',
         localized.text,
         re.S,
     )
@@ -550,6 +563,10 @@ def test_unknown_error_details_are_hidden_but_known_keys_localize(app_env) -> No
     missing_json = client.get("/no-such-page", headers={"accept": "application/json"})
     assert missing_json.status_code == 404
     assert "Not Found" not in str(missing_json.json())
+    assert (
+        missing_json.json()["error"]["message"]
+        == "We could not find that page or it is not available to your account."
+    )
 
     translator = get_translator()
     assert safe_error_detail(translator, "en", "raw internal detail: token=abc") is None
@@ -565,3 +582,53 @@ def test_unknown_error_details_are_hidden_but_known_keys_localize(app_env) -> No
     localized_id = client.get("/locale/fr")
     assert localized_id.status_code == 400
     assert "Bahasa tidak didukung." in localized_id.text
+    localized_json = client.get(
+        "/locale/fr",
+        headers={"accept": "application/json", "accept-language": "id-ID,id;q=0.9"},
+    )
+    assert localized_json.status_code == 400
+    assert localized_json.json()["error"]["message"] == "Bahasa tidak didukung."
+
+
+def test_criteria_import_errors_are_localized_and_linked(logged_in) -> None:
+    env = logged_in
+    client = env.client
+    profile_id = _create_profile(client, "Import Error Test")
+    dossier = client.get(f"/profiles/{profile_id}")
+    token = csrf_from(dossier.text)
+    bad = client.post(
+        f"/profiles/{profile_id}/criteria/import",
+        data={"csrf_token": token},
+        files={
+            "criteria_file": (
+                "criteria.json",
+                b'{"version": 2, "remote": {"countries": ["ZZ"]}}',
+                "application/json",
+            )
+        },
+        follow_redirects=False,
+    )
+    assert bad.status_code == 400
+    assert "Use 2-letter country codes from the ISO list" in bad.text
+    assert "remote.countries" not in bad.text
+    assert 'id="error-countries"' in bad.text
+    assert 'href="#countries"' in bad.text
+    client.get(f"/locale/id?next=/profiles/{profile_id}", follow_redirects=False)
+    dossier = client.get(f"/profiles/{profile_id}")
+    token = csrf_from(dossier.text)
+    bad_id = client.post(
+        f"/profiles/{profile_id}/criteria/import",
+        data={"csrf_token": token},
+        files={
+            "criteria_file": (
+                "criteria.json",
+                b'{"version": 2, "salary_min": 1000, "salary_currency": "ZZZ"}',
+                "application/json",
+            )
+        },
+        follow_redirects=False,
+    )
+    assert bad_id.status_code == 400
+    assert "Gunakan kode mata uang 3 huruf dari daftar ISO" in bad_id.text
+    assert "must be a valid ISO" not in bad_id.text
+    assert 'id="error-salary_currency"' in bad_id.text

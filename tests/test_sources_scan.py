@@ -104,7 +104,7 @@ def test_query_params_validation_and_build_source_request() -> None:
 
 
 def test_safe_transport_checks_content_type_and_size(monkeypatch) -> None:
-    def fake_http_get(url, *, headers, timeout, max_bytes=None):
+    def fake_http_get(url, *, headers, timeout, max_bytes=None, connect_ip=None):
         assert max_bytes == FREEHIRE_CAPABILITIES.max_response_bytes
         return HttpResponse(
             status=200,
@@ -122,7 +122,7 @@ def test_safe_transport_checks_content_type_and_size(monkeypatch) -> None:
     )
     assert response.status == 200
 
-    def wrong_type(url, *, headers, timeout, max_bytes=None):
+    def wrong_type(url, *, headers, timeout, max_bytes=None, connect_ip=None):
         return HttpResponse(
             status=200,
             headers={"content-type": "text/html"},
@@ -137,6 +137,70 @@ def test_safe_transport_checks_content_type_and_size(monkeypatch) -> None:
         timeout=10,
     )
     assert response.status == 415
+
+
+def test_safe_transport_pins_checked_ip_without_second_resolution(monkeypatch) -> None:
+    calls: list[str] = []
+
+    def resolver(host: str, port: int, type=None):
+        calls.append(host)
+        if len(calls) > 1:
+            raise AssertionError("transport must not resolve the hostname again")
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
+
+    seen: list[str | None] = []
+
+    def fake_http_get(url, *, headers, timeout, max_bytes=None, connect_ip=None):
+        seen.append(connect_ip)
+        return HttpResponse(
+            status=200,
+            headers={"content-type": "application/json; charset=utf-8"},
+            body="{}",
+            url=url,
+        )
+
+    monkeypatch.setattr("remote_jobs_agent.sources.allowlist.http_get", fake_http_get)
+    transport = make_safe_transport(FREEHIRE_CAPABILITIES, resolver=resolver)
+    response = transport(
+        "https://freehire.me/api/v1/jobs/search",
+        headers={"User-Agent": "test"},
+        timeout=10,
+    )
+    assert response.status == 200
+    assert seen == ["93.184.216.34"]
+    assert len(calls) == 1
+
+
+def test_pinned_https_connection_uses_ip_and_original_server_hostname(monkeypatch) -> None:
+    from remote_jobs_agent.sources import http as http_module
+
+    addresses: list[tuple[str, int]] = []
+    server_names: list[str] = []
+
+    class FakeSocket:
+        def close(self) -> None:
+            pass
+
+    class FakeContext:
+        def wrap_socket(self, sock, *, server_hostname):
+            server_names.append(server_hostname)
+            return sock
+
+    def fake_create_connection(address, timeout=None, source_address=None):
+        addresses.append(address)
+        return FakeSocket()
+
+    monkeypatch.setattr(http_module.socket, "create_connection", fake_create_connection)
+    connection = http_module._PinnedHTTPSConnection(
+        "freehire.me",
+        443,
+        connect_ip="93.184.216.34",
+        timeout=5,
+        context=FakeContext(),
+    )
+    connection.connect()
+    assert addresses == [("93.184.216.34", 443)]
+    assert server_names == ["freehire.me"]
 
 
 def test_rate_limiter_window_and_429_cooldown() -> None:

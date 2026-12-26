@@ -15,6 +15,7 @@ from remote_jobs_agent.errors import NotFoundError, ValidationError
 from remote_jobs_agent.services.delivery import DeliveryError, DeliveryService
 from remote_jobs_agent.services.scheduler import SchedulerService, compute_next_run
 from remote_jobs_agent.sources.freehire import FreehireSource
+from remote_jobs_agent.sources.http import HttpResponse
 from remote_jobs_agent.sources.zeroghostjobs import ZeroghostjobsSource
 from remote_jobs_agent.web.pagination import PageQuery
 
@@ -591,3 +592,78 @@ def test_scheduler_lock_renewal_uses_current_clock_and_fails_closed(env, owner) 
     assert expires > now[0] + timedelta(hours=1)
     assert scheduler._renew_global_lock("someone-else", now[0]) is False
     scheduler._release_global_lock(owner_id)
+
+
+def test_delivery_webhook_pins_resolved_ip_and_resolves_once(env, owner, monkeypatch) -> None:
+    calls: list[str] = []
+
+    def resolver(host: str, port: int):
+        calls.append(host)
+        if len(calls) > 2:
+            raise AssertionError("send must not resolve the hostname again")
+        return [(2, 1, 6, "", ("93.184.216.34", port))]
+
+    captured: dict[str, object] = {}
+
+    def fake_http_request(method, url, **kwargs):
+        captured.update({"method": method, "url": url, **kwargs})
+        return HttpResponse(status=204, headers={}, body="", url=url)
+
+    monkeypatch.setattr("remote_jobs_agent.services.delivery.http_request", fake_http_request)
+    delivery = DeliveryService(
+        env.services.db,
+        env.services.vault,
+        env.services.profiles,
+        env.services.scan,
+        resolver=resolver,
+        clock=lambda: AS_OF,
+    )
+    config = {"url": "https://hooks.example.test/digest", "secret": "webhook-secret-123456"}
+    delivery.configure_channel(owner.id, "webhook", config, enabled=True)
+    calls.clear()
+    delivery._webhook_transport(config, b"{}", {"Content-Type": "application/json"}, 5.0)
+    assert calls == ["hooks.example.test"]
+    assert captured["method"] == "POST"
+    assert captured["connect_ip"] == "93.184.216.34"
+    assert captured["url"] == config["url"]
+
+
+@pytest.mark.parametrize("security", ["starttls", "ssl"])
+def test_delivery_smtp_pins_resolved_ip_and_resolves_once(
+    env, owner, monkeypatch, security
+) -> None:
+    calls: list[str] = []
+    addresses: list[tuple[str, int]] = []
+
+    def resolver(host: str, port: int):
+        calls.append(host)
+        return [(2, 1, 6, "", ("93.184.216.34", port))]
+
+    def fake_create_connection(address, timeout=None, source_address=None):
+        addresses.append(address)
+        raise OSError("stop after pinned connect")
+
+    monkeypatch.setattr(
+        "remote_jobs_agent.services.delivery.socket.create_connection", fake_create_connection
+    )
+    delivery = DeliveryService(
+        env.services.db,
+        env.services.vault,
+        env.services.profiles,
+        env.services.scan,
+        resolver=resolver,
+        clock=lambda: AS_OF,
+    )
+    config = {
+        "host": "smtp.example.test",
+        "port": 587,
+        "username": "u",
+        "password": "p",
+        "from_address": "a@example.test",
+        "to_address": "b@example.test",
+        "security": security,
+    }
+    with pytest.raises(OSError, match="stop after pinned connect"):
+        delivery._default_email_transport(config, "subject", "body", "b@example.test")
+    assert calls == ["smtp.example.test"]
+    assert addresses == [("93.184.216.34", 587)]

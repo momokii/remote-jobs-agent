@@ -1,11 +1,13 @@
-"""Minimal stdlib HTTP helper for read-only GET requests."""
+"""Minimal stdlib HTTPS helper with DNS-pinned connections (no redirects)."""
 
 from __future__ import annotations
 
-import urllib.error
-import urllib.request
+import http.client
+import socket
+import ssl
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 
 @dataclass(frozen=True)
@@ -25,11 +27,83 @@ def normalize_headers(
     return {str(key).lower(): str(value) for key, value in items}
 
 
-class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Refuse redirects so a read-only call cannot drift to a forbidden endpoint."""
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """HTTPS connection that connects to a pre-validated IP but uses the URL host.
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
-        return None
+    TCP connects to ``connect_ip``; ``Host`` header and TLS SNI/certificate
+    hostname verification still use the original URL hostname.
+    """
+
+    def __init__(
+        self,
+        host: str,
+        port: int,
+        *,
+        connect_ip: str,
+        timeout: float,
+        context: ssl.SSLContext,
+    ) -> None:
+        super().__init__(host, port, timeout=timeout, context=context)
+        self._connect_ip = connect_ip
+
+    def connect(self) -> None:
+        sock = socket.create_connection((self._connect_ip, self.port), self.timeout)
+        try:
+            self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+        except Exception:
+            sock.close()
+            raise
+
+
+def http_request(
+    method: str,
+    url: str,
+    *,
+    headers: Mapping[str, str],
+    timeout: float,
+    body: bytes | None = None,
+    max_bytes: int | None = None,
+    connect_ip: str | None = None,
+) -> HttpResponse:
+    """Perform one HTTPS request without redirects, optionally pinning TCP to an IP.
+
+    Network/TLS failures raise ``OSError`` (or a subclass); HTTP error statuses
+    are returned as normal responses with bounded body reads.
+    """
+    parsed = urlsplit(url)
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise OSError("outbound URL must use https")
+    host = parsed.hostname
+    port = parsed.port or 443
+    target = parsed.path or "/"
+    if parsed.query:
+        target += f"?{parsed.query}"
+    context = ssl.create_default_context()
+    connection = _PinnedHTTPSConnection(
+        host,
+        port,
+        connect_ip=connect_ip or host,
+        timeout=timeout,
+        context=context,
+    )
+    try:
+        connection.request(method, target, body=body, headers=dict(headers))
+        response = connection.getresponse()
+        raw = response.read(max_bytes + 1) if max_bytes is not None else response.read()
+        response_headers = normalize_headers(response.getheaders())
+        status = int(response.status)
+    except http.client.HTTPException as exc:
+        raise OSError(str(exc)) from exc
+    finally:
+        connection.close()
+    if max_bytes is not None and len(raw) > max_bytes:
+        return HttpResponse(status=413, headers=response_headers, body="", url=url)
+    return HttpResponse(
+        status=status,
+        headers=response_headers,
+        body=raw.decode("utf-8", errors="replace"),
+        url=url,
+    )
 
 
 def http_get(
@@ -38,38 +112,14 @@ def http_get(
     headers: Mapping[str, str],
     timeout: float,
     max_bytes: int | None = None,
+    connect_ip: str | None = None,
 ) -> HttpResponse:
     """GET a URL without following redirects; HTTP errors are returned as responses."""
-    request = urllib.request.Request(url, headers=dict(headers), method="GET")
-    opener = urllib.request.build_opener(_NoRedirectHandler)
-    try:
-        with opener.open(request, timeout=timeout) as response:
-            if max_bytes is not None:
-                raw = response.read(max_bytes + 1)
-                if len(raw) > max_bytes:
-                    return HttpResponse(
-                        status=413,
-                        headers=normalize_headers(response.headers.items()),
-                        body="",
-                        url=response.geturl(),
-                    )
-            else:
-                raw = response.read()
-            body = raw.decode("utf-8", errors="replace")
-            return HttpResponse(
-                status=int(response.status),
-                headers=normalize_headers(response.headers.items()),
-                body=body,
-                url=response.geturl(),
-            )
-    except urllib.error.HTTPError as exc:
-        raw = exc.read(max_bytes + 1) if max_bytes is not None else exc.read()
-        if max_bytes is not None and len(raw) > max_bytes:
-            raw = raw[:max_bytes]
-        body = raw.decode("utf-8", errors="replace")
-        return HttpResponse(
-            status=int(exc.code),
-            headers=normalize_headers(exc.headers.items() if exc.headers else None),
-            body=body,
-            url=url,
-        )
+    return http_request(
+        "GET",
+        url,
+        headers=headers,
+        timeout=timeout,
+        max_bytes=max_bytes,
+        connect_ip=connect_ip,
+    )

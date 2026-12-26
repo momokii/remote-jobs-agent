@@ -56,12 +56,13 @@ def _resolve_ips(host: str, resolver: Resolver) -> list[str]:
     return ips
 
 
-def validate_outbound_url(
+def resolve_outbound_url(
     url: str,
     capabilities: SourceCapabilities,
     *,
     resolver: Resolver = socket.getaddrinfo,
-) -> str:
+) -> tuple[str, tuple[str, ...]]:
+    """Validate URL/allowlist and resolve all addresses; return URL and public IPs."""
     try:
         parts = urlsplit(url)
     except ValueError as exc:
@@ -82,14 +83,24 @@ def validate_outbound_url(
         raise SourceNetworkError("source path is not allowlisted")
     if capabilities.name == "freehire" and path != "/api/v1/jobs/search":
         raise SourceNetworkError("source path is not allowlisted")
-    for address in _resolve_ips(host, resolver):
+    addresses = _resolve_ips(host, resolver)
+    for address in addresses:
         try:
             ip = ipaddress.ip_address(address)
         except ValueError as exc:
             raise SourceNetworkError("source host resolved to an invalid address") from exc
         if not ip.is_global:
             raise SourceNetworkError("source host resolves to a non-public address")
-    return url
+    return url, tuple(addresses)
+
+
+def validate_outbound_url(
+    url: str,
+    capabilities: SourceCapabilities,
+    *,
+    resolver: Resolver = socket.getaddrinfo,
+) -> str:
+    return resolve_outbound_url(url, capabilities, resolver=resolver)[0]
 
 
 def _check_int_query(name: str, raw: str, minimum: int, maximum: int) -> None:
@@ -170,12 +181,13 @@ def make_safe_transport(
     capabilities: SourceCapabilities, *, resolver: Resolver = socket.getaddrinfo
 ) -> Callable[..., HttpResponse]:
     def transport(url: str, *, headers: Mapping[str, str], timeout: float) -> HttpResponse:
-        validate_outbound_url(url, capabilities, resolver=resolver)
+        validated_url, ips = resolve_outbound_url(url, capabilities, resolver=resolver)
         response = http_get(
-            url,
+            validated_url,
             headers=headers,
             timeout=timeout,
             max_bytes=capabilities.max_response_bytes,
+            connect_ip=ips[0],
         )
         if response.status == 200:
             content_type = response.headers.get("content-type", "").split(";")[0].strip().lower()

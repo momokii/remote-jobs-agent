@@ -166,7 +166,9 @@ owner = services.accounts.setup_owner(
     password="longpassword123",
     consent_accepted=True,
 )
-services.delivery._resolver = lambda host, port: [(2, 1, 6, "", ("93.184.216.34", port))]
+services.delivery._resolver = lambda host, port: [
+    (2, 1, 6, "", ("127.0.0.1" if host == "localhost" else "93.184.216.34", port))
+]
 # Email: real smtplib STARTTLS against local TLS sink.
 services.delivery.configure_channel(
     owner.id,
@@ -196,6 +198,9 @@ services.delivery.configure_channel(
     },
     enabled=True,
 )
+# After public config validation above, local smoke pins only the send connection
+# to the local IPv6 TLS sink (production never overrides this resolution).
+services.delivery._resolve_host_ips = lambda host, *, port, allow_private: ("::1",)
 services.delivery.send_test(owner.id, "webhook")
 assert len(received) == 1
 headers, body = received[0]

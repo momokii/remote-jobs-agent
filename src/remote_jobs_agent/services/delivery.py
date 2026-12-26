@@ -11,8 +11,6 @@ import re
 import smtplib
 import socket
 import ssl
-import urllib.error
-import urllib.request
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -24,6 +22,7 @@ from urllib.parse import urlsplit
 from remote_jobs_agent.errors import AppError, NotFoundError, ValidationError
 from remote_jobs_agent.services.profiles import ProfileService
 from remote_jobs_agent.services.scan import ScanService
+from remote_jobs_agent.sources.http import http_request
 from remote_jobs_agent.storage.db import Database
 from remote_jobs_agent.vault import VaultService
 from remote_jobs_agent.web.pagination import Page, PageQuery, build_page, clamp_page
@@ -159,15 +158,14 @@ def _default_resolver(host: str, port: int) -> list[tuple[object, ...]]:
     return socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
 
 
-def _assert_public_host(
+def _resolve_public_ips(
     host: str,
     *,
     port: int,
     resolver: Callable[..., list[tuple[object, ...]]],
     allow_private: bool,
-) -> None:
-    if allow_private:
-        return
+) -> tuple[str, ...]:
+    """Resolve once, validate every address, and return pinned connection IPs."""
     try:
         infos = resolver(host, port)
     except OSError as exc:
@@ -175,6 +173,7 @@ def _assert_public_host(
     if not infos:
         raise DeliveryError("host_unresolvable")
     saw_address = False
+    ips: list[str] = []
     for info in infos:
         sockaddr = info[4] if isinstance(info, tuple) and len(info) >= 5 else None
         if not isinstance(sockaddr, tuple) or not sockaddr:
@@ -184,10 +183,51 @@ def _assert_public_host(
             ip = ipaddress.ip_address(str(sockaddr[0]))
         except ValueError as exc:
             raise DeliveryError("invalid_host_address") from exc
-        if not ip.is_global:
+        if not allow_private and not ip.is_global:
             raise DeliveryError("private_host_blocked")
-    if not saw_address:
+        ips.append(str(ip))
+    if not saw_address or not ips:
         raise DeliveryError("host_unresolvable")
+    return tuple(ips)
+
+
+def _assert_public_host(
+    host: str,
+    *,
+    port: int,
+    resolver: Callable[..., list[tuple[object, ...]]],
+    allow_private: bool,
+) -> None:
+    _resolve_public_ips(host, port=port, resolver=resolver, allow_private=allow_private)
+
+
+class _PinnedSMTP(smtplib.SMTP):
+    """SMTP connection pinned to a pre-validated IP with original EHLO/TLS host."""
+
+    def __init__(self, host: str = "", port: int = 0, *, connect_ip: str, **kwargs: Any) -> None:
+        self._connect_ip = connect_ip
+        super().__init__(host, port, **kwargs)
+
+    def _get_socket(self, host: str, port: int, timeout: float | None) -> socket.socket:
+        if timeout is not None and not timeout:
+            raise ValueError("Non-blocking socket (timeout=0) is not supported")
+        if self.debuglevel > 0:
+            self._print_debug("connect: to", (self._connect_ip, port), self.source_address)
+        return socket.create_connection((self._connect_ip, port), timeout, self.source_address)
+
+
+class _PinnedSMTP_SSL(smtplib.SMTP_SSL):
+    def __init__(self, host: str = "", port: int = 0, *, connect_ip: str, **kwargs: Any) -> None:
+        self._connect_ip = connect_ip
+        super().__init__(host, port, **kwargs)
+
+    def _get_socket(self, host: str, port: int, timeout: float | None) -> socket.socket:
+        if timeout is not None and not timeout:
+            raise ValueError("Non-blocking socket (timeout=0) is not supported")
+        if self.debuglevel > 0:
+            self._print_debug("connect: to", (self._connect_ip, port))
+        raw = socket.create_connection((self._connect_ip, port), timeout, self.source_address)
+        return self.context.wrap_socket(raw, server_hostname=self._host)
 
 
 def _validate_email(value: Any, field: str) -> str:
@@ -279,6 +319,13 @@ class DeliveryService:
         self._resolver = resolver
         self._last_test: dict[tuple[str, str], float] = {}
 
+    def _resolve_host_ips(
+        self, host: str, *, port: int, allow_private: bool
+    ) -> tuple[str, ...]:
+        return _resolve_public_ips(
+            host, port=port, resolver=self._resolver, allow_private=allow_private
+        )
+
     def _channel_record_id(self, account_id: str, kind: str) -> str:
         return f"{account_id}:{kind}"
 
@@ -357,18 +404,16 @@ class DeliveryService:
         validated = _validate_channel_config(kind, merged)
         try:
             if kind == "email":
-                _assert_public_host(
+                self._resolve_host_ips(
                     validated["host"],
                     port=validated["port"],
-                    resolver=self._resolver,
                     allow_private=self._allow_private_smtp,
                 )
             else:
                 parsed = urlsplit(validated["url"])
-                _assert_public_host(
+                self._resolve_host_ips(
                     parsed.hostname or "",
                     port=parsed.port or 443,
-                    resolver=self._resolver,
                     allow_private=False,
                 )
         except DeliveryError as exc:
@@ -748,11 +793,8 @@ class DeliveryService:
     def _default_email_transport(
         self, config: dict[str, Any], subject: str, body: str, to_address: str
     ) -> None:
-        _assert_public_host(
-            config["host"],
-            port=config["port"],
-            resolver=self._resolver,
-            allow_private=self._allow_private_smtp,
+        ips = self._resolve_host_ips(
+            config["host"], port=config["port"], allow_private=self._allow_private_smtp
         )
         message = EmailMessage()
         message["Subject"] = subject
@@ -761,14 +803,16 @@ class DeliveryService:
         message.set_content(body)
         context = ssl.create_default_context()
         if config["security"] == "ssl":
-            with smtplib.SMTP_SSL(
-                config["host"], config["port"], timeout=10, context=context
+            with _PinnedSMTP_SSL(
+                config["host"], config["port"], connect_ip=ips[0], timeout=10, context=context
             ) as client:
                 if config["username"]:
                     client.login(config["username"], config["password"])
                 client.send_message(message)
         else:
-            with smtplib.SMTP(config["host"], config["port"], timeout=10) as client:
+            with _PinnedSMTP(
+                config["host"], config["port"], connect_ip=ips[0], timeout=10
+            ) as client:
                 client.ehlo()
                 client.starttls(context=context)
                 client.ehlo()
@@ -782,24 +826,22 @@ class DeliveryService:
         parsed = urlsplit(config["url"])
         if parsed.scheme != "https" or not parsed.hostname:
             raise DeliveryError("invalid_webhook_url")
-        _assert_public_host(
-            parsed.hostname,
-            port=parsed.port or 443,
-            resolver=self._resolver,
-            allow_private=False,
+        ips = self._resolve_host_ips(
+            parsed.hostname or "", port=parsed.port or 443, allow_private=False
         )
-        request = urllib.request.Request(
-            config["url"], data=body_bytes, headers=headers, method="POST"
-        )
-        opener = urllib.request.build_opener(_NoRedirectOpener())
         try:
-            with opener.open(request, timeout=timeout) as response:
-                if not 200 <= int(response.status) < 300:
-                    raise DeliveryError("webhook_http_error")
-        except urllib.error.HTTPError as exc:
-            raise DeliveryError(f"webhook_http_{exc.code}") from exc
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            response = http_request(
+                "POST",
+                config["url"],
+                body=body_bytes,
+                headers=headers,
+                timeout=timeout,
+                connect_ip=ips[0],
+            )
+        except (TimeoutError, OSError) as exc:
             raise DeliveryError("webhook_network_error") from exc
+        if not 200 <= response.status < 300:
+            raise DeliveryError(f"webhook_http_{response.status}")
 
     def process_outbox(self, *, now: datetime | None = None, limit: int = 20) -> OutboxTickResult:
         current = now or self.clock()
@@ -892,8 +934,3 @@ class DeliveryService:
                     (_iso(current), outbox_id),
                 )
         return OutboxTickResult(processed=processed, sent=sent, failed=failed)
-
-
-class _NoRedirectOpener(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
-        return None

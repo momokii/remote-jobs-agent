@@ -207,9 +207,15 @@ def create_app(settings: Settings | None = None, *, services: Services | None = 
         lifespan=lifespan,
     )
     app.state.services = svc
-    app.add_middleware(SecurityHeadersMiddleware, cookie_secure=resolved_settings.cookie_secure)
     app.add_middleware(
-        BodySizeLimitMiddleware, cookie_secure=resolved_settings.cookie_secure
+        SecurityHeadersMiddleware,
+        cookie_secure=resolved_settings.cookie_secure,
+        trusted_proxies=resolved_settings.trusted_proxies,
+    )
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        cookie_secure=resolved_settings.cookie_secure,
+        trusted_proxies=resolved_settings.trusted_proxies,
     )
     app.add_middleware(
         TrustedHostMiddleware,

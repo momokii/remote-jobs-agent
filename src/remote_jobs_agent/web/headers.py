@@ -10,6 +10,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from remote_jobs_agent.web.request_meta import is_secure_request_scope
+
 CSP_HEADER = (
     "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
     "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
@@ -26,9 +28,16 @@ PUBLIC_ICON_PATHS = {
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
-    def __init__(self, app, *, cookie_secure: bool = False) -> None:  # type: ignore[no-untyped-def]
+    def __init__(
+        self,
+        app: ASGIApp,
+        *,
+        cookie_secure: bool = False,
+        trusted_proxies: tuple[str, ...] = ("127.0.0.1", "::1"),
+    ) -> None:
         super().__init__(app)
         self.cookie_secure = cookie_secure
+        self.trusted_proxies = trusted_proxies
 
     async def dispatch(
         self,
@@ -66,10 +75,10 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         path = request.url.path
         if not path.startswith("/static/") and path not in PUBLIC_ICON_PATHS:
             response.headers.setdefault("Cache-Control", "no-store")
-        secure_request = (
-            request.url.scheme == "https"
-            or request.headers.get("x-forwarded-proto", "").lower() == "https"
-            or self.cookie_secure
+        secure_request = is_secure_request_scope(
+            request.scope,
+            cookie_secure=self.cookie_secure,
+            trusted_proxies=self.trusted_proxies,
         )
         if secure_request:
             response.headers.setdefault(
@@ -92,10 +101,12 @@ class BodySizeLimitMiddleware:
         *,
         max_bytes: int = MAX_BODY_BYTES,
         cookie_secure: bool = False,
+        trusted_proxies: tuple[str, ...] = ("127.0.0.1", "::1"),
     ) -> None:
         self.app = app
         self.max_bytes = max_bytes
         self.cookie_secure = cookie_secure
+        self.trusted_proxies = trusted_proxies
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         method = scope.get("method", "GET")
@@ -167,8 +178,11 @@ class BodySizeLimitMiddleware:
             (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
             (b"cache-control", b"no-store"),
         ]
-        forwarded = headers.get(b"x-forwarded-proto", b"").split(b",")[0].strip().lower()
-        if scope.get("scheme") == "https" or forwarded == b"https" or self.cookie_secure:
+        if is_secure_request_scope(
+            scope,
+            cookie_secure=self.cookie_secure,
+            trusted_proxies=self.trusted_proxies,
+        ):
             response_headers.append(
                 (b"strict-transport-security", b"max-age=31536000; includeSubDomains")
             )

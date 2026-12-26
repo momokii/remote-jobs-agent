@@ -848,3 +848,40 @@ def test_healthz_returns_503_with_db_and_vault_status(app_env, monkeypatch) -> N
         "db": "ok",
         "vault": "error",
     }
+
+
+def test_csrf_rejects_bad_referer_origin_null_and_fetch_site(app_env) -> None:
+    client = app_env.client
+    page = client.get("/setup")
+    token = csrf_from(page.text)
+    data = {
+        "email": "owner-csrf@example.invalid",
+        "display_name": "Owner",
+        "password": "longpassword123",
+        "password_confirm": "longpassword123",
+        "consent": "1",
+        "csrf_token": token,
+    }
+    for headers in (
+        {"Origin": "null"},
+        {"Referer": "https://evil.example/form"},
+        {"Sec-Fetch-Site": "cross-site"},
+        {"Sec-Fetch-Site": "same-site"},
+    ):
+        response = client.post("/setup", data=data, headers=headers)
+        assert response.status_code == 403, headers
+    accepted = client.post(
+        "/setup",
+        data=data,
+        headers={"Referer": "http://testserver/setup", "Sec-Fetch-Site": "same-origin"},
+        follow_redirects=False,
+    )
+    assert accepted.status_code == 303
+
+
+def test_untrusted_proxy_forwarded_proto_is_ignored(app_env) -> None:
+    with TestClient(app_env.app, client=("198.51.100.10", 40000)) as untrusted:
+        response = untrusted.get("/setup", headers={"X-Forwarded-Proto": "https"})
+        assert response.status_code == 200
+        assert "secure" not in response.headers.get("set-cookie", "").lower()
+        assert "strict-transport-security" not in response.headers

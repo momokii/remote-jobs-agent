@@ -25,6 +25,7 @@ class Settings:
     env: Literal["dev", "prod"] = "dev"
     trusted_hosts: tuple[str, ...] = ("127.0.0.1", "localhost", "testserver")
     cookie_secure: bool = False
+    trusted_proxies: tuple[str, ...] = ("127.0.0.1", "::1")
     scheduler_enabled: bool = True
     scheduler_poll_seconds: float = 30.0
     db_path: Path | None = None
@@ -38,6 +39,9 @@ class Settings:
             raise ConfigurationError("env must be dev or prod")
         if self.scheduler_poll_seconds <= 0:
             raise ConfigurationError("scheduler_poll_seconds must be positive")
+        from remote_jobs_agent.web.request_meta import validate_trusted_proxy_entries
+
+        validate_trusted_proxy_entries(self.trusted_proxies)
 
     @property
     def database_path(self) -> Path:
@@ -50,6 +54,10 @@ class Settings:
             tuple(host.strip() for host in raw_hosts.split(",") if host.strip())
             if raw_hosts
             else ("127.0.0.1", "localhost", "testserver")
+        )
+        raw_proxies = os.environ.get("RJA_TRUSTED_PROXIES", "127.0.0.1,::1")
+        trusted_proxies = tuple(
+            entry.strip() for entry in raw_proxies.split(",") if entry.strip()
         )
         raw_env = os.environ.get("RJA_ENV", "dev").strip().lower()
         if raw_env not in {"dev", "prod"}:
@@ -69,6 +77,7 @@ class Settings:
             env=raw_env,  # type: ignore[arg-type]
             trusted_hosts=trusted,
             cookie_secure=_env_bool("RJA_COOKIE_SECURE", False),
+            trusted_proxies=trusted_proxies,
             scheduler_enabled=_env_bool("RJA_SCHEDULER_ENABLED", True),
             scheduler_poll_seconds=poll,
         )

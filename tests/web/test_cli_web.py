@@ -77,6 +77,13 @@ def test_settings_from_env_validation(monkeypatch, tmp_path: Path) -> None:
     assert settings.cookie_secure is True
     assert settings.scheduler_enabled is False
     assert settings.trusted_hosts == ("localhost", "127.0.0.1")
+    assert settings.trusted_proxies == ("127.0.0.1", "::1")
+    monkeypatch.setenv("RJA_TRUSTED_PROXIES", "127.0.0.1,10.0.0.0/8")
+    assert Settings.from_env().trusted_proxies == ("127.0.0.1", "10.0.0.0/8")
+    monkeypatch.setenv("RJA_TRUSTED_PROXIES", "not-an-ip")
+    with pytest.raises(ConfigurationError):
+        Settings.from_env()
+    monkeypatch.setenv("RJA_TRUSTED_PROXIES", "127.0.0.1,::1")
     monkeypatch.setenv("RJA_ENV", "staging")
     with pytest.raises(ConfigurationError):
         Settings.from_env()

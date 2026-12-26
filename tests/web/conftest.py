@@ -25,7 +25,7 @@ def app_env(tmp_path):
     # Test-only DNS resolver for deterministic example.test hosts.
     services.delivery._resolver = lambda host, port: [(2, 1, 6, "", ("93.184.216.34", port))]
     app = create_app(settings, services=services)
-    with TestClient(app) as client:
+    with TestClient(app, client=("127.0.0.1", 50000)) as client:
         yield SimpleNamespace(settings=settings, services=services, app=app, client=client)
 
 

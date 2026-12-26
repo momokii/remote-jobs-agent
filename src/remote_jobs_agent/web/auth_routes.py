@@ -34,6 +34,7 @@ from remote_jobs_agent.errors import (
 from remote_jobs_agent.services.accounts import Account, InviteCreated
 from remote_jobs_agent.web.form_errors import build_error_payload
 from remote_jobs_agent.web.i18n import resolve_locale
+from remote_jobs_agent.web.request_meta import is_secure_request_scope
 from remote_jobs_agent.web.templating import (
     redirect,
     redirect_with_notice,
@@ -55,21 +56,31 @@ def _client_host(request: Request) -> str:
 
 
 def _check_origin(request: Request) -> None:
+    host = request.headers.get("host", "").lower()
     origin = request.headers.get("origin")
-    if not origin:
-        return
-    parsed = urlsplit(origin)
-    host = request.headers.get("host", "")
-    if parsed.netloc.lower() != host.lower():
+    referer = request.headers.get("referer")
+    fetch_site = request.headers.get("sec-fetch-site")
+    if fetch_site and fetch_site.strip().lower() not in {"same-origin", "none"}:
         raise ForbiddenError("invalid origin")
+    if origin is not None:
+        if origin.strip().lower() == "null":
+            raise ForbiddenError("invalid origin")
+        parsed = urlsplit(origin)
+        if not parsed.netloc or parsed.netloc.lower() != host:
+            raise ForbiddenError("invalid origin")
+    elif referer:
+        parsed = urlsplit(referer)
+        if not parsed.netloc or parsed.netloc.lower() != host:
+            raise ForbiddenError("invalid origin")
 
 
 def _is_secure_request(request: Request) -> bool:
     settings = request.app.state.services.settings
-    if settings.cookie_secure or request.url.scheme == "https":
-        return True
-    forwarded = request.headers.get("x-forwarded-proto", "")
-    return forwarded.split(",")[0].strip().lower() == "https"
+    return is_secure_request_scope(
+        request.scope,
+        cookie_secure=settings.cookie_secure,
+        trusted_proxies=settings.trusted_proxies,
+    )
 
 
 def _set_preauth_cookie(response: Response, request: Request, token: str) -> None:

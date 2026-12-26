@@ -97,7 +97,9 @@ try {
   await page.waitForLoadState('networkidle');
   const evidenceUrl = new URL(page.url());
   check(evidenceUrl.searchParams.has('job'), 'evidence URL has job parameter');
-  await page.waitForTimeout(100);
+  await page.waitForFunction(() => document.activeElement?.id === 'evidence-title', null, {
+    timeout: 5000,
+  });
   check(
     (await page.evaluate(() => document.activeElement && document.activeElement.id)) ===
       'evidence-title',

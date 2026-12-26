@@ -8,7 +8,7 @@ follow-up hardening delta (`spec/SPEC-followup-hardening.md`) are implemented.
 approval + real criteria/profile/consent + separate design/legal review.
 **Scope:** read-only/dry-run V0 + local-first multi-account web app; no submissions.
 **Verified (latest):** `uv sync --locked`, `uv run ruff check .`, `uv run pytest`
-(263 passed, 2 skipped offline; live smoke opt-in skipped by default),
+(264 passed, 2 skipped offline; live smoke opt-in skipped by default),
 `uv run remote-jobs-agent --help`, local TLS smoke script PASS, headless
 Chromium/axe audits 0 violations, service `/healthz` OK. Documentation map:
 `docs/README.md`; current guides: `README.md`, `docs/CONTEXT.md`,
@@ -372,5 +372,5 @@ Research: `docs/research/readme-e2e-docs-review-2026-12-26.md`; audit:
       `docs/operations.md`, `docs/CONTEXT.md`, `docs/architecture.md`, `AGENTS.md`,
       `docs/README.md`, `spec/capability-map.md` refreshed.
 - [x] Docs consistency test checks README diagrams/E2E/public files; fresh
-      verification (offline suite 263 passed + 2 skipped, docs consistency, browser
+      verification (offline suite 264 passed + 2 skipped, docs consistency, browser
       E2E, axe audit, TLS smoke, secret scans, pip-audit, CI).

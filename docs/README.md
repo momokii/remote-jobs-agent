@@ -1,6 +1,6 @@
 # Documentation index — remote-jobs-agent
 
-**Last verified against code:** 2026-12-26 (`main`, 263 passed + 2 skipped;
+**Last verified against code:** 2026-12-26 (`main`, 264 passed + 2 skipped;
 `ruff` clean; browser/axe audit + fresh first-run browser E2E PASS; secret scan/
 pip-audit clean; backup/restore drill PASS). This file is the map: use it to
 separate **current contracts/guides** from **dated historical snapshots**.
@@ -20,7 +20,7 @@ they are not current instructions.
 | [`user-flow.md`](user-flow.md) | Complete user journey, statuses, and dictionary for all 28 pipeline flags | UI copy/flows, statuses, flags, or safety behavior change |
 | [`operations.md`](operations.md) | Generic deployment (systemd user + private network/TLS), backup/restore, logs, delivery, updates | Runtime/env/ops behavior changes |
 | [`brand.md`](brand.md) | Waypoint mark, icon/PWA inventory, wiring, usage rules | Brand/icon/manifest changes |
-| [`live-smoke.md`](live-smoke.md) | Manual/opt-in live read-only and local TLS smoke procedures | Source/LLM/transport smoke behavior changes |
+| [`live-smoke.md`](live-smoke.md) | Manual/opt-in live source smoke + offline/CI TLS and browser audit/E2E procedures | Source/LLM/transport/browser smoke behavior changes |
 | [`../tasks/plan.md`](../tasks/plan.md) | Completed task slices and blocked future work | Completing a slice/phase |
 | [`../AGENTS.md`](../AGENTS.md) | Non-negotiable safety rules and engineering conventions for agents | Safety/conventions change |
 | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | Public contribution workflow, local test commands, safety/privacy rules | Workflow or rules change |

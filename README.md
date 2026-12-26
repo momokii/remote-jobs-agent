@@ -129,9 +129,9 @@ uv run remote-jobs-agent web --host 127.0.0.1 --port 8765 --data-dir data/
 
 Open `http://127.0.0.1:8765/`:
 
-- With **zero accounts**, `/`, `/login`, and `/setup` redirect to `/setup` to create
-  the first owner account (email/username, display name, password ≥ 12 characters,
-  consent checkbox).
+- With **zero accounts**, `/` and `/login` redirect to `/setup` to create the first
+  owner account (email/username, display name, password ≥ 12 characters, consent
+  checkbox).
 - After an owner exists, `/setup` is locked (redirects to `/login`). Invite additional
   members from `/accounts` as the owner.
 
@@ -146,8 +146,26 @@ uv run remote-jobs-agent maintenance --once --data-dir data/
 - `--no-scheduler` disables the background scheduler worker (manual scans still work).
 - `--demo` seeds synthetic demo profiles only if an owner account already exists
   (dev/test convenience; never real data).
-- `maintenance --once` runs retention cleanup once (also runs periodically when the
-  scheduler worker is active).
+- `maintenance [--once]` always runs one bounded retention cleanup pass and exits
+  (`--once` is accepted for compatibility); cleanup also runs periodically when the
+  scheduler worker is active.
+
+### Offline web demo / browser fixture server
+
+CLI `search --fixture ... --offline` is CLI-only and does **not** apply to the `web`
+subcommand (web scans live freehire/zeroghostjobs by default). For a synthetic
+offline browser demo or E2E test, run the loopback-only fixture server:
+
+```bash
+uv run python scripts/browser_fixture_server.py --port 8891
+# seeded synthetic login: owner-browser@example.invalid / longpassword123
+# prints READY + SYNTHETIC_LOGIN; temp data dir; never production/real data
+# --empty starts with zero accounts (first-run /setup flow); --keep-data keeps temp dir
+```
+
+The seeded mode pre-creates a synthetic owner/profile/scan/digest/draft using closed
+test fixtures. The server binds `127.0.0.1` only. Node/Playwright are needed only for
+the optional browser audit/E2E scripts in [`docs/live-smoke.md`](docs/live-smoke.md).
 
 > **Never expose the web app directly to an untrusted network.** Without TLS/reverse
 > proxy use loopback or a private encrypted overlay such as Tailscale, and keep
@@ -173,6 +191,27 @@ flowchart LR
   Scan -. "optional: scheduled only" .-> Alerts["SMTP / webhook"]
   Tracker --> Privacy["Data & Privacy<br/>inventory · consent · export · delete · retention"]
 ```
+
+### Route-by-route happy path
+
+| Step | Main route / action | Expected state |
+|---|---|---|
+| 0. First run / login | `/setup` (first owner) or `/login`; `/locale/{en,id}`; `/accounts` invites; `/account` | Owner/member session, locale cookie/account preference, consent recorded |
+| 1. Preferences | `/profiles/new` → `POST /profiles`; dossier `POST /profiles/{id}/{identity,criteria,criteria/import,llm,schedule,delivery,resume}` | Profile encrypted data/criteria/CV/prefs saved; criteria v1/v2 validated; typed `DELETE` required later |
+| 2. Find jobs | `POST /profiles/{id}/scan` or `POST /profiles/scan-all` | Redirect `/runs/{run_id}`; fetch stats/warnings; matches + in-app digest saved |
+| 3. Review matches | `/profiles/{id}/inbox` filters + `?job=` evidence; `POST .../jobs/{job_id}/status` | Status/tracker event saved; unread marked viewed; cross-account URLs 404 |
+| 4. Check & prepare | `POST .../jobs/{job_id}/draft` → `/profiles/{id}/drafts/{draft_id}` + `/download` | Encrypted review-only draft, `draft_preview` status unless already later; `MISSING` inputs stay explicit |
+| 5. My applications | `/profiles/{id}/tracker` | Append-only local status/draft events (`user_reported_applied` only via explicit confirm checkbox) |
+| Delivery & privacy | `/profiles/{id}/digests`, `/settings/delivery`, `/settings/data-privacy` | Local digest; scheduled-only SMTP/webhook outbox; re-auth export ZIP/delete/retention/consent |
+
+### Status/action mapping
+
+| User action | What changes | Notes |
+|---|---|---|
+| Save / Skip / I need to add info / Ready to apply | Local `profile_job_state.status` + append-only tracker event | Nothing is sent to employers/ATS |
+| Applied — record it | `user_reported_applied` | Requires explicit confirmation checkbox; local note only |
+| Generate draft | Encrypted `draft_packet`, status `draft_preview` (unless already later) | Deterministic or optional AI with fallback; review-only label |
+| Profile delete | Row + files removed | Requires exact typed `DELETE` server-side; account deletion also requires current password + typed `DELETE` |
 
 The same flow in detail:
 
@@ -227,20 +266,24 @@ The same flow in detail:
 ### 2. Find jobs (`Find jobs` on dashboard/inbox/dossier; `Scan all` on dashboard)
 
 - A scan is synchronous in the request (the button shows a busy label and a live
-  region announces it). It fetches each source once per run, sharing normalized jobs
-  across the profiles in that run, then runs the deterministic pipeline per profile
-  and writes matches, scan stats, and an in-app digest.
+  region announces it). For each **unique per-profile query**, freehire is fetched
+  once (deduplicated by query; LLM planning can change filters), while zeroghostjobs
+  gets one shared fetch per run. Normalized jobs are shared across profiles in that
+  run, then the deterministic pipeline runs per profile and writes matches, scan
+  stats, and an in-app digest.
 - Source safety is built in: host/path allowlist, HTTPS-only outbound URLs, DNS + IP
   SSRF guard (public addresses only), response type/size limits, no redirect
-  following, per-source rate limits, 429 cooldown, shared cache, and a per-run request
-  budget. Default limits: freehire 60 req/min (override via
+  following, per-source rate limits, 429 cooldown, shared cache, and a freehire fetch
+  budget per run. Default limits: freehire 60 req/min (override via
   `RJA_FREEHIRE_MAX_REQUESTS_PER_MINUTE`, clamped 1–300), zeroghostjobs 10 req/min,
-  20 source requests per run (`RJA_MAX_SOURCE_REQUESTS_PER_RUN`, 1–60), source cache
-  TTL 300 s (`RJA_SOURCE_CACHE_TTL_SECONDS`, 0–86400).
+  freehire 20 fetches per run (`RJA_MAX_SOURCE_REQUESTS_PER_RUN`, 1–60; zeroghostjobs
+  adds one shared fetch, not counted in that cap), source cache TTL 300 s
+  (`RJA_SOURCE_CACHE_TTL_SECONDS`, 0–86400).
 - The run detail page (`/runs/{run_id}`) shows fetches, profile stats, warnings,
   source error codes (localized), and links to digests.
-- Fixture adapters (`--fixture` CLI / test fixtures) allow fully offline demos and
-  deterministic tests.
+- CLI `search --fixture/--offline` is CLI-only; the web app's default adapters are
+  live sources. Use the [offline fixture server](#offline-web-demo--browser-fixture-server)
+  for synthetic browser demos/E2E tests.
 
 ### 3. Review matches (`/profiles/{id}/inbox`)
 
@@ -304,16 +347,22 @@ The same flow in detail:
 - **Data & Privacy** (`/settings/data-privacy`): data inventory (categories, storage
   tables/files, purpose, retention), consent status/history/withdrawal, retention
   settings (within documented bounds), password-reauthenticated export ZIP, and
-  password-reauthenticated account deletion. Consent types: terms, profile storage,
-  LLM profile data, LLM drafting, email delivery, webhook delivery (terms/profile
-  storage are managed by account creation/deletion; the rest are withdrawable).
-- **Export ZIP** excludes password hashes, sessions/pre-auth sessions, invites,
-  throttles, security events, vault keys/secrets, source/LLM caches, scheduler locks,
-  channel configs, and all other accounts; it has a 100 MiB safety cap and is not a
-  full backup. Retention defaults: job cache 30 days, LLM cache 7 days, digests 30
-  days, delivery outbox 30 days, LLM usage 90 days, security events 90 days, all
-  configurable in bounded ranges (job cache 1–365; LLM cache 0–365; the rest
-  1–365).
+  account deletion requiring **current password + exact typed `DELETE`** server-side
+  (plus a JS confirm prompt as convenience; last-owner protection still applies).
+  Profile deletion also requires exact typed `DELETE`. Consent types: terms, profile
+  storage, LLM profile data, LLM drafting, email delivery, webhook delivery;
+  withdrawing LLM/delivery consent disables those optional features and appends an
+  audit record (terms/profile storage are managed by account lifecycle).
+- **Export ZIP** is **plaintext personal data** (the UI warns you); it requires
+  re-authentication and has a 10-second success cooldown plus failure throttle. It
+  excludes password hashes, sessions/pre-auth sessions, invites, throttles, security
+  events, vault keys/secrets, source/LLM caches, scheduler locks, delivery channel
+  configs/secrets, outbox payloads, and all other accounts; it **includes** non-secret
+  delivery channel metadata (`kind`, `enabled`, `updated_at`). It has a 100 MiB safety
+  cap and is **not** a full backup. Retention defaults: job cache 30 days, LLM cache 7
+  days, digests 30 days, delivery outbox 30 days, LLM usage 90 days, security events
+  90 days, all configurable in bounded ranges (job cache 1–365; LLM cache 0–365; the
+  rest 1–365).
 
 ### Error recovery
 
@@ -436,8 +485,10 @@ gitignored path (`criteria.json` or `profiles/criteria.json`).
 - **Configuration:** set `OPENCODE_GO_BASE_URL`
   (verified: `https://opencode.ai/inference/go/openai/v1`) and
   `OPENCODE_GO_API_KEY` in the **service environment** (e.g. a mode-600 env file
-  outside the repo, not committed) or store the key through the vault secret lookup
-  (`llm.opencode_go_api_key`). No API key is stored in git, logs, or exports. The
+  outside the repo, not committed). The vault secret lookup key
+  `llm.opencode_go_api_key` is supported by the service, but there is no UI/CLI to set
+  it yet; the service environment is the practical path today. No API key is stored in
+  git, logs, or exports. The
   provider sends the required `x-opencode-session` header and refuses non-HTTPS URLs
   unless `RJA_LLM_ALLOW_INSECURE_HTTP=1` is explicitly set for loopback dev.
 - **Opt-in per profile:** requires `enabled` + `allow_profile_data` (ranking toggle
@@ -537,7 +588,7 @@ override host/port/data dir/no-scheduler for `web` and `--data-dir` for `mainten
 | `RJA_DATA_DIR` | `data` | Local data directory (gitignored) |
 | `RJA_HOST` | `127.0.0.1` | Bind host for `web` (non-loopback logs a TLS warning) |
 | `RJA_PORT` | `8765` | Bind port (1–65535) |
-| `RJA_ENV` | `dev` | `dev` or `prod` |
+| `RJA_ENV` | `dev` | Reserved validation-only (`dev`/`prod`); no runtime behavior yet |
 | `RJA_TRUSTED_HOSTS` | `127.0.0.1,localhost,testserver` | Comma-separated allowed Host headers |
 | `RJA_COOKIE_SECURE` | `false` | Set `Secure` cookies + HSTS; use `true` with HTTPS |
 | `RJA_TRUSTED_PROXIES` | `127.0.0.1,::1` | Comma-separated proxy IPs/CIDRs whose `X-Forwarded-Proto` is trusted |
@@ -547,7 +598,7 @@ override host/port/data dir/no-scheduler for `web` and `--data-dir` for `mainten
 | `RJA_ALLOW_PRIVATE_SMTP` | unset | `1` allows private SMTP hosts for local email testing only |
 | `RJA_LLM_ALLOW_INSECURE_HTTP` | unset | `1` allows loopback HTTP LLM base URL for dev only |
 | `RJA_FREEHIRE_MAX_REQUESTS_PER_MINUTE` | `60` | Freehire limiter override (clamped 1–300) |
-| `RJA_MAX_SOURCE_REQUESTS_PER_RUN` | `20` | Shared source request budget per scan run (1–60) |
+| `RJA_MAX_SOURCE_REQUESTS_PER_RUN` | `20` | Freehire fetch budget per scan run (1–60); zeroghostjobs adds one shared fetch |
 | `RJA_SOURCE_CACHE_TTL_SECONDS` | `300` | Shared source query cache TTL (0–86400) |
 | `OPENCODE_GO_BASE_URL` | unset | OpenCode Go base URL (`https://opencode.ai/inference/go/openai/v1`) |
 | `OPENCODE_GO_API_KEY` | unset | OpenCode Go API key (kept outside git in service env) |
@@ -566,7 +617,7 @@ uv run pytest
 - **Default suite is offline:** fixtures/fake LLM/email/webhook transports; live
   read-only smoke tests are skipped unless `REMOTE_JOBS_AGENT_LIVE_SMOKE=1`
   (see [`docs/live-smoke.md`](docs/live-smoke.md)). Current baseline at the public
-  release/docs commit: **263 passed, 2 skipped** (234 passed + 2 skipped before V1.5).
+  release/docs commit: **264 passed, 2 skipped** (234 passed + 2 skipped before V1.5).
 - **CI:** `.github/workflows/ci.yml` has two jobs:
   - `checks` — `uv sync --locked`, `ruff`, offline `pytest`, offline
     `scripts/live_transport_smoke.py`, working-tree + full-history secret scans
@@ -596,10 +647,11 @@ uv run pytest
 - **Browser E2E (CI + local):** `tools/browser-audit/e2e.mjs` starts from **zero
   accounts** on a fresh fixture server (`scripts/browser_fixture_server.py --empty
   --port 8892`) and verifies the complete public flow:
-  `/setup` owner creation → profile + criteria + identity + encrypted PDF upload →
-  fixture scan → inbox match → evidence + save status → review-only draft + Markdown
-  download → tracker → in-app digest → password-reauthenticated ZIP export → EN/ID
-  locale switch → logout → wrong-password alert → correct login. Commands and
+  `/setup` owner creation → profile + criteria + identity + PDF upload (at-rest
+  encryption covered by unit/privacy tests) → fixture scan → inbox match → evidence
+  + save status → review-only draft + Markdown download → tracker → in-app digest →
+  password-reauthenticated ZIP export → EN/ID locale switch → logout → wrong-password
+  alert → correct login. It runs with real CSP enforced (no bypass). Commands and
   environment variables are in [`docs/live-smoke.md`](docs/live-smoke.md#browser--axe-audit-committed-harness-synthetic-fixtures).
 - **E2E test matrix:**
 
@@ -617,11 +669,13 @@ uv run pytest
   scheduler/delivery, privacy/export/delete/retention, CLI, and web route/E2E tests
   (`tests/web/` including `test_ui_flow.py`, `test_ui_polish.py`, `test_web_flow.py`,
   `test_foundation_auth.py`, `test_cli_web.py`).
-- **Automated ops checks:** `uv run python scripts/backup_restore_drill.py --data-dir <data-dir>`
-  (SQLite backup, fresh restore, decrypt, tamper detection), `uv run python scripts/secret_scan.py`,
-  `uv run python scripts/secret_scan.py --history`, `uv run pip-audit`,
-  `npm audit --prefix tools/browser-audit`, `uv build` + `uv run python scripts/verify_wheel.py`,
-  and the browser fixture/audit/E2E commands in [`docs/live-smoke.md`](docs/live-smoke.md).
+- **Automated checks: local vs CI.** CI (`checks` + `browser-audit`) gates: `ruff`,
+  offline `pytest`, local TLS transport smoke, working-tree + history secret scans,
+  `pip-audit`, wheel build/metadata/assets + installed-wheel CLI smoke, `npm audit`,
+  axe audit, and fresh first-run browser E2E. Local/unit-gated only:
+  `scripts/backup_restore_drill.py` against a **real** data dir (unit tests cover the
+  drill with synthetic data; host drill remains manual), live source smoke (opt-in),
+  and running browser scripts against your own Chromium (`RJA_BROWSER_EXECUTABLE`).
 - **Manual checks still recommended:** human usability sessions with non-technical
   job seekers, screen-reader/keyboard pass (NVDA/VoiceOver), native Indonesian copy
   review, Firefox/Safari/real-device matrix, real external SMTP/webhook/TLS delivery,
@@ -695,6 +749,40 @@ SECURITY.md                 # vulnerability reporting and security model
 
 ---
 
+## Known limitations and non-goals
+
+- **Review-only by design:** no submit/apply endpoint, ATS account creation, CAPTCHA/OTP
+  bypass, employer email, browser automation, or auto-submit. V2/T8 is intentionally
+  blocked (see [Status & scope](#status--scope)).
+- **Local single-process assumption:** one Uvicorn process and optional single
+  scheduler worker; SQLite is local; multi-worker/hosted multi-tenant is deferred.
+- **Auth/recovery:** `/setup` is open to the first visitor when zero accounts exist
+  (claim immediately on a fresh instance); there is **no password reset** (restore a
+  backup if the owner password is lost); sessions are 12 h idle / 7 days absolute;
+  invite links are valid for 7 days; owner cannot be disabled/deleted while other
+  accounts exist; `RJA_ENV` has no runtime effect yet.
+- **Data/key loss:** losing `.master.key`/`RJA_DATA_KEY` makes encrypted data
+  unrecoverable; the UI export ZIP is plaintext personal data, not a full backup;
+  use split key/archive backups and the drill script; migrations are forward-only.
+- **UI/product gaps:** no drafts index (open a draft from evidence/generate again),
+  resume is upload/replace/delete (no separate browser download; decrypted copy is in
+  the export ZIP), no outbox-history UI or manual scheduler tick, no web fixture toggle
+  (use the synthetic fixture server for offline browser demos), no AV/CDR scanning
+  (PDF/DOCX structural validation only; files are never rendered/executed).
+- **Sources/AI:** source listings are advisory (freehire public `apply_url` is a
+  redirect; original employer links need a paid plan; zeroghostjobs can be stale or
+  misclassify remote); optional LLM output is untrusted and always falls back to
+  deterministic results; no zero-risk claim.
+- **Verification scope:** committed axe audit covers 6 desktop pages + 2 mobile pages;
+  browser E2E covers the happy-path first-run flow; earlier one-off audits covered
+  extra states (see [`docs/audits/`](docs/audits/)). Manual/external checks and real
+  integrations remain as listed under [Testing and verification](#testing-and-verification).
+- **Browser/cookie caveat:** cookie names are `rja_session`/`rja_preauth` (not
+  `__Host-`) because plain-HTTP tailnet deployment uses `RJA_COOKIE_SECURE=false`; use
+  HTTPS + `RJA_COOKIE_SECURE=true` off-loopback when TLS is available.
+
+---
+
 ## Status & scope
 
 **Implemented and verified:**
@@ -751,7 +839,14 @@ SECURITY.md                 # vulnerability reporting and security model
 | AI draft does not appear | Confirm `OPENCODE_GO_BASE_URL` + `OPENCODE_GO_API_KEY` in the service environment, profile AI enabled + `allow_profile_data`, and budget not exhausted; failures fall back deterministically with a warning. |
 | Delivery test fails / channel disabled | Configure/ enable the channel in `/settings/delivery`; SMTP needs a public host unless `RJA_ALLOW_PRIVATE_SMTP=1` for local dev; webhook must be public HTTPS with a ≥16-char secret. |
 | "Invalid request" or 404 error page | Error pages never echo unknown raw details; check the run/profile URL and account ownership (cross-account returns 404). |
-| Forgot master key / cannot decrypt | Restore `data/.master.key` (or `RJA_DATA_KEY`); without it encrypted data cannot be recovered. |
+| Forgot master key / cannot decrypt | Restore `data/.master.key` (or `RJA_DATA_KEY`); without it encrypted data cannot be recovered. Check mode `600` and ownership. |
+| Startup says `Configuration error` | Check `RJA_PORT`/`RJA_ENV` (`dev`/`prod`), `RJA_TRUSTED_PROXIES` IPs/CIDRs, and `RJA_TRUSTED_HOSTS`; see `docs/operations.md`. |
+| Startup says database schema is newer | The DB contains an unknown newer migration; check out matching newer code or restore the matching backup (never roll DB back without backup). |
+| Scan partial / budget / rate limit | Review `/runs/{run_id}` warnings (`RJA_MAX_SOURCE_REQUESTS_PER_RUN` caps freehire fetches; zeroghostjobs adds one fetch); wait for 429 cooldown or reduce profiles/filters. |
+| Re-auth/delete/export returns 429 or 403 | 5 failed current-password attempts lock that action for 15 minutes (`Retry-After`); export success has a 10-second cooldown; wait or check password. |
+| Invite invalid or expired | Invites expire after 7 days / single use; owner revokes and creates a new invite at `/accounts`. |
+| `--offline` CLI fails | `search --offline` requires `--fixture PATH`; web scans are live by default (use `browser_fixture_server.py` for synthetic browser demos). |
+| `maintenance --once` | Always performs one cleanup pass and exits; `--once` is optional/compatibility only. |
 
 ---
 
@@ -774,7 +869,7 @@ SECURITY.md                 # vulnerability reporting and security model
 Start with [`docs/README.md`](docs/README.md) for the full documentation index,
 which distinguishes current guides from dated historical research/plans/audits:
 
-- [`docs/user-flow.md`](docs/user-flow.md) — complete end-to-end guide, statuses, and all 28 flag definitions (EN/ID).
+- [`docs/user-flow.md`](docs/user-flow.md) — detailed Indonesian narrative guide, statuses, and bilingual (EN/ID) flag labels; English equivalent is this README + [`docs/architecture.md`](docs/architecture.md).
 - [`docs/CONTEXT.md`](docs/CONTEXT.md) — current project context and decisions for contributors/agents.
 - [`docs/architecture.md`](docs/architecture.md) — current architecture, seams, data ownership, and flows.
 - [`docs/operations.md`](docs/operations.md) — generic systemd/Tailscale/TLS deployment, backup/restore, logs, and updates.

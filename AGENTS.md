@@ -87,7 +87,7 @@ uv run python scripts/backup_restore_drill.py --data-dir <data-dir>  # file-key 
 - Specs implemented: `SPEC-v0.md`, the nine module specs, and deltas `SPEC-ui-flow-clarity.md`,
   `SPEC-ui-polish.md`, `SPEC-followup-hardening.md`, `SPEC-readiness-hardening-v1.4.md`,
   `SPEC-readiness-hardening-v1.5.md`.
-- Baseline checks: `ruff` clean; `pytest` offline 263 passed + 2 skipped (live smoke opt-in);
+- Baseline checks: `ruff` clean; `pytest` offline 264 passed + 2 skipped (live smoke opt-in);
   local TLS transport smoke PASS; browser/axe audits 0 violations (`docs/audits/`);
   secret scan/pip-audit clean; backup/restore drill PASS.
 - Real application submission (V2/T8) remains blocked until explicit user approval +

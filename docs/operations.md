@@ -102,9 +102,11 @@ service restart, and remove unsupported ones rather than leaving the service dow
 Put service configuration outside the repository, e.g.:
 
 - `~/.config/remote-jobs-agent/service.env` (mode `600`):
-  `RJA_DATA_DIR`, `RJA_HOST`, `RJA_PORT`, `RJA_TRUSTED_HOSTS`, `RJA_ENV=prod`,
+  `RJA_DATA_DIR`, `RJA_HOST`, `RJA_PORT`, `RJA_TRUSTED_HOSTS`,
   `RJA_COOKIE_SECURE=false|true`, `RJA_TRUSTED_PROXIES`,
-  `RJA_SCHEDULER_ENABLED`, `RJA_SCHEDULER_POLL_SECONDS`.
+  `RJA_SCHEDULER_ENABLED`, `RJA_SCHEDULER_POLL_SECONDS`. (`RJA_ENV` is accepted as
+  reserved validation-only `dev`/`prod`; it currently has no runtime behavior and is
+  not required in the env file.)
 - `~/.config/remote-jobs-agent/opencode-go.env` (mode `600`):
   `OPENCODE_GO_BASE_URL=https://opencode.ai/inference/go/openai/v1`,
   `OPENCODE_GO_API_KEY=...` (only if optional AI is used).
@@ -112,7 +114,8 @@ Put service configuration outside the repository, e.g.:
   alternative to `.master.key`), `RJA_ALLOW_PRIVATE_SMTP=1` (email local dev/test
   only), `RJA_LLM_ALLOW_INSECURE_HTTP=1` (loopback LLM dev only),
   `RJA_FREEHIRE_MAX_REQUESTS_PER_MINUTE` (1–300, default 60),
-  `RJA_MAX_SOURCE_REQUESTS_PER_RUN` (1–60, default 20),
+  `RJA_MAX_SOURCE_REQUESTS_PER_RUN` (freehire fetch budget per scan run, 1–60,
+  default 20; zeroghostjobs adds one shared fetch),
   `RJA_SOURCE_CACHE_TTL_SECONDS` (0–86400, default 300).
 
 The repository `.gitignore` blocks `.env*`, `*.env`, `opencode-go.env`,

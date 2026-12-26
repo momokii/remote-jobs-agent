@@ -18,6 +18,8 @@ CURRENT_DOCS = (
     "docs/operations.md",
     "docs/brand.md",
     "docs/live-smoke.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
     "spec/capability-map.md",
     "AGENTS.md",
 )

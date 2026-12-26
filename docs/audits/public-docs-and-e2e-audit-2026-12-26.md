@@ -34,7 +34,7 @@ and close the real-browser E2E gap identified in
 
 Local evidence at this change set (2026-12-26):
 - `uv run ruff check .` → All checks passed.
-- `uv run pytest -q -o addopts=""` → **263 passed, 2 skipped**; docs consistency
+- `uv run pytest -q -o addopts=""` → **264 passed, 2 skipped**; docs consistency
   (`tests/test_docs_consistency.py`) → 7 passed.
 - `tools/browser-audit/audit.mjs` against seeded synthetic fixture server → 8 axe
   page probes, **0 violations**, console errors `[]`.
@@ -51,6 +51,23 @@ Local evidence at this change set (2026-12-26):
 - CI `checks` (+ npm audit/wheel build) and `browser-audit` (+ axe audit/fresh
   first-run E2E) status verified on GitHub Actions for the final push; existing
   systemd service remained active with `/healthz` OK (docs/tooling change only).
+
+## Code-review follow-ups (same day)
+
+- **Standards:** added `CONTRIBUTING.md`/`SECURITY.md` to docs consistency link checks;
+  `scripts/verify_wheel.py` derives expected migration count, verifies sdist contents,
+  narrows exceptions, and has a synthetic failure test; CI installs the built wheel
+  into a throwaway venv for CLI `--help` smoke; E2E focus wait uses a condition; E2E
+  runs with real CSP enforcement (no bypass).
+- **Spec:** corrected scan semantics (freehire once per unique profile query + shared
+  zeroghostjobs fetch; `RJA_MAX_SOURCE_REQUESTS_PER_RUN` caps freehire only), marked
+  `RJA_ENV` reserved/validation-only and removed it from the service env example,
+  documented offline fixture server/credentials and that CLI `--fixture` is CLI-only,
+  added route-by-route/status-action tables + known limitations + expanded
+  troubleshooting, documented account-delete typed `DELETE`/export plaintext/cooldown/
+  channel metadata/consent effects, retitled/split `docs/live-smoke.md` into manual
+  live vs offline/CI checks, fixed CLI `validate-criteria` help text to v1/v2, and
+  labeled `docs/user-flow.md` as Indonesian narrative + bilingual flag labels.
 
 ## Residual manual/external scope
 

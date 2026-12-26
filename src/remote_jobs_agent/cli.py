@@ -38,7 +38,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     validate = subparsers.add_parser(
         "validate-criteria",
-        help="Validate a criteria.json file (schema version 1).",
+        help="Validate a criteria.json file (schema v1 or v2).",
     )
     validate.add_argument("--criteria", required=True, help="Path to criteria JSON file.")
 

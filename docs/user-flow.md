@@ -144,11 +144,16 @@ preview, scan run detail, dan tracker. Langkah aktif ditandai
   stderr`), consent status/riwayat/withdraw, retention dalam batas aman
   (default: cache lowongan 30h, cache AI 7h, digest 30h, outbox 30h, pemakaian
   AI 90h, log keamanan 90h; setelah `job_cache_days` match/fetch/scan run lama
-  dibersihkan kecuali metadata run yang masih ditautkan ke digest aktif), export ZIP (perlu password ulang; ≤100 MiB;
-  mengecualikan password hash, token/session, invite, throttle, security event,
-  kunci/secret vault, cache, lock scheduler, config channel, dan akun lain), dan
-  delete profile/account (cascade; last-owner dilindungi; hapus profil butuh
-  ketik `DELETE`).
+  dibersihkan kecuali metadata run yang masih ditautkan ke digest aktif), export ZIP
+  (plaintext data pribadi — UI memberi peringatan; perlu password ulang, cooldown
+  sukses 10 detik + throttle gagal; ≤100 MiB; mengecualikan password hash,
+  token/session, invite, throttle, security event, kunci/secret vault, cache, lock
+  scheduler, config/secret channel, payload outbox, dan akun lain; **termasuk**
+  metadata non-secret channel `kind`/`enabled`/`updated_at`), dan delete
+  profile/account (cascade; last-owner dilindungi; hapus profil butuh ketik `DELETE`;
+  hapus akun butuh password saat ini **dan** ketik persis `DELETE` di server, plus
+  dialog konfirmasi JS; withdraw consent LLM/delivery mematikan fitur opsional dan
+  menambah audit record).
 - **Halaman error** (400/401/403/404/405/409/422/429/500) hanya menampilkan
   detail yang dikenal di katalog i18n; teks exception mentah yang tidak dikenal
   tidak pernah ditampilkan di HTML/JSON. Bahasa mengikuti akun/cookie/

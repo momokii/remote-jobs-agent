@@ -111,6 +111,11 @@ def main() -> int:
             f"run={result.run_id}",
             flush=True,
         )
+        print(
+            "SYNTHETIC_LOGIN email=owner-browser@example.invalid "
+            "password=longpassword123 (loopback-only synthetic fixture; never production)",
+            flush=True,
+        )
     app = create_app(settings, services=services)
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
     return 0

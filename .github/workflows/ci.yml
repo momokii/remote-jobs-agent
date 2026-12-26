@@ -30,7 +30,9 @@ jobs:
         run: |
           uv build --out-dir /tmp/rja-dist
           uv run python scripts/verify_wheel.py --dist-dir /tmp/rja-dist
-          uv run remote-jobs-agent --help > /dev/null
+          uv venv /tmp/rja-wheel-venv
+          uv pip install --python /tmp/rja-wheel-venv/bin/python /tmp/rja-dist/*.whl
+          /tmp/rja-wheel-venv/bin/remote-jobs-agent --help > /dev/null
 
   browser-audit:
     runs-on: ubuntu-latest

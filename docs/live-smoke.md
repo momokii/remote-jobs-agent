@@ -1,9 +1,15 @@
-# Live read-only smoke tests (manual / opt-in only)
+# Smoke, TLS, and browser E2E checks
 
-The default test suite never touches the network. Live smoke checks are manual and must not
-run in CI. They perform at most one bounded GET per source, identify the client with a
-`remote-jobs-agent` User-Agent, and never call freehire `/api/v1/go/` (disallowed by
-`robots.txt`) or paid `/data/jobs/*`.
+This file separates **manual/opt-in live checks** from **offline/CI/local tooling**:
+
+- **Manual/opt-in live source smoke** (sections below) never runs in CI and performs
+  at most one bounded GET per source, identifies the client with a
+  `remote-jobs-agent` User-Agent, and never calls freehire `/api/v1/go/` (disallowed
+  by `robots.txt`) or paid `/data/jobs/*`. The default test suite never touches the
+  network.
+- **Offline/CI checks** (local TLS transport smoke, secret scans, dependency audits,
+  browser axe audit, fresh first-run browser E2E) run locally and in CI; see the
+  browser and TLS sections below.
 
 ## Opt-in pytest smoke
 
@@ -112,7 +118,9 @@ unexpected console errors).
 The harness lives in `tools/browser-audit/` (pinned `package-lock.json`, dev-only
 Playwright/axe; never a runtime dependency) and uses
 `scripts/browser_fixture_server.py` (synthetic owner/profile, loopback only,
-temp data dir). Run from the repo root:
+temp data dir; seeded login **`owner-browser@example.invalid` /
+`longpassword123`**, printed on startup as `SYNTHETIC_LOGIN`). Run from the repo
+root:
 
 ```bash
 # one-time deps (or use the browser-audit CI job)
@@ -124,7 +132,9 @@ uv run python scripts/browser_fixture_server.py --port 8891
 node tools/browser-audit/audit.mjs
 ```
 
-`audit.mjs` exits non-zero on axe violations or console errors.
+`audit.mjs` exits non-zero on axe violations or console errors. It injects axe with
+`bypassCSP` only for the audit script and separately checks the real CSP header; the
+fresh first-run E2E below runs with normal CSP enforcement.
 
 ### Fresh first-run browser E2E (`e2e.mjs`)
 
@@ -132,7 +142,7 @@ node tools/browser-audit/audit.mjs
 against a fresh fixture server (synthetic data only):
 
 ```bash
-# terminal 1: empty fixture server (no accounts/profiles)
+# terminal 1: empty fixture server (no accounts/profiles; /setup creates the owner)
 uv run python scripts/browser_fixture_server.py --empty --port 8892
 # terminal 2: E2E (fresh setup → scan → draft → export → login/logout)
 RJA_BROWSER_BASE_URL=http://127.0.0.1:8892 node tools/browser-audit/e2e.mjs

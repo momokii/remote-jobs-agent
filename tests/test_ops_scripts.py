@@ -96,3 +96,19 @@ def test_secret_scan_history_detects_removed_leak(tmp_path: Path) -> None:
     findings = script.scan_history(repo)
     assert findings
     assert all(name == "history-sensitive-pattern" for _sha, _line, name in findings)
+
+
+def test_verify_wheel_reports_missing_assets(tmp_path: Path) -> None:
+    import tarfile
+    import zipfile
+
+    script = _load_script("verify_wheel.py")
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    with zipfile.ZipFile(dist / "fake-0.1.0-py3-none-any.whl", "w") as wheel:
+        wheel.writestr("fake-0.1.0.dist-info/METADATA", "Name: fake\nVersion: 0.1.0\n")
+    with tarfile.open(dist / "fake-0.1.0.tar.gz", "w:gz"):
+        pass
+    errors = script.verify(dist)
+    assert errors
+    assert any("license" in item.lower() for item in errors)

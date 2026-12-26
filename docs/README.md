@@ -79,6 +79,7 @@ pass); use the current guides above for present behavior.
 - `nontechnical-flow-ux-2026-12-23.md` — plain-language/non-technical UX research
 - `ui-polish-validation-i18n-2026-12-24.md` — validation, ISO inputs, mobile, digest, Indonesian copy research
 - `readiness-review-2026-12-24.md` — pre-UAT blockers (retention, source guards, scheduler, backup/rotation) and manual checklist
+- `remaining-work-review-2026-12-26.md` — non-manual remaining work: hardening/debt, deferred product scope, manual-only checks
 
 ### Plans (`docs/plans/`)
 

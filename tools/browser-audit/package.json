@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "scripts": {
+    "audit": "node audit.mjs",
+    "e2e": "node e2e.mjs"
+  },
   "devDependencies": {
     "axe-core": "4.14.1",
     "playwright": "1.66.0"

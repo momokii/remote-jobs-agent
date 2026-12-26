@@ -86,3 +86,36 @@ def test_license_file_and_readme_agree() -> None:
     assert "## License" in readme
     assert "MIT License" in readme
     assert "No open-source license has been added yet" not in readme
+
+
+def test_readme_documents_architecture_e2e_and_public_files() -> None:
+    readme = _text("README.md")
+    assert readme.count("```mermaid") >= 2
+    for token in (
+        "Architecture at a glance",
+        "E2E test matrix",
+        "tools/browser-audit/e2e.mjs",
+        "tools/browser-audit/audit.mjs",
+        "scripts/browser_fixture_server.py",
+        "CONTRIBUTING.md",
+        "SECURITY.md",
+        "MIT License",
+    ):
+        assert token in readme, token
+    for rel in ("CONTRIBUTING.md", "SECURITY.md", "LICENSE"):
+        assert (REPO / rel).is_file(), rel
+
+
+def test_pyproject_version_and_license_match_package_and_readme() -> None:
+    import tomllib
+
+    data = tomllib.loads(_text("pyproject.toml"))
+    project = data["project"]
+    from remote_jobs_agent import __version__
+
+    assert project["version"] == __version__
+    assert project["license"] == "MIT"
+    assert project.get("license-files") == ["LICENSE"]
+    assert project["urls"]["Repository"] == "https://github.com/momokii/remote-jobs-agent"
+    assert (REPO / "LICENSE").is_file()
+    assert "MIT License" in _text("README.md")

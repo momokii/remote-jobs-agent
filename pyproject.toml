@@ -1,9 +1,13 @@
 [project]
 name = "remote-jobs-agent"
 version = "0.1.0"
-description = "Dry-run pipeline for finding remote jobs matching user criteria and preparing application drafts for human review"
+description = "Local-first review-only remote job search workbench; never submits applications"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
+authors = [{ name = "Kelana Chandra Helyandika" }]
+keywords = ["jobs", "remote", "local-first", "fastapi", "sqlite", "security"]
 dependencies = [
     "argon2-cffi>=25.1.0",
     "cryptography>=51.0.1",
@@ -23,6 +27,10 @@ dev = [
   "pytest>=9.0.3,<10",
   "ruff>=0.6,<1",
 ]
+
+[project.urls]
+Repository = "https://github.com/momokii/remote-jobs-agent"
+Issues = "https://github.com/momokii/remote-jobs-agent/issues"
 
 [build-system]
 requires = ["hatchling"]

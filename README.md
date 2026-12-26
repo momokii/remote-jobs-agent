@@ -1,5 +1,10 @@
 # remote-jobs-agent
 
+[![CI](https://github.com/momokii/remote-jobs-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/momokii/remote-jobs-agent/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+**Repository:** <https://github.com/momokii/remote-jobs-agent> · **License:** MIT · **Docs index:** [`docs/README.md`](docs/README.md) · **Contributing:** [`CONTRIBUTING.md`](CONTRIBUTING.md) · **Security:** [`SECURITY.md`](SECURITY.md)
+
 A local-first, **review-only** job search workbench: it finds remote jobs that match
 your own preferences, explains why each one matched (with honest source caveats),
 prepares application drafts for **you** to review, and keeps your search data on your
@@ -20,6 +25,7 @@ hardening V1.4, and readiness completion V1.5 delta specs implemented. See [Stat
 ## Table of contents
 
 - [What it does](#what-it-does)
+- [Architecture at a glance](#architecture-at-a-glance)
 - [Quick start](#quick-start)
 - [End-to-end user flow](#end-to-end-user-flow)
 - [CLI reference](#cli-reference)
@@ -34,6 +40,7 @@ hardening V1.4, and readiness completion V1.5 delta specs implemented. See [Stat
 - [Repository layout](#repository-layout)
 - [Status & scope](#status--scope)
 - [Troubleshooting](#troubleshooting)
+- [Contributing and security](#contributing-and-security)
 - [Documentation](#documentation)
 - [License](#license)
 
@@ -56,6 +63,48 @@ hardening V1.4, and readiness completion V1.5 delta specs implemented. See [Stat
    alerts, and a Data & Privacy page with export/delete controls.
 5. **Stops at a human decision** — there is no apply/submit endpoint or browser
    automation in the codebase. See [Status & scope](#status--scope).
+
+---
+
+## Architecture at a glance
+
+```mermaid
+flowchart TB
+  subgraph Client["Browser (local or private network)"]
+    UI["Jinja2 server-rendered UI + minimal app.js<br/>EN / ID · accessible · mobile"]
+  end
+  subgraph Process["Single local process: FastAPI + Uvicorn"]
+    Routes["HTTP routes<br/>auth · profiles · scan · review · delivery · privacy"]
+    Services["Domain services<br/>accounts · profiles · scan · inbox · drafts<br/>scheduler · delivery · privacy · privacy/export"]
+    Worker["Optional SchedulerWorker thread<br/>due scans · outbox retries · retention"]
+  end
+  subgraph Data["Local data dir (mode 700, gitignored)"]
+    DB[("SQLite WAL<br/>10 ordered migrations")]
+    Vault["Vault: AES-256-GCM<br/>profile data · CV · drafts · secrets · channel configs"]
+    Files["Encrypted resume files"]
+  end
+  Sources["Approved read-only sources<br/>freehire public JSON · zeroghostjobs jobs.json · local fixtures"]
+  LLM["Optional OpenCode Go<br/>deepseek-v4.1-flash only"]
+  Delivery["Optional SMTP / HTTPS webhook<br/>scheduled scans only"]
+
+  UI <-->|"same-origin HTTP(S)<br/>session cookie + CSRF"| Routes
+  Routes --> Services
+  Services --> DB
+  Services --> Vault
+  Vault --> DB
+  Vault --> Files
+  Worker --> Services
+  Services -->|"allowlist · DNS pinning · SSRF/size/rate limits"| Sources
+  Services -->|"opt-in consent · budgets · deterministic fallback"| LLM
+  Worker -->|"outbox · HMAC · public-host pinning"| Delivery
+```
+
+**Read the diagram like this:** the browser only talks to the local app; the app owns
+all source fetching, filtering, encryption, drafts, and optional delivery. There is
+**no submit/apply route** from the browser or worker to an employer or ATS. Secrets
+and user data stay in the local encrypted boundary; external services receive only
+what is required for an opted-in read or delivery. Details: [`docs/architecture.md`](docs/architecture.md),
+[`docs/operations.md`](docs/operations.md), [`docs/user-flow.md`](docs/user-flow.md).
 
 ---
 
@@ -111,7 +160,21 @@ uv run remote-jobs-agent maintenance --once --data-dir data/
 
 The UI is written in plain job-seeker language (EN/ID) and renders an ordered five-step
 route on main screens: **Set job preferences → Find jobs → Review matches →
-Check & prepare → My applications**. The same flow in detail:
+Check & prepare → My applications**.
+
+```mermaid
+flowchart LR
+  Setup["0. First run / login<br/>owner · members · locale"] --> Prefs["1. Set job preferences<br/>profile · criteria · CV · consent"]
+  Prefs --> Scan["2. Find jobs<br/>manual scan or schedule"]
+  Scan --> Review["3. Review matches<br/>filters · evidence · flags"]
+  Review --> Draft["4. Check & prepare<br/>review-only draft"]
+  Draft --> Tracker["5. My applications<br/>local tracker note"]
+  Review --> Digests["In-app digest"]
+  Scan -. "optional: scheduled only" .-> Alerts["SMTP / webhook"]
+  Tracker --> Privacy["Data & Privacy<br/>inventory · consent · export · delete · retention"]
+```
+
+The same flow in detail:
 
 ### 0. First run, login, and language
 
@@ -502,13 +565,19 @@ uv run pytest
 
 - **Default suite is offline:** fixtures/fake LLM/email/webhook transports; live
   read-only smoke tests are skipped unless `REMOTE_JOBS_AGENT_LIVE_SMOKE=1`
-  (see [`docs/live-smoke.md`](docs/live-smoke.md)). Current baseline at the V1.5
-  completion commit: **261 passed, 2 skipped** (234 passed + 2 skipped before V1.5).
-- **CI:** `.github/workflows/ci.yml` runs `uv sync --locked`, `ruff`, offline `pytest`,
-  offline `scripts/live_transport_smoke.py`, `scripts/secret_scan.py`,
-  `scripts/secret_scan.py --history` (full history fetch), and `pip-audit` on Python 3.12; a separate browser-audit job installs the pinned
-  Playwright/axe packages and runs the committed fixture server + audit. Pushes to
-  `main` and pull requests trigger it; Dependabot watches uv/Actions/npm deps.
+  (see [`docs/live-smoke.md`](docs/live-smoke.md)). Current baseline at the public
+  release/docs commit: **263 passed, 2 skipped** (234 passed + 2 skipped before V1.5).
+- **CI:** `.github/workflows/ci.yml` has two jobs:
+  - `checks` — `uv sync --locked`, `ruff`, offline `pytest`, offline
+    `scripts/live_transport_smoke.py`, working-tree + full-history secret scans
+    (`fetch-depth: 0`), `pip-audit`, and a wheel build/metadata/asset check
+    (`uv build` + `scripts/verify_wheel.py`) on Python 3.12.
+  - `browser-audit` — installs pinned Playwright/axe dev packages, runs `npm audit`,
+    starts the synthetic fixture server, runs the axe audit (`tools/browser-audit/audit.mjs`),
+    then runs the real-browser first-run → privacy E2E flow
+    (`tools/browser-audit/e2e.mjs`) against a fresh empty fixture server.
+  Pushes to `main` and pull requests trigger both jobs; Dependabot watches uv,
+  GitHub Actions, and browser-audit npm dependencies.
 - **Live local transport smoke (offline, opt-in):**
 
   ```bash
@@ -517,14 +586,31 @@ uv run pytest
 
   Exercises SMTP STARTTLS and HTTPS webhook HMAC against local TLS sinks with a
   self-signed cert trusted via `SSL_CERT_FILE`; no external network/credentials.
-- **Browser + axe audits:** recorded in [`docs/audits/`](docs/audits/). Headless
-  Chromium + axe-core runs covered desktop 1440×960 and mobile 390×844 across
-  dashboard, inbox, evidence, dossier, privacy, delivery, digest, field-error,
-  delete-confirmation, error-page, and Indonesian states with **0 axe violations**
-  and no unexpected console errors. The harness is committed under
-  `tools/browser-audit/` with a synthetic fixture server
-  (`scripts/browser_fixture_server.py`); Playwright/axe remain dev-only and are not
-  runtime dependencies. See [`docs/live-smoke.md`](docs/live-smoke.md) to re-run.
+- **Browser + axe audits (manual + CI audit job):** recorded in [`docs/audits/`](docs/audits/).
+  The committed harness under `tools/browser-audit/` runs real headless Chromium +
+  axe-core at desktop 1440×960 and mobile 390×844 across dashboard, inbox, evidence,
+  dossier, privacy, and delivery (0 axe violations, 0 console errors). Earlier audit
+  runs also covered digest, validation errors, delete confirmation, error pages, and
+  Indonesian states; those results remain in dated audit notes. Playwright/axe are
+  dev-only packages, not app runtime dependencies.
+- **Browser E2E (CI + local):** `tools/browser-audit/e2e.mjs` starts from **zero
+  accounts** on a fresh fixture server (`scripts/browser_fixture_server.py --empty
+  --port 8892`) and verifies the complete public flow:
+  `/setup` owner creation → profile + criteria + identity + encrypted PDF upload →
+  fixture scan → inbox match → evidence + save status → review-only draft + Markdown
+  download → tracker → in-app digest → password-reauthenticated ZIP export → EN/ID
+  locale switch → logout → wrong-password alert → correct login. Commands and
+  environment variables are in [`docs/live-smoke.md`](docs/live-smoke.md#browser--axe-audit-committed-harness-synthetic-fixtures).
+- **E2E test matrix:**
+
+  | Surface | Automated evidence | Still manual / external |
+  |---|---|---|
+  | Auth, roles, isolation, CSRF, export/delete | `tests/web/test_foundation_auth.py`, `test_auth_security.py`, `tests/web/test_ui_polish.py` + browser E2E | Real screen-reader/keyboard pass, human usability |
+  | Profile/criteria/upload/scan/draft/tracker | `tests/web/test_web_flow.py`, `tests/web/test_ui_flow.py`, unit/service suites + browser E2E | Live freehire/zeroghostjobs calls (opt-in smoke) |
+  | Delivery/scheduler/digests | `tests/test_scheduler_delivery.py`, `tests/test_review_tracker.py`, local TLS smoke | Real external SMTP/HTTPS webhook, real wall-clock/DST scheduler run |
+  | Privacy/backup/security | `tests/test_privacy_data.py`, `tests/test_ops_scripts.py`, backup drill, secret scans, pip-audit/npm audit | Real-data host backup/key-loss drill, dependency/alert review |
+  | UI accessibility/responsive | `tools/browser-audit/audit.mjs` (axe+layout), browser E2E | NVDA/VoiceOver, Firefox/Safari/real devices, native Indonesian copy review |
+  | Live AI | fake-provider tests + deterministic fallback | Real OpenCode Go review with spend/consent |
 - **Test areas:** criteria/ISO validation (`tests/test_criteria_v2.py`,
   `test_models_criteria.py`), sources/SSRF/scan (`test_sources_*.py`,
   `test_pipeline.py`), vault (`test_vault.py`), profiles, LLM agent, review/inbox,
@@ -533,7 +619,9 @@ uv run pytest
   `test_foundation_auth.py`, `test_cli_web.py`).
 - **Automated ops checks:** `uv run python scripts/backup_restore_drill.py --data-dir <data-dir>`
   (SQLite backup, fresh restore, decrypt, tamper detection), `uv run python scripts/secret_scan.py`,
-  `uv run pip-audit`, and `npm audit --prefix tools/browser-audit`.
+  `uv run python scripts/secret_scan.py --history`, `uv run pip-audit`,
+  `npm audit --prefix tools/browser-audit`, `uv build` + `uv run python scripts/verify_wheel.py`,
+  and the browser fixture/audit/E2E commands in [`docs/live-smoke.md`](docs/live-smoke.md).
 - **Manual checks still recommended:** human usability sessions with non-technical
   job seekers, screen-reader/keyboard pass (NVDA/VoiceOver), native Indonesian copy
   review, Firefox/Safari/real-device matrix, real external SMTP/webhook/TLS delivery,
@@ -582,17 +670,27 @@ src/remote_jobs_agent/
   services/llm/             # provider protocol, OpenCode Go pinned provider, schemas, agent service
   sources/                  # base, http, allowlist/SSRF, links, rate_limit, registry, freehire, zeroghostjobs
   storage/                  # db.py + migrations/001..010 (10 ordered SQL migrations)
-  web/                      # app factory, config, headers, i18n, presentation, form_errors, templating, routes
+  web/                      # app factory, config, headers, request_meta, i18n, presentation, form_errors, templating, routes
     templates/              # base + auth/, profiles/, review/, scan/, delivery/, privacy/, errors/, partials/
     static/                 # css/tokens.css, css/app.css, js/app.js, img/ (Waypoint + PWA icons), manifest.webmanifest
     i18n/                   # en.json, id.json (key parity enforced)
   scheduler_worker.py       # background worker thread
-scripts/live_transport_smoke.py   # local SMTP STARTTLS + HTTPS webhook smoke
+scripts/
+  browser_fixture_server.py # synthetic loopback fixture server for browser audit + E2E
+  live_transport_smoke.py   # local SMTP STARTTLS + HTTPS webhook smoke
+  backup_restore_drill.py   # SQLite online backup, fresh restore, decrypt, tamper check
+  secret_scan.py            # working-tree + history secret/host leak scan
+  verify_wheel.py           # validate built wheel/sdist metadata + package assets
+tools/browser-audit/        # pinned Playwright/axe dev harness: audit.mjs, e2e.mjs, fixture E2E
 examples/                   # synthetic criteria/profile examples
 spec/                       # V0 + module specs, capability map, delta specs (implemented)
 docs/                       # current guides, ops runbook, docs index, dated audits/research/plans
 tests/                      # offline unit/integration/web tests + fixtures
-.github/workflows/ci.yml    # CI: uv sync --locked, ruff, pytest, offline TLS smoke
+.github/workflows/ci.yml    # CI checks + browser-audit (axe + real-browser E2E)
+.github/dependabot.yml      # weekly uv / GitHub Actions / npm updates
+LICENSE                     # MIT
+CONTRIBUTING.md             # contributor workflow and safety rules
+SECURITY.md                 # vulnerability reporting and security model
 ```
 
 ---
@@ -631,14 +729,12 @@ tests/                      # offline unit/integration/web tests + fixtures
 - Paid freehire plans/original employer links; direct public ATS integrations beyond
   the two approved sources; hosted multi-tenant deployment; email invite/password
   reset via SMTP; async scan progress/streaming; SMS/push notifications; multi-worker
-  scheduler. Project is open source under the MIT License and the public GitHub
-  repository was recreated from sanitized history on 2026-12-26 (old commit SHAs in
-  dated notes are pre-rewrite).
+  scheduler. Project is open source under the MIT License on the public GitHub
+  repository (`momokii/remote-jobs-agent`), recreated from sanitized history on
+  2026-12-26 (old commit SHAs in dated notes are pre-rewrite).
 - Manual/external validation listed under [Testing and verification](#testing-and-verification)
   (human usability, screen reader/keyboard, native Indonesian review, Firefox/Safari/
   device matrix, live external delivery/OpenCode, real host backup/key-loss drill).
-  Repository history was sanitized and the public repository recreated on 2026-12-26
-  under the MIT License.
 
 ---
 
@@ -656,6 +752,20 @@ tests/                      # offline unit/integration/web tests + fixtures
 | Delivery test fails / channel disabled | Configure/ enable the channel in `/settings/delivery`; SMTP needs a public host unless `RJA_ALLOW_PRIVATE_SMTP=1` for local dev; webhook must be public HTTPS with a ≥16-char secret. |
 | "Invalid request" or 404 error page | Error pages never echo unknown raw details; check the run/profile URL and account ownership (cross-account returns 404). |
 | Forgot master key / cannot decrypt | Restore `data/.master.key` (or `RJA_DATA_KEY`); without it encrypted data cannot be recovered. |
+
+---
+
+## Contributing and security
+
+- Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for setup, test commands, TDD/docs
+  expectations, and the **no PII/secrets / no submission / no ATS automation** rules;
+  [`AGENTS.md`](AGENTS.md) is the same contract for coding agents.
+- Report vulnerabilities privately per [`SECURITY.md`](SECURITY.md) (GitHub private
+  vulnerability reporting); never paste secrets, `.master.key`, CVs, or live personal
+  data into an issue, PR, screenshot, or log.
+- Keep changes small and evidence-backed: `uv run ruff check .`, `uv run pytest`, docs
+  consistency tests, and when relevant browser audit/E2E; default tests must stay
+  offline. The project is MIT-licensed; see [`LICENSE`](LICENSE).
 
 ---
 

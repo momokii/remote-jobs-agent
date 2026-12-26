@@ -32,6 +32,11 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=8891)
     parser.add_argument("--data-dir", default=None)
     parser.add_argument("--keep-data", action="store_true")
+    parser.add_argument(
+        "--empty",
+        action="store_true",
+        help="Start with zero accounts/profiles for real-browser first-run E2E.",
+    )
     args = parser.parse_args()
     if args.data_dir:
         data_root = Path(args.data_dir)
@@ -49,59 +54,64 @@ def main() -> int:
         scheduler_enabled=False,
     )
     services = build_services(settings)
-    owner = services.accounts.setup_owner(
-        email="owner-browser@example.invalid",
-        display_name="Browser Owner",
-        password="longpassword123",
-        consent_accepted=True,
-    )
-    criteria = parse_criteria(
-        {
-            "version": 2,
-            "titles_any": ["engineer", "backend", "software"],
-            "skills_any": [],
-            "skills_all": [],
-            "seniority": [],
-            "remote": {"worldwide_only": False, "countries": [], "regions": []},
-            "max_age_days": 30,
-            "exclude_agencies": False,
-            "limit": 20,
-        }
-    )
-    profile = services.profiles.create_profile(owner.id, name="Backend Profile", criteria=criteria)
-    services.profiles.set_profile_data(
-        owner.id,
-        profile.id,
-        {
-            "full_name": "Synthetic Candidate",
-            "email": "candidate@example.invalid",
-            "phone": "",
-            "location": "Jakarta",
-            "timezone": "Asia/Jakarta",
-            "work_authorization": "",
-            "salary_expectation": "",
-            "earliest_start_date": "",
-            "links": [],
-            "standard_answers": {},
-            "notes": "",
-        },
-    )
     fixtures = REPO / "tests" / "fixtures"
     services.scan.adapters = {
         "freehire": FreehireSource(fixture_path=fixtures / "freehire_search_ok.json"),
         "zeroghostjobs": ZeroghostjobsSource(fixture_path=fixtures / "zeroghostjobs_jobs.json"),
     }
-    result = services.scan.start_scan(owner.id, profile_ids=[profile.id], trigger="manual")
-    services.delivery.on_scan_finished(owner.id, profile.id, result.run_id, trigger="manual")
-    matches = services.scan.latest_matches(owner.id, profile.id)
-    if matches:
-        services.drafts.generate(owner.id, profile.id, matches[0].job.id)
+    if args.empty:
+        print(f"READY mode=e2e data={data_root} accounts=0", flush=True)
+    else:
+        owner = services.accounts.setup_owner(
+            email="owner-browser@example.invalid",
+            display_name="Browser Owner",
+            password="longpassword123",
+            consent_accepted=True,
+        )
+        criteria = parse_criteria(
+            {
+                "version": 2,
+                "titles_any": ["engineer", "backend", "software"],
+                "skills_any": [],
+                "skills_all": [],
+                "seniority": [],
+                "remote": {"worldwide_only": False, "countries": [], "regions": []},
+                "max_age_days": 30,
+                "exclude_agencies": False,
+                "limit": 20,
+            }
+        )
+        profile = services.profiles.create_profile(
+            owner.id, name="Backend Profile", criteria=criteria
+        )
+        services.profiles.set_profile_data(
+            owner.id,
+            profile.id,
+            {
+                "full_name": "Synthetic Candidate",
+                "email": "candidate@example.invalid",
+                "phone": "",
+                "location": "Jakarta",
+                "timezone": "Asia/Jakarta",
+                "work_authorization": "",
+                "salary_expectation": "",
+                "earliest_start_date": "",
+                "links": [],
+                "standard_answers": {},
+                "notes": "",
+            },
+        )
+        result = services.scan.start_scan(owner.id, profile_ids=[profile.id], trigger="manual")
+        services.delivery.on_scan_finished(owner.id, profile.id, result.run_id, trigger="manual")
+        matches = services.scan.latest_matches(owner.id, profile.id)
+        if matches:
+            services.drafts.generate(owner.id, profile.id, matches[0].job.id)
+        print(
+            f"READY data={data_root} profile={profile.id} matches={len(matches)} "
+            f"run={result.run_id}",
+            flush=True,
+        )
     app = create_app(settings, services=services)
-    print(
-        f"READY data={data_root} profile={profile.id} matches={len(matches)} "
-        f"run={result.run_id}",
-        flush=True,
-    )
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
     return 0
 

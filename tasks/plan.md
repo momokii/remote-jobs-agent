@@ -8,7 +8,7 @@ follow-up hardening delta (`spec/SPEC-followup-hardening.md`) are implemented.
 approval + real criteria/profile/consent + separate design/legal review.
 **Scope:** read-only/dry-run V0 + local-first multi-account web app; no submissions.
 **Verified (latest):** `uv sync --locked`, `uv run ruff check .`, `uv run pytest`
-(261 passed, 2 skipped offline; live smoke opt-in skipped by default),
+(263 passed, 2 skipped offline; live smoke opt-in skipped by default),
 `uv run remote-jobs-agent --help`, local TLS smoke script PASS, headless
 Chromium/axe audits 0 violations, service `/healthz` OK. Documentation map:
 `docs/README.md`; current guides: `README.md`, `docs/CONTEXT.md`,
@@ -349,3 +349,28 @@ Audit: `docs/audits/history-and-host-hardening-2026-12-26.md`.
 
 Residual: real external/manual UAT items unchanged. Publication: MIT License added
 (2026-12-26); public GitHub repository recreated from sanitized history.
+
+
+## Public docs, diagrams & browser E2E (2026-12-26 DONE)
+
+Research: `docs/research/readme-e2e-docs-review-2026-12-26.md`; audit:
+`docs/audits/public-docs-and-e2e-audit-2026-12-26.md`.
+
+- [x] Real-browser E2E added: `scripts/browser_fixture_server.py --empty` starts from
+      zero accounts; `tools/browser-audit/e2e.mjs` covers setup owner, profile,
+      criteria, identity, PDF upload, fixture scan, inbox/evidence/save, draft +
+      Markdown download, tracker, digest, password-reauthenticated ZIP export,
+      EN/ID locale switch, logout, wrong-password alert, correct login; runs in CI
+      `browser-audit` job after axe audit.
+- [x] README made public-ready: CI/MIT badges + repo/docs/contributing/security
+      links, Mermaid architecture + E2E flow diagrams, expanded E2E narrative and
+      test matrix, accurate browser-audit scope vs dated audits, updated layout and
+      verification/release-gate commands, consolidated status/license/public notes.
+- [x] Added `CONTRIBUTING.md` and `SECURITY.md`; linked from README/docs index;
+      documented public repo safety/privacy/reporting boundaries.
+- [x] `docs/live-smoke.md` documents browser audit + fresh first-run browser E2E;
+      `docs/operations.md`, `docs/CONTEXT.md`, `docs/architecture.md`, `AGENTS.md`,
+      `docs/README.md`, `spec/capability-map.md` refreshed.
+- [x] Docs consistency test checks README diagrams/E2E/public files; fresh
+      verification (offline suite 263 passed + 2 skipped, docs consistency, browser
+      E2E, axe audit, TLS smoke, secret scans, pip-audit, CI).

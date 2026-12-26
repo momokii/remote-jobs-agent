@@ -4,9 +4,9 @@
 CLI, local-first multi-account web app v1, UI clarity delta (V1.1), UI polish delta
 (V1.2), follow-up hardening delta (V1.3), readiness hardening/auth UX delta (V1.4), and
 readiness completion delta (V1.5). Latest full verification: `uv run ruff check .`
-clean; `uv run pytest -o addopts=""` → **261 passed, 2 skipped** (offline default;
-2 opt-in live smoke tests skipped); browser/axe audits → **0 violations**; secret
-scan/pip-audit clean; backup/restore drill passes.
+clean; `uv run pytest -o addopts=""` → **263 passed, 2 skipped** (offline default;
+2 opt-in live smoke tests skipped); browser/axe audit + fresh first-run browser E2E
+→ **PASS**; secret scan/pip-audit clean; backup/restore drill passes.
 
 **Purpose:** concise handoff context for a fresh contributor/agent. Start with
 [`README.md`](../README.md) and [`docs/README.md`](README.md); code and tests are the
@@ -54,7 +54,7 @@ statuses, and all 28 flag definitions.
 | Scheduler/delivery | Per-profile manual/interval/daily/weekly schedule with IANA timezone; single `SchedulerWorker` thread + 60-min DB lock renewed per due scan, disabled-account skip; in-app digests for every successful/partial scan; optional DNS-pinned SMTP (STARTTLS/SSL) + HTTPS webhook (HMAC-SHA256, idempotency, 3-attempt backoff) only for scheduled scans when profile + channel enabled; local TLS smoke script | `spec/SPEC-scheduler-delivery.md`; `tests/test_scheduler_delivery.py`, `scripts/live_transport_smoke.py` |
 | Privacy/data | Data Inventory scopes (account, sessions/security, vault, profiles/resumes, scan/job cache, AI, review/tracker, scheduler/delivery, consent/retention, logs, system), consent status/history/withdrawal, retention scan/cache/cleanup + idempotent orphan sweep (vault rows/account dirs/resume files, symlink-safe, logged), password-reauthenticated export ZIP (secrets/caches/other accounts excluded, 100 MiB cap) and atomic account deletion, log redaction | `spec/SPEC-privacy-data.md`; `tests/test_privacy_data.py` |
 | Brand/UI polish | Waypoint logo mark + favicon/PWA asset set and manifest; plain-language progressive UI, field-level linked server errors (`novalidate` forms), safe error pages (unknown raw details omitted), localized states | `docs/brand.md`, `spec/SPEC-ui-polish.md`; `docs/audits/*` |
-| Tooling/CI | Committed browser fixture + Playwright/axe harness (pinned npm lockfile, dev-only), local TLS transport smoke, backup/restore drill, secret scan, pip-audit, Dependabot, pinned Actions/browser CI job | `tools/browser-audit/`, `scripts/*`, `.github/workflows/ci.yml`, `.github/dependabot.yml` |
+| Tooling/CI | Committed browser fixture + Playwright/axe harness + fresh first-run browser E2E (`audit.mjs`/`e2e.mjs`, pinned npm lockfile, dev-only), local TLS transport smoke, backup/restore drill, secret scan, pip-audit, Dependabot, pinned Actions/browser CI job; public README with Mermaid diagrams/E2E matrix + CONTRIBUTING/SECURITY | `tools/browser-audit/`, `scripts/*`, `.github/workflows/ci.yml`, `.github/dependabot.yml`, `README.md`, `CONTRIBUTING.md`, `SECURITY.md` |
 
 ## 4. Safety boundary
 

@@ -124,7 +124,28 @@ uv run python scripts/browser_fixture_server.py --port 8891
 node tools/browser-audit/audit.mjs
 ```
 
-`audit.mjs` exits non-zero on axe violations or console errors. CI runs this in the
-`browser-audit` job; local manual documentation checks still include keyboard/screen
-reader, native language, and Firefox/Safari/mobile devices. If using an existing
-Playwright browser build, set `RJA_BROWSER_EXECUTABLE=/path/to/chrome`.
+`audit.mjs` exits non-zero on axe violations or console errors.
+
+### Fresh first-run browser E2E (`e2e.mjs`)
+
+`tools/browser-audit/e2e.mjs` verifies the complete public flow from zero accounts
+against a fresh fixture server (synthetic data only):
+
+```bash
+# terminal 1: empty fixture server (no accounts/profiles)
+uv run python scripts/browser_fixture_server.py --empty --port 8892
+# terminal 2: E2E (fresh setup → scan → draft → export → login/logout)
+RJA_BROWSER_BASE_URL=http://127.0.0.1:8892 node tools/browser-audit/e2e.mjs
+# expected final lines: console_errors [] / browser_e2e: PASS
+```
+
+If using an existing Chromium build, also set
+`RJA_BROWSER_EXECUTABLE=/path/to/chrome`. The E2E script covers:
+`/setup` owner creation → profile/criteria/identity resume upload → fixture scan →
+inbox match → evidence + save → review-only draft + Markdown download → tracker →
+digest detail → password-reauthenticated ZIP export → EN/ID locale switch → logout →
+wrong-password alert → correct login. It does not replace the manual checks below.
+
+CI runs **both** `audit.mjs` and `e2e.mjs` in the `browser-audit` job. Local manual
+documentation checks still include keyboard/screen reader, native language, and
+Firefox/Safari/mobile devices.

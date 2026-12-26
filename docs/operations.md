@@ -307,7 +307,8 @@ journalctl --user -u remote-jobs-agent.service -n 30 --no-pager
 ```
 
 Automated checks cover the offline suite, local TLS transport smoke, backup/restore
-drill, secret scan, dependency audit, and browser/axe fixture audit (see
+drill, secret scan, dependency audit, browser/axe fixture audit, and the fresh
+first-run browser E2E `tools/browser-audit/e2e.mjs` (see
 [`docs/live-smoke.md`](live-smoke.md) for the release-gate commands). Still manual/
 external: real external SMTP/webhook/TLS delivery, live OpenCode draft review, host
 backup/key-loss/rotation drill with real data, human usability sessions, screen-reader/

@@ -43,3 +43,4 @@ build/
 .master.key
 *.pem
 *.key
+tools/browser-audit/node_modules/

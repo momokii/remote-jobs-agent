@@ -46,3 +46,30 @@ def test_backup_restore_drill_requires_database(tmp_path: Path) -> None:
         pass
     else:
         raise AssertionError("missing data dir must fail")
+
+
+def test_secret_scan_detects_high_confidence_patterns_without_echoing(
+    tmp_path: Path, capsys
+) -> None:
+    script = _load_script("secret_scan.py")
+    private_key = "-----BEGIN " + "PRIVATE KEY-----\nMIIB\n-----END PRIVATE KEY-----\n"
+    token = "ghp_" + "A" * 36
+    leaked = tmp_path / "leaked.txt"
+    leaked.write_text(
+        private_key
+        + "home=/home/"
+        + "exampleuser/app ip=100.100."
+        + "10.20 token="
+        + token
+        + "\n",
+        encoding="utf-8",
+    )
+    clean = tmp_path / "clean.md"
+    clean.write_text("Use <repo> and <base-url> with placeholders.\n", encoding="utf-8")
+    findings = script.scan_files([leaked, clean], tmp_path)
+    names = {name for _path, _line, name in findings}
+    assert {"private-key-block", "github-token", "home-path", "cgnat-ip"}.issubset(names)
+    assert script.main([str(leaked)]) == 1
+    output = capsys.readouterr()
+    assert token not in output.out and "PRIVATE KEY" not in output.out
+    assert script.main([str(clean)]) == 0

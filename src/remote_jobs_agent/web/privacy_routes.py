@@ -156,7 +156,23 @@ def export_data(
 ) -> Response:
     validate_session_csrf(request, csrf_token)
     services = request.app.state.services
-    if not services.accounts.verify_account_password(account.id, current_password):
+    try:
+        services.accounts.verify_account_password_for_action(
+            account.id, current_password, "export"
+        )
+    except RateLimitError as exc:
+        error_key = "privacy.export.reauth_throttled"
+        response = _privacy_context(
+            request,
+            account,
+            errors=[error_key],
+            status_code=429,
+            **_privacy_error_payload([error_key]),
+        )
+        if exc.retry_after:
+            response.headers["Retry-After"] = str(exc.retry_after)
+        return response
+    except ValidationError:
         return _privacy_context(
             request,
             account,
@@ -193,7 +209,23 @@ def delete_account(
 ) -> Response:
     validate_session_csrf(request, csrf_token)
     services = request.app.state.services
-    if not services.accounts.verify_account_password(account.id, current_password):
+    try:
+        services.accounts.verify_account_password_for_action(
+            account.id, current_password, "delete_account"
+        )
+    except RateLimitError as exc:
+        error_key = "privacy.delete.reauth_throttled"
+        response = _privacy_context(
+            request,
+            account,
+            errors=[error_key],
+            status_code=429,
+            **_privacy_error_payload([error_key]),
+        )
+        if exc.retry_after:
+            response.headers["Retry-After"] = str(exc.retry_after)
+        return response
+    except ValidationError:
         return _privacy_context(
             request,
             account,

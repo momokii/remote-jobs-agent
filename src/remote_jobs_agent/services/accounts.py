@@ -200,6 +200,7 @@ class AccountService:
             ).fetchone()
         timestamp = to_iso(current)
         if row is None or row["disabled_at"] is not None:
+            passwords.verify_dummy_password(password)
             throttles.record_failure(self.db, clean_email, client_host, now=current)
             raise AuthenticationError("invalid credentials")
         if not passwords.verify_password(password, row["password_hash"]):
@@ -387,6 +388,24 @@ class AccountService:
             )
         return self.get_account(account_id)
 
+    def verify_account_password_for_action(
+        self,
+        account_id: str,
+        password: str,
+        action: str,
+        *,
+        now: datetime | None = None,
+    ) -> None:
+        current = now or utc_now()
+        locked = throttles.action_locked_until(self.db, action, account_id, now=current)
+        if locked is not None:
+            retry_after = max(1, int((locked - current).total_seconds()))
+            raise RateLimitError("auth.reauth_throttled", retry_after=retry_after)
+        if not self.verify_account_password(account_id, password):
+            throttles.record_action_failure(self.db, action, account_id, now=current)
+            raise ValidationError("current password is incorrect")
+        throttles.clear_action_failures(self.db, action, account_id)
+
     def change_password(
         self,
         *,
@@ -395,8 +414,10 @@ class AccountService:
         new_password: str,
         now: datetime | None = None,
     ) -> None:
-        if not self.verify_account_password(actor.id, current_password):
-            raise ValidationError("current password is incorrect")
+        current = now or utc_now()
+        self.verify_account_password_for_action(
+            actor.id, current_password, "password_change", now=current
+        )
         passwords.validate_password_policy(new_password)
         new_hash = passwords.hash_password(new_password)
         timestamp = to_iso(now or utc_now())

@@ -933,5 +933,8 @@
   "profiles.source_type.unknown": "Sumber tidak diketahui",
   "profiles.delete.confirm_label": "Ketik DELETE untuk mengonfirmasi",
   "profiles.delete.confirm_help": "Tindakan ini menghapus permanen profil, hasil match, draf, ringkasan, dan resume dari komputer ini.",
-  "profiles.delete.confirm_mismatch": "Ketik DELETE persis untuk mengonfirmasi penghapusan profil."
+  "profiles.delete.confirm_mismatch": "Ketik DELETE persis untuk mengonfirmasi penghapusan profil.",
+  "auth.reauth_throttled": "Terlalu banyak percobaan kata sandi salah. Coba lagi nanti.",
+  "privacy.export.reauth_throttled": "Terlalu banyak percobaan kata sandi salah. Coba lagi nanti.",
+  "privacy.delete.reauth_throttled": "Terlalu banyak percobaan kata sandi salah. Coba lagi nanti."
 }

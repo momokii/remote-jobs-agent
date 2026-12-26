@@ -933,5 +933,8 @@
   "profiles.source_type.unknown": "Unknown source",
   "profiles.delete.confirm_label": "Type DELETE to confirm",
   "profiles.delete.confirm_help": "This permanently removes the profile, its matches, drafts, digests, and resume from this computer.",
-  "profiles.delete.confirm_mismatch": "Type DELETE exactly to confirm profile deletion."
+  "profiles.delete.confirm_mismatch": "Type DELETE exactly to confirm profile deletion.",
+  "auth.reauth_throttled": "Too many incorrect password attempts. Try again later.",
+  "privacy.export.reauth_throttled": "Too many incorrect password attempts. Try again later.",
+  "privacy.delete.reauth_throttled": "Too many incorrect password attempts. Try again later."
 }

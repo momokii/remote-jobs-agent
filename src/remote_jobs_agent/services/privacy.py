@@ -771,7 +771,10 @@ class DeleteService:
         e_hash = throttles.email_hash(account["email"])
         with self.db.transaction(immediate=True) as conn:
             conn.execute("DELETE FROM security_events WHERE account_id = ?", (account_id,))
-            conn.execute("DELETE FROM auth_throttles WHERE email_hash = ?", (e_hash,))
+            conn.execute(
+                "DELETE FROM auth_throttles WHERE email_hash IN (?, ?)",
+                (e_hash, throttles.action_subject_hash(account_id)),
+            )
             conn.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
         self.vault.delete_account_data(account_id)
         accounts_dir = self.data_dir / "accounts" / account_id

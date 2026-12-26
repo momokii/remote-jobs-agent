@@ -782,3 +782,24 @@ def test_oversized_request_body_returns_413_with_security_headers(app_env) -> No
     assert response.headers["content-security-policy"].startswith("default-src 'self'")
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["cache-control"] == "no-store"
+
+
+def test_export_reauth_is_throttled_and_localized(logged_in) -> None:
+    env = logged_in
+    client = env.client
+    token = csrf_from(client.get("/settings/data-privacy").text)
+    for _ in range(5):
+        response = client.post(
+            "/settings/data/export",
+            data={"current_password": "wrongpassword", "csrf_token": token},
+        )
+        assert response.status_code == 403
+        assert 'id="error-export_password"' in response.text
+    locked = client.post(
+        "/settings/data/export",
+        data={"current_password": "wrongpassword", "csrf_token": token},
+    )
+    assert locked.status_code == 429
+    assert "Retry-After" in locked.headers
+    assert 'id="error-export_password"' in locked.text
+    assert "Too many incorrect password attempts" in locked.text

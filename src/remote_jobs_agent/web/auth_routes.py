@@ -569,9 +569,9 @@ def account_password_submit(
             current_password=current_password,
             new_password=new_password,
         )
-    except (ValidationError, ForbiddenError) as exc:
+    except (ValidationError, ForbiddenError, RateLimitError) as exc:
         messages = error_messages(exc)
-        return render_template(
+        response = render_template(
             request,
             "auth/account.html",
             {
@@ -579,8 +579,11 @@ def account_password_submit(
                 "errors": messages,
                 **_account_error_payload(messages, default_field="current_password"),
             },
-            status_code=400,
+            status_code=429 if isinstance(exc, RateLimitError) else 400,
         )
+        if isinstance(exc, RateLimitError) and exc.retry_after:
+            response.headers["Retry-After"] = str(exc.retry_after)
+        return response
     created = create_session(services.db, account.id)
     response = redirect(redirect_with_notice("/account", "auth.account.password_saved"))
     _set_session_cookie(response, request, created)

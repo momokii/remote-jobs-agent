@@ -903,28 +903,39 @@ class RetentionService:
                         ),
                     ).rowcount
                 )
+                scan_cutoff = _iso(current - timedelta(days=row["job_cache_days"]))
+                counts["profile_matches"] = (
+                    counts.get("profile_matches", 0)
+                    + conn.execute(
+                        "DELETE FROM profile_matches WHERE account_id = ? AND run_id IN ("
+                        "SELECT id FROM scan_runs WHERE account_id = ? AND created_at < ?)",
+                        (account_id, account_id, scan_cutoff),
+                    ).rowcount
+                )
+                counts["scan_fetches"] = (
+                    counts.get("scan_fetches", 0)
+                    + conn.execute(
+                        "DELETE FROM scan_fetches WHERE account_id = ? AND run_id IN ("
+                        "SELECT id FROM scan_runs WHERE account_id = ? AND created_at < ?)",
+                        (account_id, account_id, scan_cutoff),
+                    ).rowcount
+                )
+                counts["scan_runs"] = (
+                    counts.get("scan_runs", 0)
+                    + conn.execute(
+                        "DELETE FROM scan_runs WHERE account_id = ? AND created_at < ? "
+                        "AND NOT EXISTS (SELECT 1 FROM digests d WHERE d.run_id = scan_runs.id) "
+                        "AND NOT EXISTS (SELECT 1 FROM delivery_outbox o "
+                        "WHERE o.run_id = scan_runs.id)",
+                        (account_id, scan_cutoff),
+                    ).rowcount
+                )
             job_cache_days = (
                 min(row["job_cache_days"] for row in settings_rows)
                 if settings_rows
                 else DEFAULT_RETENTION["job_cache_days"]
             )
             cutoff = _iso(current - timedelta(days=job_cache_days))
-            counts["profile_matches"] = conn.execute(
-                "DELETE FROM profile_matches WHERE run_id IN ("
-                "SELECT id FROM scan_runs WHERE created_at < ?)",
-                (cutoff,),
-            ).rowcount
-            counts["scan_fetches"] = conn.execute(
-                "DELETE FROM scan_fetches WHERE run_id IN ("
-                "SELECT id FROM scan_runs WHERE created_at < ?)",
-                (cutoff,),
-            ).rowcount
-            counts["scan_runs"] = conn.execute(
-                "DELETE FROM scan_runs WHERE created_at < ? "
-                "AND NOT EXISTS (SELECT 1 FROM digests d WHERE d.run_id = scan_runs.id) "
-                "AND NOT EXISTS (SELECT 1 FROM delivery_outbox o WHERE o.run_id = scan_runs.id)",
-                (cutoff,),
-            ).rowcount
             counts["jobs"] = conn.execute(
                 "DELETE FROM jobs WHERE updated_at < ? AND NOT EXISTS ("
                 "SELECT 1 FROM profile_matches pm WHERE pm.job_id = jobs.job_id) "

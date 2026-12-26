@@ -560,3 +560,34 @@ def test_public_host_guard_rejects_empty_resolver(env, owner) -> None:
             enabled=True,
         )
     assert "resolved" in str(excinfo.value).lower() or "host" in str(excinfo.value).lower()
+
+
+def test_scheduler_lock_renewal_uses_current_clock_and_fails_closed(env, owner) -> None:
+    profile, _run_id = _profile_with_scan(env, owner)
+    profile = env.services.profiles.set_schedule(
+        owner.id,
+        profile.id,
+        {"mode": "interval", "interval_minutes": 30, "timezone": "UTC", "enabled": True},
+    )
+    now = [datetime.now(UTC)]
+    scheduler = SchedulerService(
+        env.services.db,
+        env.services.profiles,
+        env.services.scan,
+        env.services.delivery,
+        clock=lambda: now[0],
+    )
+    scheduler.ensure_schedule_state(owner.id, profile.id, now=now[0])
+    owner_id = scheduler._acquire_global_lock(now[0])
+    assert owner_id is not None
+    now[0] = now[0] + timedelta(minutes=45)
+    assert scheduler._renew_global_lock(owner_id, now[0] + timedelta(minutes=30)) is True
+    with env.services.db.connect() as conn:
+        row = conn.execute(
+            "SELECT expires_at FROM scheduler_locks WHERE lock_name = 'scheduler:global'"
+        ).fetchone()
+    assert row is not None
+    expires = datetime.fromisoformat(row["expires_at"].replace("Z", "+00:00"))
+    assert expires > now[0] + timedelta(hours=1)
+    assert scheduler._renew_global_lock("someone-else", now[0]) is False
+    scheduler._release_global_lock(owner_id)

@@ -6,7 +6,7 @@ import io
 import json
 import logging
 import zipfile
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -388,3 +388,63 @@ def test_invite_accept_records_terms_grant_and_withdrawal_records_both_llm_types
         if not entry.granted and entry.profile_id == profile.id
     }
     assert {"llm_profile_data", "llm_drafting"} <= revoked_types
+
+
+def test_retention_scan_pruning_is_per_account(env, owner, member) -> None:
+    _owner_profile, _owner_run = _setup_profile(env, owner)
+    member_profile, _member_run = _setup_profile(env, member)
+    env.services.retention.update_settings(
+        owner.id,
+        {
+            "job_cache_days": 1,
+            "llm_cache_days": 1,
+            "digest_days": 1,
+            "delivery_outbox_days": 1,
+            "llm_usage_days": 1,
+            "security_log_days": 1,
+        },
+    )
+    report = env.services.retention.cleanup(now=AS_OF + timedelta(days=10))
+    assert report.counts["scan_runs"] >= 1
+    with env.services.db.connect() as conn:
+        assert (
+            conn.execute(
+                "SELECT COUNT(*) AS c FROM scan_runs WHERE account_id = ?", (owner.id,)
+            ).fetchone()["c"]
+            == 0
+        )
+        assert (
+            conn.execute(
+                "SELECT COUNT(*) AS c FROM scan_runs WHERE account_id = ?", (member.id,)
+            ).fetchone()["c"]
+            >= 1
+        )
+        assert conn.execute("SELECT 1 FROM profiles WHERE id = ?", (member_profile.id,)).fetchone()
+
+
+def test_retention_keeps_scan_run_metadata_while_digest_is_retained(env, owner) -> None:
+    _profile, run_id = _setup_profile(env, owner)
+    env.services.retention.update_settings(
+        owner.id,
+        {
+            "job_cache_days": 1,
+            "llm_cache_days": 1,
+            "digest_days": 365,
+            "delivery_outbox_days": 1,
+            "llm_usage_days": 1,
+            "security_log_days": 1,
+        },
+    )
+    report = env.services.retention.cleanup(now=AS_OF + timedelta(days=10))
+    assert report.counts.get("scan_runs", 0) == 0
+    with env.services.db.connect() as conn:
+        assert conn.execute("SELECT 1 FROM scan_runs WHERE id = ?", (run_id,)).fetchone()
+        assert conn.execute(
+            "SELECT 1 FROM digests WHERE run_id = ?", (run_id,)
+        ).fetchone()
+        assert conn.execute(
+            "SELECT 1 FROM scan_run_profiles WHERE run_id = ?", (run_id,)
+        ).fetchone()
+        assert conn.execute(
+            "SELECT 1 FROM profile_matches WHERE run_id = ?", (run_id,)
+        ).fetchone() is None

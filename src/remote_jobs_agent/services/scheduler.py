@@ -129,12 +129,14 @@ class SchedulerService:
             )
         return owner
 
-    def _renew_global_lock(self, owner: str, now: datetime) -> None:
+    def _renew_global_lock(self, owner: str, now: datetime | None = None) -> bool:
+        current = now or self.clock()
         with self.db.transaction(immediate=True) as conn:
-            conn.execute(
+            result = conn.execute(
                 "UPDATE scheduler_locks SET expires_at = ? WHERE lock_name = ? AND owner_id = ?",
-                (_iso(now + timedelta(seconds=LOCK_TTL_SECONDS)), GLOBAL_LOCK, owner),
+                (_iso(current + timedelta(seconds=LOCK_TTL_SECONDS)), GLOBAL_LOCK, owner),
             )
+            return result.rowcount > 0
 
     def _release_global_lock(self, owner: str) -> None:
         with self.db.transaction(immediate=True) as conn:
@@ -304,7 +306,11 @@ class SchedulerService:
                 schedule = validate_schedule_config(json.loads(due["schedule_json"]))
                 next_run = compute_next_run(schedule, current)
                 try:
-                    self._renew_global_lock(owner, current)
+                    if not self._renew_global_lock(owner):
+                        logger.warning(
+                            "scheduler lock lost before profile %s; stopping tick", profile_id
+                        )
+                        break
                     result = self.scan.start_scan(
                         account_id,
                         profile_ids=[profile_id],

@@ -1,6 +1,6 @@
 # Documentation index — remote-jobs-agent
 
-**Last verified against code:** 2026-12-24 (`main`, 214 passed + 2 skipped;
+**Last verified against code:** 2026-12-26 (`main`, 218+ passed + 2 skipped;
 `ruff` clean; browser/axe audits 0 violations). This file is the map: use it to
 separate **current contracts/guides** from **dated historical snapshots**.
 
@@ -78,6 +78,7 @@ pass); use the current guides above for present behavior.
 - `logo-identity-2026-12-21.md` — Waypoint/icon identity research
 - `nontechnical-flow-ux-2026-12-23.md` — plain-language/non-technical UX research
 - `ui-polish-validation-i18n-2026-12-24.md` — validation, ISO inputs, mobile, digest, Indonesian copy research
+- `readiness-review-2026-12-24.md` — pre-UAT blockers (retention, source guards, scheduler, backup/rotation) and manual checklist
 
 ### Plans (`docs/plans/`)
 

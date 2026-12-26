@@ -73,7 +73,7 @@ uv run python scripts/live_transport_smoke.py   # optional local TLS smoke, no e
   error pages and typed profile-delete confirmation.
 - Specs implemented: `SPEC-v0.md`, the nine module specs, and deltas `SPEC-ui-flow-clarity.md`,
   `SPEC-ui-polish.md`, `SPEC-followup-hardening.md`.
-- Baseline checks: `ruff` clean; `pytest` offline 214 passed + 2 skipped (live smoke opt-in);
+- Baseline checks: `ruff` clean; `pytest` offline 218 passed + 2 skipped (live smoke opt-in);
   local TLS transport smoke PASS; browser/axe audits 0 violations (`docs/audits/`).
 - Real application submission (V2/T8) remains blocked until explicit user approval +
   criteria/profile/consent + separate HITL/legal design. See `tasks/plan.md` and `README.md`.

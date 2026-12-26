@@ -165,3 +165,35 @@ def test_cli_rotate_master_key_persists_file_key_and_restart_decrypts(
     assert reloaded.get_secret("acct-a", "llm.api_key") == "rotated-secret"
     assert reloaded.decrypt_field("acct-a", "profile.sensitive", "p1", token) == "rotated-data"
     assert base64.b64decode(key_file.read_text().strip())
+
+
+def test_vault_recovers_pending_key_after_interrupted_rotation(tmp_path, monkeypatch) -> None:
+    import os
+
+    from remote_jobs_agent.vault.keys import encode_key_b64
+
+    monkeypatch.delenv("RJA_DATA_KEY", raising=False)
+    db = _db(tmp_path)
+    vault = VaultService(db, tmp_path)
+    vault.set_secret("acct-a", "llm.api_key", "pending-secret")
+    new_key = secrets.token_bytes(32)
+    pending = tmp_path / ".master.key.new"
+    pending.write_text(encode_key_b64(new_key), encoding="utf-8")
+    pending.chmod(0o600)
+    # Simulate DB already re-wrapped to new_key but .master.key still old.
+    key_helpers_rotate = vault.rotate_master_key
+    real_replace = os.replace
+
+    def fail_final_replace(src, dst):
+        if str(dst).endswith("/.master.key") and str(src).endswith("/.master.key.new"):
+            raise OSError("simulated crash before key rename")
+        return real_replace(src, dst)
+    # monkeypatch global os.replace used in vault service and key helpers
+    monkeypatch.setattr(os, "replace", fail_final_replace)
+    with pytest.raises(OSError):
+        key_helpers_rotate(new_key)
+    assert pending.exists()
+    monkeypatch.setattr(os, "replace", real_replace)
+    recovered = VaultService(Database(tmp_path / "app.sqlite3"), tmp_path)
+    assert recovered.master_key == new_key
+    assert recovered.get_secret("acct-a", "llm.api_key") == "pending-secret"

@@ -42,12 +42,36 @@ class VaultService:
         if master_key is not None:
             self.master_key = validate_key_bytes(master_key)
             self.key_source = "explicit"
+            key_helpers._ensure_tables(self.db)
+            key_helpers.init_or_verify_key_check(self.db, self.master_key)
         else:
             info = key_helpers.resolve_master_key(self.data_dir)
             self.master_key = info.key
             self.key_source = info.source
-        key_helpers._ensure_tables(self.db)
-        key_helpers.init_or_verify_key_check(self.db, self.master_key)
+            key_helpers._ensure_tables(self.db)
+            try:
+                key_helpers.init_or_verify_key_check(self.db, self.master_key)
+            except VaultConfigError:
+                pending = key_helpers._key_file(self.data_dir).with_name(".master.key.new")
+                recovered = False
+                if self.key_source == "file" and pending.exists():
+                    try:
+                        pending_key = key_helpers.parse_key_b64(pending.read_text(encoding="utf-8"))
+                        key_helpers.init_or_verify_key_check(self.db, pending_key)
+                        os.chmod(pending, 0o600)
+                        os.replace(pending, key_helpers._key_file(self.data_dir))
+                        self.master_key = pending_key
+                        recovered = True
+                    except Exception:
+                        recovered = False
+                if not recovered:
+                    raise
+            else:
+                # Clean up an unused pending key left by an interrupted rotation before DB commit.
+                if self.key_source == "file":
+                    pending = key_helpers._key_file(self.data_dir).with_name(".master.key.new")
+                    if pending.exists():
+                        pending.unlink(missing_ok=True)
 
     @staticmethod
     def _validate_purpose(purpose: str) -> str:
@@ -177,40 +201,67 @@ class VaultService:
 
     def rotate_master_key(self, new_master_key: bytes) -> int:
         new_key = validate_key_bytes(new_master_key)
-        with self.db.transaction(immediate=True) as conn:
-            rows = conn.execute(
-                "SELECT account_id, wrapped_key FROM account_keys ORDER BY account_id"
-            ).fetchall()
-            rewrapped: list[tuple[str, str, str]] = []
-            for row in rows:
-                account_key = key_helpers.unwrap_account_key(
-                    self.master_key, row["account_id"], row["wrapped_key"]
-                )
-                rewrapped.append(
-                    (
-                        key_helpers.wrap_account_key(new_key, row["account_id"], account_key),
-                        row["account_id"],
-                        _now(),
-                    )
-                )
-            for wrapped, account_id, now in rewrapped:
-                conn.execute(
-                    "UPDATE account_keys SET wrapped_key = ?, updated_at = ? WHERE account_id = ?",
-                    (wrapped, now, account_id),
-                )
-            key_check = encrypt_field_token(
-                new_key, key_helpers.KEY_CHECK_PLAINTEXT, key_helpers.KEY_CHECK_AAD
-            )
-            conn.execute(
-                "INSERT INTO vault_meta(key, value) VALUES (?, ?) "
-                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                (key_helpers.KEY_CHECK_KEY, key_check),
-            )
+        pending_path = key_helpers._key_file(self.data_dir).with_name(".master.key.new")
         if self.key_source == "file":
-            key_path = key_helpers._key_file(self.data_dir)
-            tmp_path = key_path.with_name(".master.key.tmp")
-            tmp_path.write_text(key_helpers.encode_key_b64(new_key) + "\n", encoding="utf-8")
-            tmp_path.chmod(0o600)
-            tmp_path.replace(key_path)
+            pending_path.parent.mkdir(parents=True, exist_ok=True)
+            fd = os.open(pending_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                    handle.write(key_helpers.encode_key_b64(new_key) + "\n")
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.chmod(pending_path, 0o600)
+            except Exception:
+                pending_path.unlink(missing_ok=True)
+                raise
+        try:
+            with self.db.transaction(immediate=True) as conn:
+                rows = conn.execute(
+                    "SELECT account_id, wrapped_key FROM account_keys ORDER BY account_id"
+                ).fetchall()
+                rewrapped: list[tuple[str, str, str]] = []
+                for row in rows:
+                    account_key = key_helpers.unwrap_account_key(
+                        self.master_key, row["account_id"], row["wrapped_key"]
+                    )
+                    rewrapped.append(
+                        (
+                            key_helpers.wrap_account_key(
+                                new_key, row["account_id"], account_key
+                            ),
+                            row["account_id"],
+                            _now(),
+                        )
+                    )
+                for wrapped, account_id, now in rewrapped:
+                    conn.execute(
+                        "UPDATE account_keys SET wrapped_key = ?, updated_at = ? "
+                        "WHERE account_id = ?",
+                        (wrapped, now, account_id),
+                    )
+                key_check = encrypt_field_token(
+                    new_key, key_helpers.KEY_CHECK_PLAINTEXT, key_helpers.KEY_CHECK_AAD
+                )
+                conn.execute(
+                    "INSERT INTO vault_meta(key, value) VALUES (?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    (key_helpers.KEY_CHECK_KEY, key_check),
+                )
+        except Exception:
+            if self.key_source == "file":
+                pending_path.unlink(missing_ok=True)
+            raise
         self.master_key = new_key
+        if self.key_source == "file":
+            # DB now uses new_key; pending file lets next startup recover if this
+            # rename fails/crashes before replacing .master.key.
+            os.replace(pending_path, key_helpers._key_file(self.data_dir))
+            try:
+                dir_fd = os.open(self.data_dir, os.O_RDONLY)
+                try:
+                    os.fsync(dir_fd)
+                finally:
+                    os.close(dir_fd)
+            except OSError:
+                pass
         return len(rewrapped)

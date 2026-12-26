@@ -174,16 +174,20 @@ def _assert_public_host(
         raise DeliveryError("host_unresolvable") from exc
     if not infos:
         raise DeliveryError("host_unresolvable")
+    saw_address = False
     for info in infos:
         sockaddr = info[4] if isinstance(info, tuple) and len(info) >= 5 else None
         if not isinstance(sockaddr, tuple) or not sockaddr:
             continue
+        saw_address = True
         try:
             ip = ipaddress.ip_address(str(sockaddr[0]))
         except ValueError as exc:
             raise DeliveryError("invalid_host_address") from exc
         if not ip.is_global:
             raise DeliveryError("private_host_blocked")
+    if not saw_address:
+        raise DeliveryError("host_unresolvable")
 
 
 def _validate_email(value: Any, field: str) -> str:

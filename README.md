@@ -632,7 +632,8 @@ tests/                      # offline unit/integration/web tests + fixtures
   the two approved sources; hosted multi-tenant deployment; email invite/password
   reset via SMTP; async scan progress/streaming; SMS/push notifications; multi-worker
   scheduler. License choice and repository visibility are owner decisions (Git
-  history was sanitized on 2026-12-26; old commit SHAs in dated notes are pre-rewrite).
+  history was sanitized and the private GitHub repository recreated on 2026-12-26;
+  old commit SHAs in dated notes are pre-rewrite).
 - Manual/external validation listed under [Testing and verification](#testing-and-verification)
   (human usability, screen reader/keyboard, native Indonesian review, Firefox/Safari/
   device matrix, live external delivery/OpenCode, real host backup/key-loss drill).

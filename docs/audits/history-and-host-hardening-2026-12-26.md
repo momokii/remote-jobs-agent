@@ -27,9 +27,12 @@ repository had been kept private.
 - Added a history scan to `scripts/secret_scan.py` (`--history`) and CI
   (`fetch-depth: 0` in the checks job) so host paths/CGNAT IPs/secrets cannot
   re-enter history silently.
-- Remote purge note: GitHub may retain old commits through closed PR refs/caches
-  until the private repository is recreated or purged by GitHub Support; see the
-  final verification line in the task log for the completed state.
+- Because closed PR refs/caches kept old commits reachable on GitHub, the old
+  private repository was deleted and recreated under the same name with the
+  user-provided `delete_repo` authorization; only the rewritten `main` was pushed.
+  GitHub returns `422 No commit found` for old SHA `cd141ce…`; old PR refs are gone.
+  A fresh clone verifies 1,735 objects with **0 sensitive blob matches** and only
+  `refs/heads/main` at the sanitized head.
 - Old commit SHAs cited in dated historical notes refer to pre-rewrite history and
   are no longer resolvable; they are historical labels only.
 

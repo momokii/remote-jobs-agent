@@ -342,9 +342,10 @@ Audit: `docs/audits/history-and-host-hardening-2026-12-26.md`.
       `218/CAPABILITIES`; service active and `/healthz` OK.
 - [x] Fresh verification: ruff clean; 260 passed + 2 skipped; docs consistency; history
       scan PASS; working-tree scan PASS.
-- [ ] Final GitHub remote cache/PR purge requires repository recreation with
-      `delete_repo` authorization (tracked in the audit note; working tree/main
-      history already sanitized).
+- [x] Final GitHub remote cache/PR purge: deleted and recreated the private
+      repository with `delete_repo` authorization, pushed sanitized `main` only;
+      old SHA/PR refs return 404/422; fresh clone scan 0 matches; old Dependabot PRs
+      removed with repository recreation.
 
 Residual: license/visibility choice remains owner decision; real external/manual UAT
 items unchanged.

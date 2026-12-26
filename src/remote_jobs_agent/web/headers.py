@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, PlainTextResponse, Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 CSP_HEADER = (
     "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
@@ -80,21 +81,25 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 class BodySizeLimitMiddleware:
     """ASGI body-size ceiling that also covers chunked requests without Content-Length.
 
-    Pre-reads request bodies for body-bearing methods up to ``max_bytes`` and replays
-    the buffered body to the application; oversized streams are rejected with 413
-    before route/multipart parsing. Requests with no body pass through untouched.
+    Buffers bounded request bodies (including chunked) before route/multipart
+    parsing and replays them; oversized requests receive 413 with the same
+    security headers. This is a hard ceiling, not an unbounded stream reader.
     """
 
-    def __init__(self, app, *, max_bytes: int = MAX_BODY_BYTES) -> None:  # type: ignore[no-untyped-def]
+    def __init__(
+        self,
+        app: ASGIApp,
+        *,
+        max_bytes: int = MAX_BODY_BYTES,
+        cookie_secure: bool = False,
+    ) -> None:
         self.app = app
         self.max_bytes = max_bytes
+        self.cookie_secure = cookie_secure
 
-    async def __call__(self, scope, receive, send) -> None:  # type: ignore[no-untyped-def]
-        if scope.get("type") != "http" or scope.get("method", "GET") not in {
-            "POST",
-            "PUT",
-            "PATCH",
-        }:
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        method = scope.get("method", "GET")
+        if scope.get("type") != "http" or method not in {"POST", "PUT", "PATCH", "DELETE"}:
             await self.app(scope, receive, send)
             return
         declared: int | None = None
@@ -110,9 +115,11 @@ class BodySizeLimitMiddleware:
             return
         chunks: list[bytes] = []
         total = 0
+        disconnected: Message | None = None
         while True:
             message = await receive()
             if message.get("type") != "http.request":
+                disconnected = message
                 break
             body = message.get("body") or b""
             total += len(body)
@@ -125,16 +132,20 @@ class BodySizeLimitMiddleware:
         buffered = b"".join(chunks)
         delivered = False
 
-        async def replay_receive():
+        async def replay_receive() -> Message:
             nonlocal delivered
             if not delivered:
                 delivered = True
+                if disconnected is not None:
+                    return {"type": "http.request", "body": buffered, "more_body": True}
                 return {"type": "http.request", "body": buffered, "more_body": False}
+            if disconnected is not None:
+                return disconnected
             return await receive()
 
         await self.app(scope, replay_receive, send)
 
-    async def _reject(self, scope, send) -> None:  # type: ignore[no-untyped-def]
+    async def _reject(self, scope: Scope, send: Send) -> None:
         headers = {name.lower(): value for name, value in (scope.get("headers") or [])}
         accept = headers.get(b"accept", b"").decode("latin-1", errors="ignore")
         wants_json = scope.get("path", "").startswith("/api") or "application/json" in accept
@@ -146,20 +157,20 @@ class BodySizeLimitMiddleware:
         else:
             body = b"Request too large"
             content_type = b"text/plain; charset=utf-8"
-        await send(
-            {
-                "type": "http.response.start",
-                "status": 413,
-                "headers": [
-                    (b"content-type", content_type),
-                    (b"content-length", str(len(body)).encode("ascii")),
-                    (b"content-security-policy", CSP_HEADER.encode("ascii")),
-                    (b"x-content-type-options", b"nosniff"),
-                    (b"x-frame-options", b"DENY"),
-                    (b"referrer-policy", b"same-origin"),
-                    (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
-                    (b"cache-control", b"no-store"),
-                ],
-            }
-        )
+        response_headers = [
+            (b"content-type", content_type),
+            (b"content-length", str(len(body)).encode("ascii")),
+            (b"content-security-policy", CSP_HEADER.encode("ascii")),
+            (b"x-content-type-options", b"nosniff"),
+            (b"x-frame-options", b"DENY"),
+            (b"referrer-policy", b"same-origin"),
+            (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
+            (b"cache-control", b"no-store"),
+        ]
+        forwarded = headers.get(b"x-forwarded-proto", b"").split(b",")[0].strip().lower()
+        if scope.get("scheme") == "https" or forwarded == b"https" or self.cookie_secure:
+            response_headers.append(
+                (b"strict-transport-security", b"max-age=31536000; includeSubDomains")
+            )
+        await send({"type": "http.response.start", "status": 413, "headers": response_headers})
         await send({"type": "http.response.body", "body": body, "more_body": False})

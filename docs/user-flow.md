@@ -246,8 +246,9 @@ redirect, bukan link employer langsung.
 
 - Schedule per profile: manual, interval (15–10080 menit), daily, weekly;
   timezone IANA (DST-safe); worker tunggal dengan lock global 60 menit yang
-  diperpanjang sebelum tiap scan due; akun nonaktif dilewati dan jadwal
-  berikutnya dikosongkan.
+  diperpanjang sebelum tiap scan due; scan manual/scheduled memakai lease DB per
+  akun (run `running` >1 jam ditandai gagal saat scan baru), akun nonaktif
+  dilewati dan jadwal berikutnya dikosongkan.
 - Digest in-app selalu untuk scan sukses/partial. Email/webhook hanya jika
   trigger `schedule`, profile menandai channel, dan channel akun configured +
   enabled; webhook wajib https + public host + HMAC; secret disimpan di vault.
@@ -290,6 +291,10 @@ redirect, bukan link employer langsung.
   `latam`, `eu`, `uk`, `mena`, `africa`, `apac`, `cis`, `none`) dan 5 jenis
   sumber (`ats`, `company`, `aggregator`, `social`, `unknown`) tersedia sebagai
   checkbox.
+- **Login error ringkas & terpusat.** Halaman login/setup/invite memakai kartu
+  terpusat; kegagalan kredensial generik tampil sebagai alert ringkas (judul 16px,
+  padding 8–12px) dan fokus berpindah ke alert, bukan menuduh kolom email saja.
+  Error validasi field tetap memakai ringkasan bertaut + pesan kolom.
 - **Kembali ke hasil di ponsel.** Saat detail lowongan dibuka di layar sempit,
   tombol “Kembali ke daftar” / “Back to results” membawa kembali ke daftar hasil
   dengan filter dan halaman yang sama (`#matches-list`).

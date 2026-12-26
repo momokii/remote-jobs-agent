@@ -435,7 +435,8 @@ gitignored path (`criteria.json` or `profiles/criteria.json`).
 - **Web hardening:** strict CSP (`default-src 'self'; ...`), `X-Content-Type-Options`,
   `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Permissions-Policy`,
   `Cache-Control: no-store` for dynamic pages, HSTS when HTTPS/`cookie_secure`, a
-  stream-enforced 6 MiB request-body ceiling (including chunked requests), self-hosted CSS/JS/images, no inline styles/scripts/handlers,
+  bounded 6 MiB request-body ceiling enforced by ASGI middleware before parsing
+  (buffers up to 6 MiB; chunked requests cannot bypass), self-hosted CSS/JS/images, no inline styles/scripts/handlers,
   autoescaped Jinja templates, and safe external URL filtering.
 - **Privacy:** local-by-default storage; no telemetry/cloud sync; log redaction for
   secrets/PII; Data Inventory documents every category/storage/purpose/retention;
@@ -495,7 +496,7 @@ uv run pytest
 - **Default suite is offline:** fixtures/fake LLM/email/webhook transports; live
   read-only smoke tests are skipped unless `REMOTE_JOBS_AGENT_LIVE_SMOKE=1`
   (see [`docs/live-smoke.md`](docs/live-smoke.md)). Recent baseline at the
-  `2026-12-26` hardening commit: **230 passed, 2 skipped** (210 on 2026-12-24;
+  `2026-12-26` hardening commit: **232 passed, 2 skipped** (210 on 2026-12-24;
   readiness hardening + V1.4 tests added later).
 - **CI:** `.github/workflows/ci.yml` runs `uv sync --locked`,
   `uv run ruff check .`, `uv run pytest`, and the offline

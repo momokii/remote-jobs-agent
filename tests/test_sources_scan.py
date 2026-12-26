@@ -538,3 +538,26 @@ def test_rate_limiter_is_thread_safe() -> None:
     failures = outcomes.count("limited")
     assert successes == 3
     assert failures == 5
+
+
+def test_scan_exception_marks_run_failed_and_releases_lease(env, owner, monkeypatch) -> None:
+    profile = _profile(env, owner)
+    scan = env.services.scan
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(scan, "_fetch_sources", boom)
+    with pytest.raises(RuntimeError):
+        scan.start_scan(owner.id, profile_ids=[profile.id], trigger="manual", now=AS_OF)
+    with env.services.db.connect() as conn:
+        row = conn.execute(
+            "SELECT id, status, error_code FROM scan_runs WHERE account_id = ? "
+            "ORDER BY created_at DESC LIMIT 1",
+            (owner.id,),
+        ).fetchone()
+        assert row["status"] == "failed"
+        assert row["error_code"] == "internal_error"
+        assert conn.execute(
+            "SELECT 1 FROM scheduler_locks WHERE lock_name = ?", (f"scan:{owner.id}",)
+        ).fetchone() is None

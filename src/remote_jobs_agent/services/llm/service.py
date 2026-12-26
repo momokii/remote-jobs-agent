@@ -200,7 +200,8 @@ class AgentService:
                 row = conn.execute(
                     "SELECT COUNT(*) AS calls, COALESCE(SUM(COALESCE(prompt_tokens, 0) + "
                     "COALESCE(completion_tokens, 0)), 0) AS tokens FROM llm_usage "
-                    "WHERE account_id = ? AND profile_id = ? AND run_id = ?",
+                    "WHERE account_id = ? AND profile_id = ? AND run_id = ? "
+                    "AND (error_code IS NULL OR error_code != 'budget_exceeded')",
                     (account_id, profile_id, run_id),
                 ).fetchone()
             else:
@@ -208,7 +209,8 @@ class AgentService:
                     "SELECT COUNT(*) AS calls, COALESCE(SUM(COALESCE(prompt_tokens, 0) + "
                     "COALESCE(completion_tokens, 0)), 0) AS tokens FROM llm_usage "
                     "WHERE account_id = ? AND profile_id = ? AND purpose = ? "
-                    "AND created_at >= ?",
+                    "AND created_at >= ? "
+                    "AND (error_code IS NULL OR error_code != 'budget_exceeded')",
                     (
                         account_id,
                         profile_id,
@@ -309,27 +311,6 @@ class AgentService:
         budget = self._budget(profile)
         if budget.max_calls < 1 or budget.max_tokens < 200:
             return None
-        source = "freehire" if source not in {"freehire", "zeroghostjobs"} else source
-        input_payload = {"source": source, "criteria": self._criteria_payload(profile.criteria)}
-        cache_key = self._cache_key(account_id, "plan", input_payload)
-        cached = self._cache_get(account_id, cache_key)
-        if cached is not None:
-            try:
-                plan = schemas.parse_query_plan(json.dumps(cached), requested_source=source)
-            except LLMSchemaError:
-                plan = None
-            if plan is not None:
-                self._record_usage(
-                    account_id=account_id,
-                    profile_id=profile_id,
-                    run_id=run_id,
-                    purpose="plan",
-                    prompt_tokens=None,
-                    completion_tokens=None,
-                    cached=True,
-                    success=True,
-                )
-                return plan
         if run_id is not None:
             calls_used, tokens_used = self._usage_totals(
                 account_id, profile_id, run_id=run_id
@@ -354,6 +335,27 @@ class AgentService:
                 error_code="budget_exceeded",
             )
             return None
+        source = "freehire" if source not in {"freehire", "zeroghostjobs"} else source
+        input_payload = {"source": source, "criteria": self._criteria_payload(profile.criteria)}
+        cache_key = self._cache_key(account_id, "plan", input_payload)
+        cached = self._cache_get(account_id, cache_key)
+        if cached is not None:
+            try:
+                plan = schemas.parse_query_plan(json.dumps(cached), requested_source=source)
+            except LLMSchemaError:
+                plan = None
+            if plan is not None:
+                self._record_usage(
+                    account_id=account_id,
+                    profile_id=profile_id,
+                    run_id=run_id,
+                    purpose="plan",
+                    prompt_tokens=None,
+                    completion_tokens=None,
+                    cached=True,
+                    success=True,
+                )
+                return plan
         messages = [
             ChatMessage(role="system", content=_SYSTEM_PROMPT),
             ChatMessage(

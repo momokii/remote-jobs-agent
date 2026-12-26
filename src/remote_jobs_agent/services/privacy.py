@@ -733,9 +733,8 @@ class ExportService:
 
 
 class DeleteService:
-    def __init__(self, db: Database, vault: VaultService, data_dir: str | Path) -> None:
+    def __init__(self, db: Database, data_dir: str | Path) -> None:
         self.db = db
-        self.vault = vault
         self.data_dir = Path(data_dir)
 
     def delete_profile(self, account_id: str, profile_id: str) -> None:

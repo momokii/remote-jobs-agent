@@ -74,8 +74,8 @@ MemoryMax=512M
 WantedBy=default.target
 ```
 
-Replace `<repo>`, `<config-dir>`, and `<data-dir>` with host paths (keep them out of
-git); verify with `systemd-analyze verify` and a restart including the case where
+Replace `<repo>` and `<config-dir>` with host paths (keep them out of git); verify
+with `systemd-analyze verify` and a restart including the case where
 the optional AI env file is absent (`EnvironmentFile=-...` must be used for optional
 files; without `-` a missing file prevents startup). Keep unit mode `600`/`644`.
 Stricter directives (`ProtectSystem=strict`, `ProtectHome=read-only`,

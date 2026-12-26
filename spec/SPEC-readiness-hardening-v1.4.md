@@ -1,6 +1,6 @@
 # Spec Delta: Readiness Hardening & Auth Error UX — V1.4
 
-Status: implemented (2026-12-26)
+Status: implemented (2026-12-26; review-hardened)
 Origin specs: `spec/SPEC-foundation.md`, `SPEC-identity.md`, `SPEC-privacy-data.md`,
 `SPEC-scheduler-delivery.md`, `SPEC-llm-agent.md`, `SPEC-sources-scan.md`.
 Research: `docs/research/remaining-work-review-2026-12-26.md`,
@@ -21,11 +21,13 @@ No new product scope, no submission path, no new runtime dependency.
      localization remain unchanged. A single generic credentials error stays a
      compact alert rather than a full-width oversized card.
    - Layout/axe verified at desktop and 390px mobile.
-2. **Streaming body ceiling.**
-   - Request bodies are counted by an ASGI middleware before route parsing; missing/
-     chunked `Content-Length` cannot bypass the 6 MiB ceiling. Oversized requests get
-     `413` (JSON for `/api`/JSON accept, plain text otherwise) with security headers.
-   - Existing per-route cap (CV 5 MiB) and malformed-header handling remain safe.
+2. **Bounded body ceiling (chunked-safe).**
+   - Request bodies are buffered up to 6 MiB by ASGI middleware before route parsing;
+     missing/chunked `Content-Length` cannot bypass the ceiling. Oversized requests get
+     `413` (JSON for `/api`/JSON accept, plain text otherwise) with security headers
+     (including HSTS when HTTPS/`cookie_secure`).
+   - Existing per-route cap (CV 5 MiB), disconnect replay, DELETE bodies and
+     malformed-header handling remain safe.
 3. **Re-auth throttles and uniform login timing.**
    - Wrong current-password submissions for export, delete-account, and password
      change are throttled DB-backed per account+action (5 failures/15 min window;
@@ -40,9 +42,10 @@ No new product scope, no submission path, no new runtime dependency.
      transaction as the account row; filesystem deletion failures are logged (no
      silent `ignore_errors=True`); orphan resume cleanup remains and is tested.
    - `RateLimiter` operations are lock-protected for concurrent request threads.
-   - `ScanService.start_scan` recovers stale `running` runs older than 2 hours and
-     marks a run `failed` if an unexpected exception aborts it; scan execution is
-     serialized with a DB lease so concurrent manual/scheduled scans do not overlap.
+   - `ScanService.start_scan` recovers stale `running` runs older than 1 hour
+     (matching the 60-minute lease) and marks a run `failed` if an unexpected exception
+     aborts it; scan execution is serialized with a DB lease so concurrent
+     manual/scheduled scans do not overlap.
 5. **LLM per-run budgets.**
    - `plan_query` accepts `run_id` and counts prior plan/explain usage for that run
      before calling the provider; `explain_matches` counts all run usage.
@@ -51,8 +54,8 @@ No new product scope, no submission path, no new runtime dependency.
    - Fake-provider tests cover pre-call budget skip and accounting.
 6. **Ops/CI polish.**
    - Sanitized `docs/operations.md` unit example uses `EnvironmentFile=-...` for
-     optional AI env and notes hardening; smoke script cleans its temp dir in
-     `finally`.
+     optional AI env and notes hardening; smoke script cleans its temp dir via
+     `atexit` (and ignores cleanup errors).
    - CI actions updated to Node24-capable releases pinned to commit SHAs with
      existing `contents: read` and timeout; docs/test counts/claims updated.
 

@@ -1,9 +1,9 @@
 # Context — remote-jobs-agent
 
-**Snapshot:** 2026-12-24 (UTC). **Current baseline:** `main` includes V0 dry-run
+**Snapshot:** 2026-12-26 (UTC). **Current baseline:** `main` includes V0 dry-run
 CLI, local-first multi-account web app v1, UI clarity delta (V1.1), UI polish delta
-(V1.2), and follow-up hardening delta (V1.3). Latest full verification: `uv run ruff
-check .` clean; `uv run pytest -o addopts=""` → **230 passed, 2 skipped** (offline
+(V1.2), follow-up hardening delta (V1.3), and readiness hardening/auth UX delta (V1.4). Latest full verification: `uv run ruff
+check .` clean; `uv run pytest -o addopts=""` → **232 passed, 2 skipped** (offline
 default; 2 opt-in live smoke tests skipped); browser/axe audits → **0 violations**.
 
 **Purpose:** concise handoff context for a fresh contributor/agent. Start with
@@ -37,7 +37,7 @@ statuses, and all 28 flag definitions.
 - **No zero-risk claims:** a 200 response or filter pass does not prove a listing is
   open, remote-valid, or correctly paid. Surface provenance, caveats, and flags.
 
-## 3. Implemented system (2026-12-24)
+## 3. Implemented system (2026-12-26)
 
 | Area | What exists | Evidence/spec |
 |---|---|---|

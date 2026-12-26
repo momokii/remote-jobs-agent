@@ -8,7 +8,7 @@ follow-up hardening delta (`spec/SPEC-followup-hardening.md`) are implemented.
 approval + real criteria/profile/consent + separate design/legal review.
 **Scope:** read-only/dry-run V0 + local-first multi-account web app; no submissions.
 **Verified (latest):** `uv sync --locked`, `uv run ruff check .`, `uv run pytest`
-(230 passed, 2 skipped offline; live smoke opt-in skipped by default),
+(232 passed, 2 skipped offline; live smoke opt-in skipped by default),
 `uv run remote-jobs-agent --help`, local TLS smoke script PASS, headless
 Chromium/axe audits 0 violations, service `/healthz` OK. Documentation map:
 `docs/README.md`; current guides: `README.md`, `docs/CONTEXT.md`,
@@ -258,7 +258,7 @@ Research: `docs/research/readiness-review-2026-12-24.md`; verification:
       `.master.key` atomically, verifies; file-key rotation test passes.
 - [x] Health check verifies DB + vault key check (503 on failure); `.gitignore`
       hardened for backups/keys/db files; CI runs offline TLS transport smoke.
-- [x] Fresh verification: ruff clean; 230 passed + 2 skipped; opt-in live source
+- [x] Fresh verification: ruff clean; 232 passed + 2 skipped; opt-in live source
       smoke (2 tests) passed; local TLS smoke PASS; isolated backup/restore drill
       decrypted profile data and rejected tampering; deployed login axe 0 and EN/ID
       switch verified. Residual manual checks listed in the audit.
@@ -286,4 +286,4 @@ Spec: `spec/SPEC-readiness-hardening-v1.4.md`; research:
 - [x] Smoke script temp cleanup; sanitized systemd example with optional
       `EnvironmentFile=-`; host unit mode 600 + optional env + MemoryMax;
       Actions pinned to Node24 SHAs; docs/specs/audit updated.
-- [x] Fresh verification: ruff clean; 230 passed + 2 skipped; browser/axe clean.
+- [x] Fresh verification: ruff clean; 232 passed + 2 skipped; browser/axe clean.

@@ -7,7 +7,7 @@ Read these first, in order, before editing:
 3. `docs/README.md` (documentation map: current guides vs dated historical snapshots)
 4. `docs/architecture.md` (current seams/routes/data/security boundaries)
 5. `docs/user-flow.md` (end-to-end flow, statuses, flag dictionary)
-6. `spec/SPEC-v0.md` and `spec/SPEC-*.md` (module + delta specs: UI clarity, UI polish, follow-up hardening)
+6. `spec/SPEC-v0.md` and `spec/SPEC-*.md` (module + delta specs: UI clarity, UI polish, follow-up hardening, readiness hardening V1.4)
 7. `tasks/plan.md` (completed slices, blocked work)
 8. `docs/research/remote-jobs-application-source-2026-12-19.md` and `docs/research/remote-jobs-pipeline-readiness-2026-12-19.md` (dated source/readiness snapshots)
 
@@ -70,10 +70,11 @@ uv run python scripts/live_transport_smoke.py   # optional local TLS smoke, no e
   inbox/evidence/review-only drafts/tracker, per-profile scheduler + in-app digests + optional
   SMTP/webhook delivery, Data & Privacy inventory/consent/export/delete/retention, bilingual
   EN/ID UI, Waypoint/PWA assets, server-side validation/accessibility/mobile polish, safe
-  error pages and typed profile-delete confirmation.
+  error pages and typed profile-delete confirmation, bounded body ceiling, re-auth
+  throttles, scan leases/stale recovery, LLM per-run budgets, compact auth error UX.
 - Specs implemented: `SPEC-v0.md`, the nine module specs, and deltas `SPEC-ui-flow-clarity.md`,
   `SPEC-ui-polish.md`, `SPEC-followup-hardening.md`.
-- Baseline checks: `ruff` clean; `pytest` offline 230 passed + 2 skipped (live smoke opt-in);
+- Baseline checks: `ruff` clean; `pytest` offline 232 passed + 2 skipped (live smoke opt-in);
   local TLS transport smoke PASS; browser/axe audits 0 violations (`docs/audits/`).
 - Real application submission (V2/T8) remains blocked until explicit user approval +
   criteria/profile/consent + separate HITL/legal design. See `tasks/plan.md` and `README.md`.

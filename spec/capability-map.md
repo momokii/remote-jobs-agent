@@ -3,10 +3,10 @@
 **Status:** Implemented (2026-12-24). V0 dry-run CLI + local-first web app v1 with
 all nine module specs, plus implemented delta specs `spec/SPEC-ui-flow-clarity.md`
 (V1.1), `spec/SPEC-ui-polish.md` (V1.2), and `spec/SPEC-followup-hardening.md`
-(V1.3). There is **no submission/V2 path**.
+(V1.3), and `spec/SPEC-readiness-hardening-v1.4.md` (V1.4). There is **no submission/V2 path**.
 **Basis:** user decisions 2026-12-19 (`docs/plans/web-app-design-engineering-plan-2026-12-19.md`),
 V0 dry-run core (`spec/SPEC-v0.md`), source research (`docs/research/remote-jobs-web-app-e2e-2026-12-19.md`),
-and current verification (230 passed + 2 skipped offline tests; browser/axe audits 0 violations).
+and current verification (232 passed + 2 skipped offline tests; browser/axe audits 0 violations).
 
 **Scope:** local-first web app, multi-account (`Account → many Profiles`), bilingual
 EN/ID, manual/scheduled scans from approved free sources, optional OpenCode Go agent
@@ -55,7 +55,7 @@ foundation
 - `spec/SPEC-scheduler-delivery.md`
 - `spec/SPEC-privacy-data.md`
 - Implemented deltas: `spec/SPEC-ui-flow-clarity.md` (V1.1), `spec/SPEC-ui-polish.md`
-  (V1.2), `spec/SPEC-followup-hardening.md` (V1.3).
+  (V1.2), `spec/SPEC-followup-hardening.md` (V1.3), `spec/SPEC-readiness-hardening-v1.4.md` (V1.4).
 
 ## Boundary & interface notes
 

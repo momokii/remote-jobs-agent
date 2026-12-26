@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import secrets
+import threading
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -24,6 +25,7 @@ from remote_jobs_agent.storage.db import Database
 CONSENT_VERSION = "2026-12-19"
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 INVITE_TTL = timedelta(days=7)
+_AUTH_GUARD = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -181,6 +183,19 @@ class AccountService:
         return self.get_account(account_id)
 
     def authenticate(
+        self,
+        *,
+        email: str,
+        password: str,
+        client_host: str | None,
+        now: datetime | None = None,
+    ) -> Account:
+        with _AUTH_GUARD:
+            return self._authenticate(
+                email=email, password=password, client_host=client_host, now=now
+            )
+
+    def _authenticate(
         self,
         *,
         email: str,
@@ -397,14 +412,15 @@ class AccountService:
         now: datetime | None = None,
     ) -> None:
         current = now or utc_now()
-        locked = throttles.action_locked_until(self.db, action, account_id, now=current)
-        if locked is not None:
-            retry_after = max(1, int((locked - current).total_seconds()))
-            raise RateLimitError("auth.reauth_throttled", retry_after=retry_after)
-        if not self.verify_account_password(account_id, password):
-            throttles.record_action_failure(self.db, action, account_id, now=current)
-            raise ValidationError("current password is incorrect")
-        throttles.clear_action_failures(self.db, action, account_id)
+        with _AUTH_GUARD:
+            locked = throttles.action_locked_until(self.db, action, account_id, now=current)
+            if locked is not None:
+                retry_after = max(1, int((locked - current).total_seconds()))
+                raise RateLimitError("auth.reauth_throttled", retry_after=retry_after)
+            if not self.verify_account_password(account_id, password):
+                throttles.record_action_failure(self.db, action, account_id, now=current)
+                raise ValidationError("current password is incorrect")
+            throttles.clear_action_failures(self.db, action, account_id)
 
     def change_password(
         self,

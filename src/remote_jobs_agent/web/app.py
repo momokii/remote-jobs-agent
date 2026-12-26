@@ -114,7 +114,7 @@ def build_services(settings: Settings) -> Services:
         scheduler=scheduler,
         consent=consent,
         export=ExportService(db, vault, settings.data_dir, app_version=__version__),
-        delete=DeleteService(db, vault, settings.data_dir),
+        delete=DeleteService(db, settings.data_dir),
         retention=RetentionService(db, settings.data_dir),
     )
 
@@ -208,7 +208,9 @@ def create_app(settings: Settings | None = None, *, services: Services | None = 
     )
     app.state.services = svc
     app.add_middleware(SecurityHeadersMiddleware, cookie_secure=resolved_settings.cookie_secure)
-    app.add_middleware(BodySizeLimitMiddleware)
+    app.add_middleware(
+        BodySizeLimitMiddleware, cookie_secure=resolved_settings.cookie_secure
+    )
     app.add_middleware(
         TrustedHostMiddleware,
         allowed_hosts=list(resolved_settings.trusted_hosts)

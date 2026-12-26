@@ -422,6 +422,8 @@ def test_plan_query_enforces_per_run_budget_before_provider(env, owner) -> None:
 
 
 def test_suggest_draft_enforces_rolling_budget_before_provider(env, owner) -> None:
+    from datetime import UTC, datetime, timedelta
+
     profile = _profile(env, owner, enabled=True, allow_profile_data=True, max_calls_per_run=1)
     valid = json.dumps(
         {
@@ -432,12 +434,42 @@ def test_suggest_draft_enforces_rolling_budget_before_provider(env, owner) -> No
             "missing_inputs": [],
         }
     )
+    now = [datetime(2026, 12, 26, 9, 0, tzinfo=UTC)]
     fake = FakeProvider([valid, valid])
     agent = AgentService(
-        env.services.db, env.services.vault, env.services.profiles, provider_factory=lambda _: fake
+        env.services.db,
+        env.services.vault,
+        env.services.profiles,
+        provider_factory=lambda _: fake,
+        clock=lambda: now[0],
     )
     first = agent.suggest_draft(owner.id, profile.id, job=_job("job-1"))
     assert first is not None
     second = agent.suggest_draft(owner.id, profile.id, job=_job("job-1"))
     assert second is None
+    assert len(fake.calls) == 1
+    # Repeated skipped attempts must not extend the rolling window; after 16m it resets.
+    now[0] = now[0] + timedelta(minutes=16)
+    third = agent.suggest_draft(owner.id, profile.id, job=_job("job-1"))
+    assert third is not None
+    assert len(fake.calls) == 2
+
+
+def test_plan_and_explain_share_run_budget(env, owner) -> None:
+    profile = _profile(env, owner, enabled=True, max_calls_per_run=1)
+    valid_plan = json.dumps(
+        {"source": "freehire", "reason": "ok", "filters": {"skills": ["go"]}}
+    )
+    valid_insight = json.dumps({"insights": []})
+    fake = FakeProvider([valid_plan, valid_insight])
+    agent = AgentService(
+        env.services.db, env.services.vault, env.services.profiles, provider_factory=lambda _: fake
+    )
+    assert agent.plan_query(owner.id, profile.id, run_id="shared-run") is not None
+    assert (
+        agent.explain_matches(
+            owner.id, profile.id, run_id="shared-run", jobs=[_job()], criteria=profile.criteria
+        )
+        == {}
+    )
     assert len(fake.calls) == 1

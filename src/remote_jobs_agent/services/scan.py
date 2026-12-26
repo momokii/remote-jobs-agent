@@ -50,7 +50,7 @@ from remote_jobs_agent.web.pagination import Page, PageQuery, build_page, clamp_
 
 logger = logging.getLogger(__name__)
 SCAN_LOCK_TTL_SECONDS = 3600
-STALE_RUN_SECONDS = 7200
+STALE_RUN_SECONDS = 3600
 
 
 @dataclass(frozen=True)

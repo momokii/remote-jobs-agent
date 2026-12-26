@@ -187,7 +187,7 @@ def make_safe_transport(
             headers=headers,
             timeout=timeout,
             max_bytes=capabilities.max_response_bytes,
-            connect_ip=ips[0],
+            connect_ips=ips,
         )
         if response.status == 200:
             content_type = response.headers.get("content-type", "").split(";")[0].strip().lower()

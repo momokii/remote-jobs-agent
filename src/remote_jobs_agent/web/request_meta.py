@@ -27,10 +27,11 @@ def is_trusted_proxy(host: str | None, trusted_proxies: Sequence[str]) -> bool:
 
 def header_value(scope: Scope, name: str) -> str:
     target = name.lower().encode("latin-1")
-    for key, value in scope.get("headers") or []:
+    value = ""
+    for key, raw_value in scope.get("headers") or []:
         if key.lower() == target:
-            return value.decode("latin-1")
-    return ""
+            value = raw_value.decode("latin-1")
+    return value
 
 
 def is_secure_request_scope(
@@ -46,7 +47,8 @@ def is_secure_request_scope(
     if not is_trusted_proxy(client_host, trusted_proxies):
         return False
     forwarded = header_value(scope, "x-forwarded-proto")
-    return forwarded.split(",")[0].strip().lower() == "https"
+    # Closest trusted proxy appends the value it observed; use the rightmost one.
+    return forwarded.split(",")[-1].strip().lower() == "https"
 
 
 def validate_trusted_proxy_entries(entries: Iterable[str]) -> None:

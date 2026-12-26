@@ -104,7 +104,7 @@ def test_query_params_validation_and_build_source_request() -> None:
 
 
 def test_safe_transport_checks_content_type_and_size(monkeypatch) -> None:
-    def fake_http_get(url, *, headers, timeout, max_bytes=None, connect_ip=None):
+    def fake_http_get(url, *, headers, timeout, max_bytes=None, connect_ips=None):
         assert max_bytes == FREEHIRE_CAPABILITIES.max_response_bytes
         return HttpResponse(
             status=200,
@@ -122,7 +122,7 @@ def test_safe_transport_checks_content_type_and_size(monkeypatch) -> None:
     )
     assert response.status == 200
 
-    def wrong_type(url, *, headers, timeout, max_bytes=None, connect_ip=None):
+    def wrong_type(url, *, headers, timeout, max_bytes=None, connect_ips=None):
         return HttpResponse(
             status=200,
             headers={"content-type": "text/html"},
@@ -150,8 +150,8 @@ def test_safe_transport_pins_checked_ip_without_second_resolution(monkeypatch) -
 
     seen: list[str | None] = []
 
-    def fake_http_get(url, *, headers, timeout, max_bytes=None, connect_ip=None):
-        seen.append(connect_ip)
+    def fake_http_get(url, *, headers, timeout, max_bytes=None, connect_ips=None):
+        seen.append(connect_ips)
         return HttpResponse(
             status=200,
             headers={"content-type": "application/json; charset=utf-8"},
@@ -167,7 +167,7 @@ def test_safe_transport_pins_checked_ip_without_second_resolution(monkeypatch) -
         timeout=10,
     )
     assert response.status == 200
-    assert seen == ["93.184.216.34"]
+    assert seen == [("93.184.216.34",)]
     assert len(calls) == 1
 
 
@@ -625,3 +625,49 @@ def test_scan_exception_marks_run_failed_and_releases_lease(env, owner, monkeypa
         assert conn.execute(
             "SELECT 1 FROM scheduler_locks WHERE lock_name = ?", (f"scan:{owner.id}",)
         ).fetchone() is None
+
+
+def test_http_request_falls_back_to_next_pinned_ip(monkeypatch) -> None:
+    from remote_jobs_agent.sources import http as http_module
+
+    attempted: list[str] = []
+
+    class FakeResponse:
+        status = 200
+
+        def read(self, amount=None):
+            return b"ok"
+
+        def getheaders(self):
+            return [("Content-Type", "text/plain")]
+
+    class FakeConnection:
+        def __init__(self, host, port, *, connect_ip, timeout, context):
+            self._connect_ip = connect_ip
+
+        def connect(self):
+            attempted.append(self._connect_ip)
+            if self._connect_ip.startswith("2001:"):
+                raise OSError("ipv6 unreachable")
+
+        def request(self, method, target, body=None, headers=None):
+            pass
+
+        def getresponse(self):
+            return FakeResponse()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(http_module, "_PinnedHTTPSConnection", FakeConnection)
+    response = http_module.http_request(
+        "GET",
+        "https://freehire.me/api/v1/jobs/search",
+        headers={},
+        timeout=5,
+        connect_ips=("2001:4860:4860::8888", "93.184.216.34"),
+        max_bytes=100,
+    )
+    assert response.status == 200
+    assert response.body == "ok"
+    assert attempted == ["2001:4860:4860::8888", "93.184.216.34"]

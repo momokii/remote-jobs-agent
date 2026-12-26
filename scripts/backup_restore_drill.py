@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import json
 import os
 import shutil
@@ -65,6 +66,21 @@ def _decrypt_one(db: Database, vault: VaultService) -> int:
     return 0
 
 
+def _remove_work_root(work_root: Path) -> None:
+    """Strictly remove the temporary drill directory; fail loudly if it remains."""
+    if not work_root.exists():
+        return
+    try:
+        shutil.rmtree(work_root)
+    except OSError:
+        for path in sorted(work_root.rglob("*"), reverse=True):
+            with contextlib.suppress(OSError):
+                os.chmod(path, 0o700 if path.is_dir() else 0o600)
+        shutil.rmtree(work_root)
+    if work_root.exists():
+        raise RuntimeError(f"failed to clean drill temp directory: {work_root}")
+
+
 def run_drill(data_dir: str | Path) -> dict[str, Any]:
     source = Path(data_dir)
     db_source = source / "app.sqlite3"
@@ -101,6 +117,10 @@ def run_drill(data_dir: str | Path) -> dict[str, Any]:
         if not restored_vault.check_master_key():
             raise RuntimeError("restored vault key check failed")
         decrypted = _decrypt_one(restored_db, restored_vault)
+        if decrypted < 1:
+            raise RuntimeError(
+                "no encrypted resume/profile/draft found to verify restore decryption"
+            )
 
         shutil.copytree(backup, tampered)
         tampered_key = bytearray(base64.b64decode((tampered / ".master.key").read_text().strip()))
@@ -124,7 +144,7 @@ def run_drill(data_dir: str | Path) -> dict[str, Any]:
             "tamper_detected": True,
         }
     finally:
-        shutil.rmtree(work_root, ignore_errors=True)
+        _remove_work_root(work_root)
 
 
 def main(argv: list[str] | None = None) -> int:

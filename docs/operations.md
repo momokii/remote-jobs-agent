@@ -194,6 +194,10 @@ uv run python scripts/backup_restore_drill.py --data-dir <data-dir>
 # prints JSON report + backup_restore_drill: PASS
 ```
 
+The drill requires a file-based `.master.key` and at least one encrypted resume,
+profile-data, or draft record to decrypt; otherwise it fails instead of reporting a
+hollow pass. It never prints secret material.
+
 If the restore is invalid, stop the service and move the pre-restore directory
 back. Never mix a restored `app.sqlite3` with old `-wal`/`-shm` files. Keep a
 secure offline copy of `.master.key`; losing it (and having no `RJA_DATA_KEY`)

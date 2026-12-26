@@ -5,7 +5,7 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
-from remote_jobs_agent.services.profiles import MAX_RESUME_BYTES  # noqa: F401
+import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -40,12 +40,14 @@ def test_backup_restore_drill_roundtrip_and_tamper_detection(env, owner) -> None
 
 def test_backup_restore_drill_requires_database(tmp_path: Path) -> None:
     script = _load_script("backup_restore_drill.py")
-    try:
+    with pytest.raises(FileNotFoundError):
         script.run_drill(tmp_path / "missing")
-    except FileNotFoundError:
-        pass
-    else:
-        raise AssertionError("missing data dir must fail")
+
+
+def test_backup_restore_drill_requires_encrypted_record(env, owner) -> None:
+    script = _load_script("backup_restore_drill.py")
+    with pytest.raises(RuntimeError, match="no encrypted resume"):
+        script.run_drill(env.settings.data_dir)
 
 
 def test_secret_scan_detects_high_confidence_patterns_without_echoing(

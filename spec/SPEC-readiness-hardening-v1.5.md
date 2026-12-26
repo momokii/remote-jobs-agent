@@ -10,9 +10,9 @@
 ## 1. Outbound DNS pinning (TOCTOU / DNS rebinding)
 
 - Source fetches resolve the allowlisted host **once**, reject empty/mixed/private
-  results, then connect TCP to a validated public IP while preserving the original
-  `Host` header, TLS SNI, and certificate hostname verification. Redirects remain
-  disabled.
+  results, then try validated public IPs in order for TCP connect while preserving
+  the original `Host` header, TLS SNI, and certificate hostname verification.
+  Redirects remain disabled. Webhook response bodies are capped (64 KiB).
 - Webhook and SMTP/SMTP_SSL transports resolve once on configure and once on send;
   the send connects to the validated IP with the original hostname for TLS/EHLO.
   Webhook private-host relaxation remains forbidden; `RJA_ALLOW_PRIVATE_SMTP` only
@@ -26,8 +26,9 @@
   per-session/pre-auth CSRF token. Requests without browser metadata remain
   protected by the synchronizer token.
 - `X-Forwarded-Proto` is trusted only when the direct peer is an IP/CIDR in
-  `RJA_TRUSTED_PROXIES` (default loopback `127.0.0.1,::1`); invalid entries fail
-  startup with `ConfigurationError`. Uvicorn proxy-header trust must match.
+  `RJA_TRUSTED_PROXIES` (default loopback `127.0.0.1,::1`), using the rightmost
+  value appended by the closest proxy; invalid entries fail startup with
+  `ConfigurationError`. Uvicorn proxy-header trust must match.
 - Session idle/absolute expiry, logout revocation, disabled-account revocation,
   password-change session revocation, and login fixation rotation are tested.
 - Cookie names stay `rja_session`/`rja_preauth`: `HttpOnly`, `SameSite=Lax`,
@@ -38,8 +39,8 @@
 
 ## 3. Storage, uploads, lifecycle and health
 
-- Migration SQL splitting handles quoted semicolons, comments, and trigger/CASE
-  `BEGIN...END` blocks; `migrate()` refuses a DB containing unknown newer schema
+- Migration SQL splitting handles quoted semicolons, comments, trigger/CASE
+  `BEGIN...END` blocks (token-based trigger detection, `END` identifier lookahead); `migrate()` refuses a DB containing unknown newer schema
   versions; upgrade from schema 009 to current preserves data.
 - Resume validation checks PDF header/EOF trailer and DOCX ZIP structure (required
   members, no encrypted entries, path traversal rejection, member/uncompressed
@@ -51,7 +52,7 @@
 - `maintenance --once` is documented as one bounded cleanup pass + exit (flag kept
   for compatibility), installs log redaction, and the CLI backup/restore drill
   (`scripts/backup_restore_drill.py`) checks SQLite online backup, fresh-dir restore,
-  decryption, tamper detection, and temp cleanup.
+  decryption (requires an encrypted record), tamper detection, and strict temp cleanup.
 
 ## 4. Tooling / supply chain
 

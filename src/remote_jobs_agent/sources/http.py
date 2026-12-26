@@ -5,7 +5,7 @@ from __future__ import annotations
 import http.client
 import socket
 import ssl
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -64,11 +64,14 @@ def http_request(
     body: bytes | None = None,
     max_bytes: int | None = None,
     connect_ip: str | None = None,
+    connect_ips: Sequence[str] | None = None,
 ) -> HttpResponse:
-    """Perform one HTTPS request without redirects, optionally pinning TCP to an IP.
+    """Perform one HTTPS request without redirects, optionally pinning TCP to IPs.
 
-    Network/TLS failures raise ``OSError`` (or a subclass); HTTP error statuses
-    are returned as normal responses with bounded body reads.
+    Tries validated pinned candidates in order for connection establishment; once
+    connected, request/response failures are not retried. Network/TLS failures
+    raise ``OSError`` (or a subclass); HTTP error statuses are normal responses
+    with bounded body reads when ``max_bytes`` is set.
     """
     parsed = urlsplit(url)
     if parsed.scheme != "https" or not parsed.hostname:
@@ -78,14 +81,30 @@ def http_request(
     target = parsed.path or "/"
     if parsed.query:
         target += f"?{parsed.query}"
+    candidates = list(connect_ips or ([connect_ip] if connect_ip else [host]))
+    if not candidates:
+        raise OSError("outbound URL has no validated address")
     context = ssl.create_default_context()
-    connection = _PinnedHTTPSConnection(
-        host,
-        port,
-        connect_ip=connect_ip or host,
-        timeout=timeout,
-        context=context,
-    )
+    last_error: OSError | None = None
+    connection: _PinnedHTTPSConnection | None = None
+    for candidate in candidates:
+        connection = _PinnedHTTPSConnection(
+            host,
+            port,
+            connect_ip=candidate,
+            timeout=timeout,
+            context=context,
+        )
+        try:
+            connection.connect()
+        except OSError as exc:
+            last_error = exc
+            connection.close()
+            connection = None
+            continue
+        break
+    if connection is None:
+        raise OSError(str(last_error or "outbound connect failed")) from last_error
     try:
         connection.request(method, target, body=body, headers=dict(headers))
         response = connection.getresponse()
@@ -113,6 +132,7 @@ def http_get(
     timeout: float,
     max_bytes: int | None = None,
     connect_ip: str | None = None,
+    connect_ips: Sequence[str] | None = None,
 ) -> HttpResponse:
     """GET a URL without following redirects; HTTP errors are returned as responses."""
     return http_request(
@@ -122,4 +142,5 @@ def http_get(
         timeout=timeout,
         max_bytes=max_bytes,
         connect_ip=connect_ip,
+        connect_ips=connect_ips,
     )

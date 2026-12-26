@@ -32,6 +32,7 @@ _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _BACKOFF_SECONDS = (60, 300)
 MAX_SEND_ATTEMPTS = 3
 TEST_RATE_SECONDS = 60
+MAX_WEBHOOK_RESPONSE_BYTES = 64 * 1024
 
 
 class DeliveryError(AppError):
@@ -227,7 +228,11 @@ class _PinnedSMTP_SSL(smtplib.SMTP_SSL):
         if self.debuglevel > 0:
             self._print_debug("connect: to", (self._connect_ip, port))
         raw = socket.create_connection((self._connect_ip, port), timeout, self.source_address)
-        return self.context.wrap_socket(raw, server_hostname=self._host)
+        try:
+            return self.context.wrap_socket(raw, server_hostname=self._host)
+        except Exception:
+            raw.close()
+            raise
 
 
 def _validate_email(value: Any, field: str) -> str:
@@ -802,23 +807,43 @@ class DeliveryService:
         message["To"] = to_address
         message.set_content(body)
         context = ssl.create_default_context()
-        if config["security"] == "ssl":
-            with _PinnedSMTP_SSL(
-                config["host"], config["port"], connect_ip=ips[0], timeout=10, context=context
-            ) as client:
-                if config["username"]:
-                    client.login(config["username"], config["password"])
-                client.send_message(message)
-        else:
-            with _PinnedSMTP(
-                config["host"], config["port"], connect_ip=ips[0], timeout=10
-            ) as client:
-                client.ehlo()
-                client.starttls(context=context)
-                client.ehlo()
-                if config["username"]:
-                    client.login(config["username"], config["password"])
-                client.send_message(message)
+        last_error: OSError | None = None
+        client: smtplib.SMTP | None = None
+        for ip in ips:
+            if config["security"] == "ssl":
+                try:
+                    client = _PinnedSMTP_SSL(
+                        config["host"],
+                        config["port"],
+                        connect_ip=ip,
+                        timeout=10,
+                        context=context,
+                    )
+                    break
+                except OSError as exc:
+                    last_error = exc
+                    continue
+            candidate: smtplib.SMTP | None = None
+            try:
+                candidate = _PinnedSMTP(
+                    config["host"], config["port"], connect_ip=ip, timeout=10
+                )
+                candidate.ehlo()
+                candidate.starttls(context=context)
+                candidate.ehlo()
+            except OSError as exc:
+                last_error = exc
+                if candidate is not None:
+                    candidate.close()
+                continue
+            client = candidate
+            break
+        if client is None:
+            raise OSError(str(last_error or "SMTP connection failed")) from last_error
+        with client:
+            if config["username"]:
+                client.login(config["username"], config["password"])
+            client.send_message(message)
 
     def _default_webhook_transport(
         self, config: dict[str, Any], body_bytes: bytes, headers: dict[str, str], timeout: float
@@ -836,7 +861,8 @@ class DeliveryService:
                 body=body_bytes,
                 headers=headers,
                 timeout=timeout,
-                connect_ip=ips[0],
+                connect_ips=ips,
+                max_bytes=MAX_WEBHOOK_RESPONSE_BYTES,
             )
         except (TimeoutError, OSError) as exc:
             raise DeliveryError("webhook_network_error") from exc

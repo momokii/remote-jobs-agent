@@ -8,7 +8,7 @@ follow-up hardening delta (`spec/SPEC-followup-hardening.md`) are implemented.
 approval + real criteria/profile/consent + separate design/legal review.
 **Scope:** read-only/dry-run V0 + local-first multi-account web app; no submissions.
 **Verified (latest):** `uv sync --locked`, `uv run ruff check .`, `uv run pytest`
-(254 passed, 2 skipped offline; live smoke opt-in skipped by default),
+(259 passed, 2 skipped offline; live smoke opt-in skipped by default),
 `uv run remote-jobs-agent --help`, local TLS smoke script PASS, headless
 Chromium/axe audits 0 violations, service `/healthz` OK. Documentation map:
 `docs/README.md`; current guides: `README.md`, `docs/CONTEXT.md`,
@@ -315,7 +315,7 @@ Spec: `spec/SPEC-readiness-hardening-v1.5.md`; audit:
       secret scan added to dev/CI; Dependabot config; Node24 setup-node pin; browser
       fixture server + Playwright/axe harness (`tools/browser-audit/`, lockfile,
       committed CI job); README docs env `RJA_TRUSTED_PROXIES`; docs/specs aligned.
-- [x] Fresh verification: ruff clean; 254 passed + 2 skipped; live source smoke;
+- [x] Fresh verification: ruff clean; 259 passed + 2 skipped; live source smoke;
       TLS smoke PASS; secret scan PASS; pip-audit clean; npm ci/audit clean;
       browser/axe 0 violations; backup drill tests pass; service healthz OK.
 

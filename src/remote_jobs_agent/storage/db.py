@@ -30,6 +30,7 @@ def _split_sql(script: str) -> list[str]:
     block_comment = False
     trigger_mode = False
     block_depth = 0
+    statement_words: list[str] = []
     while i < length:
         char = script[i]
         nxt = script[i + 1] if i + 1 < length else ""
@@ -84,6 +85,8 @@ def _split_sql(script: str) -> list[str]:
                 statements.append(statement)
             buf = []
             trigger_mode = False
+            block_depth = 0
+            statement_words = []
             i += 1
             continue
         if char.isalpha() or char == "_":
@@ -91,22 +94,26 @@ def _split_sql(script: str) -> list[str]:
             while j < length and (script[j].isalnum() or script[j] == "_"):
                 j += 1
             word = script[i:j]
+            upper = word.upper()
             buf.append(word)
+            statement_words.append(upper)
             if not trigger_mode:
-                prefix = "".join(buf).strip().upper()
-                triggers = (
-                    "CREATE TRIGGER",
-                    "CREATE TEMP TRIGGER",
-                    "CREATE TEMPORARY TRIGGER",
-                )
-                if prefix.startswith(triggers):
+                if (
+                    statement_words[:2] == ["CREATE", "TRIGGER"]
+                    or statement_words[:3]
+                    in (["CREATE", "TEMP", "TRIGGER"], ["CREATE", "TEMPORARY", "TRIGGER"])
+                ):
                     trigger_mode = True
             else:
-                upper = word.upper()
                 if upper in {"BEGIN", "CASE"}:
                     block_depth += 1
                 elif upper == "END" and block_depth > 0:
-                    block_depth -= 1
+                    lookahead = j
+                    while lookahead < length and script[lookahead].isspace():
+                        lookahead += 1
+                    next_char = script[lookahead] if lookahead < length else ""
+                    if next_char in {";", ",", ")", ""}:
+                        block_depth -= 1
             i = j
             continue
         buf.append(char)

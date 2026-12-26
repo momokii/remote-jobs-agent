@@ -32,6 +32,17 @@ manual/external checks and owner decisions.
 - **Docs/specs:** V1.5 delta spec, README/docs/CONTEXT/architecture/operations/
   live-smoke/AGENTS/tasks/module specs aligned; test counts refreshed.
 
+## Review follow-ups (same day)
+
+- Webhook response body capped at 64 KiB; pinned HTTP/SMTP transports try all
+  validated IPs in order on connect failures (no retry after connect/send);
+  SMTP_SSL closes raw socket on wrap failure and SNI is unit-tested.
+- `X-Forwarded-Proto` uses the rightmost value appended by the closest trusted
+  proxy (not client-controlled leftmost). Migration splitter ignores `END`
+  identifiers inside triggers and detection is token-based. Backup drill strictly
+  removes temp files and fails if no encrypted record was decrypted; test hygiene
+  fixed. Browser audit verifies the real CSP header despite axe injection context.
+
 ## Fresh verification evidence
 
 Results are recorded in `tasks/plan.md` and commit verification after the final

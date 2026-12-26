@@ -23,6 +23,7 @@ INSERT INTO t(v) VALUES ('a;b');
 /* block; comment */
 CREATE TRIGGER tr AFTER INSERT ON t BEGIN
   UPDATE t SET v = 'x;y' WHERE rowid = NEW.rowid;
+  UPDATE t SET end='z' WHERE rowid = NEW.rowid;
   INSERT INTO audit(msg) VALUES ('done;');
 END;
 INSERT INTO t(v) VALUES ("q;q");
@@ -34,6 +35,7 @@ INSERT INTO t(v) VALUES ("q;q");
     assert statements[2].strip().startswith("CREATE TRIGGER")
     assert statements[2].strip().endswith("END")
     assert "INSERT INTO audit" in statements[2]
+    assert "end='z'" in statements[2]
     assert statements[3].endswith('"q;q")')
 
 

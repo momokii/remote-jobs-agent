@@ -4,7 +4,7 @@
 CLI, local-first multi-account web app v1, UI clarity delta (V1.1), UI polish delta
 (V1.2), follow-up hardening delta (V1.3), readiness hardening/auth UX delta (V1.4), and
 readiness completion delta (V1.5). Latest full verification: `uv run ruff check .`
-clean; `uv run pytest -o addopts=""` → **254 passed, 2 skipped** (offline default;
+clean; `uv run pytest -o addopts=""` → **259 passed, 2 skipped** (offline default;
 2 opt-in live smoke tests skipped); browser/axe audits → **0 violations**; secret
 scan/pip-audit clean; backup/restore drill passes.
 

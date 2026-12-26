@@ -15,7 +15,13 @@ if (process.env.RJA_BROWSER_EXECUTABLE) {
   launchOptions.executablePath = process.env.RJA_BROWSER_EXECUTABLE;
 }
 const browser = await chromium.launch(launchOptions);
+// bypassCSP is only so axe-core can be injected into the page; verify the real CSP header below.
 const context = await browser.newContext({ viewport: { width: 1440, height: 960 }, bypassCSP: true });
+const health = await context.request.get(`${baseUrl}/healthz`);
+if (!health.ok()) throw new Error(`healthz failed: ${health.status()}`);
+if (!(health.headers()['content-security-policy'] || '').includes("default-src 'self'")) {
+  throw new Error('missing strict CSP header on /healthz');
+}
 const page = await context.newPage();
 const errors = [];
 page.on('console', (msg) => {

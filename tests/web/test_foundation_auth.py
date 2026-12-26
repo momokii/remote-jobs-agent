@@ -929,3 +929,15 @@ def test_member_cross_account_route_matrix_returns_404(logged_in) -> None:
             (f"/profiles/{profile_id}/scan", {"csrf_token": csrf}),
         ):
             assert member_client.post(path, data=data).status_code == 404, path
+
+
+def test_forwarded_proto_uses_closest_trusted_proxy_value(app_env) -> None:
+    client = app_env.client
+    spoofed = client.get("/setup", headers={"X-Forwarded-Proto": "https, http"})
+    assert spoofed.status_code == 200
+    assert "secure" not in spoofed.headers.get("set-cookie", "").lower()
+    assert "strict-transport-security" not in spoofed.headers
+    client.cookies.clear()
+    proxied = client.get("/setup", headers={"X-Forwarded-Proto": "http, https"})
+    assert "secure" in proxied.headers.get("set-cookie", "").lower()
+    assert "strict-transport-security" in proxied.headers

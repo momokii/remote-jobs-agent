@@ -624,7 +624,8 @@ def test_delivery_webhook_pins_resolved_ip_and_resolves_once(env, owner, monkeyp
     delivery._webhook_transport(config, b"{}", {"Content-Type": "application/json"}, 5.0)
     assert calls == ["hooks.example.test"]
     assert captured["method"] == "POST"
-    assert captured["connect_ip"] == "93.184.216.34"
+    assert captured["connect_ips"] == ("93.184.216.34",)
+    assert captured["max_bytes"] == 64 * 1024
     assert captured["url"] == config["url"]
 
 
@@ -667,3 +668,92 @@ def test_delivery_smtp_pins_resolved_ip_and_resolves_once(
         delivery._default_email_transport(config, "subject", "body", "b@example.test")
     assert calls == ["smtp.example.test"]
     assert addresses == [("93.184.216.34", 587)]
+
+
+def test_pinned_smtp_ssl_wraps_with_original_hostname(monkeypatch) -> None:
+    from remote_jobs_agent.services import delivery as delivery_module
+
+    captured: dict[str, object] = {}
+
+    class FakeSocket:
+        def close(self) -> None:
+            pass
+
+    def fake_create(address, timeout=None, source_address=None):
+        captured["address"] = address
+        return FakeSocket()
+
+    class FakeContext:
+        def wrap_socket(self, sock, *, server_hostname):
+            captured["server_hostname"] = server_hostname
+            return sock
+
+    monkeypatch.setattr(delivery_module.socket, "create_connection", fake_create)
+    client = object.__new__(delivery_module._PinnedSMTP_SSL)
+    client._connect_ip = "93.184.216.34"
+    client._host = "smtp.example.test"
+    client.context = FakeContext()
+    client.source_address = None
+    client.debuglevel = 0
+    client._get_socket("smtp.example.test", 465, 10)
+    assert captured == {
+        "address": ("93.184.216.34", 465),
+        "server_hostname": "smtp.example.test",
+    }
+
+
+def test_smtp_falls_back_to_second_validated_ip(env, owner, monkeypatch) -> None:
+    from remote_jobs_agent.services import delivery as delivery_module
+
+    attempts: list[str] = []
+
+    class FakeClient:
+        def __init__(self, host, port, *, connect_ip, timeout, context=None):
+            attempts.append(connect_ip)
+            if connect_ip.startswith("2001:"):
+                raise OSError("ipv6 unreachable")
+
+        def ehlo(self):
+            pass
+
+        def starttls(self, **kwargs):
+            pass
+
+        def login(self, username, password):
+            pass
+
+        def send_message(self, message):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(delivery_module, "_PinnedSMTP", FakeClient)
+    delivery = DeliveryService(
+        env.services.db,
+        env.services.vault,
+        env.services.profiles,
+        env.services.scan,
+        resolver=lambda host, port: [
+            (2, 1, 6, "", ("2001:4860:4860::8888", port)),
+            (2, 1, 6, "", ("93.184.216.34", port)),
+        ],
+        clock=lambda: AS_OF,
+    )
+    config = {
+        "host": "smtp.example.test",
+        "port": 587,
+        "username": "",
+        "password": "p",
+        "from_address": "a@example.test",
+        "to_address": "b@example.test",
+        "security": "starttls",
+    }
+    delivery._default_email_transport(config, "subject", "body", "b@example.test")
+    assert attempts == ["2001:4860:4860::8888", "93.184.216.34"]

@@ -1,6 +1,6 @@
 # Documentation index — remote-jobs-agent
 
-**Last verified against code:** 2026-12-26 (`main`, 254 passed + 2 skipped;
+**Last verified against code:** 2026-12-26 (`main`, 259 passed + 2 skipped;
 `ruff` clean; browser/axe audits 0 violations; secret scan/pip-audit clean;
 backup/restore drill PASS). This file is the map: use it to
 separate **current contracts/guides** from **dated historical snapshots**.

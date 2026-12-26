@@ -503,7 +503,7 @@ uv run pytest
 - **Default suite is offline:** fixtures/fake LLM/email/webhook transports; live
   read-only smoke tests are skipped unless `REMOTE_JOBS_AGENT_LIVE_SMOKE=1`
   (see [`docs/live-smoke.md`](docs/live-smoke.md)). Current baseline at the V1.5
-  completion commit: **254 passed, 2 skipped** (234 passed + 2 skipped before V1.5).
+  completion commit: **259 passed, 2 skipped** (234 passed + 2 skipped before V1.5).
 - **CI:** `.github/workflows/ci.yml` runs `uv sync --locked`, `ruff`, offline `pytest`,
   offline `scripts/live_transport_smoke.py`, `scripts/secret_scan.py`, and
   `pip-audit` on Python 3.12; a separate browser-audit job installs the pinned

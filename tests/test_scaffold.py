@@ -67,3 +67,26 @@ def test_body_size_limit_middleware_handles_chunked_and_missing_length() -> None
     rejected = asyncio.run(run([b"12345", b"678901"]))
     assert rejected[0]["status"] == 413
     assert rejected[1]["body"] == b"Request too large"
+    # DELETE bodies are covered too.
+    async def run_delete():
+        sent: list[dict] = []
+
+        async def receive():
+            return {"type": "http.request", "body": b"12345678901", "more_body": False}
+
+        async def send(message):
+            sent.append(message)
+
+        async def app(scope, receive, send):
+            raise AssertionError("oversized DELETE must not reach app")
+
+        middleware = BodySizeLimitMiddleware(app, max_bytes=10)
+        await middleware(
+            {"type": "http", "method": "DELETE", "path": "/x", "headers": []},
+            receive,
+            send,
+        )
+        return sent
+
+    delete_sent = asyncio.run(run_delete())
+    assert delete_sent[0]["status"] == 413

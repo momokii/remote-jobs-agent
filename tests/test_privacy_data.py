@@ -478,3 +478,36 @@ def test_retention_orphan_resume_cleanup_and_account_delete_removes_vault_rows(e
         assert conn.execute(
             "SELECT 1 FROM account_secrets WHERE account_id = ?", (owner.id,)
         ).fetchone() is None
+
+
+def test_delete_cleanup_failures_are_logged_not_silent(env, owner, caplog, monkeypatch) -> None:
+    import shutil
+
+    from remote_jobs_agent.services.privacy import DeleteService
+
+    profile, _run = _setup_profile(env, owner)
+    profile_dir = env.settings.data_dir / "accounts" / owner.id / "profiles" / profile.id
+    assert profile_dir.exists()
+
+    def failing_rmtree(path, *args, **kwargs):
+        raise OSError("filesystem busy")
+
+    monkeypatch.setattr(shutil, "rmtree", failing_rmtree)
+    with caplog.at_level("WARNING", logger="remote_jobs_agent.services.privacy"):
+        env.services.delete.delete_profile(owner.id, profile.id)
+    assert any("failed to remove profile directory" in rec.message for rec in caplog.records)
+    # Account deletion logs directory cleanup failure too, while vault rows are gone.
+    account_dir = env.settings.data_dir / "accounts" / owner.id
+    account_dir.mkdir(parents=True, exist_ok=True)
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="remote_jobs_agent.services.privacy"):
+        DeleteService(env.services.db, env.settings.data_dir).delete_account(owner.id)
+    assert any("failed to remove account directory" in rec.message for rec in caplog.records)
+    with env.services.db.connect() as conn:
+        assert conn.execute("SELECT 1 FROM accounts WHERE id = ?", (owner.id,)).fetchone() is None
+        assert (
+            conn.execute(
+                "SELECT 1 FROM account_keys WHERE account_id = ?", (owner.id,)
+            ).fetchone()
+            is None
+        )

@@ -473,3 +473,31 @@ def test_plan_and_explain_share_run_budget(env, owner) -> None:
         == {}
     )
     assert len(fake.calls) == 1
+
+
+def test_budget_usage_counts_over_budget_provider_calls(env, owner) -> None:
+    profile = _profile(env, owner, enabled=True, max_calls_per_run=1, max_tokens_per_run=1000)
+    fake = FakeProvider(
+        [
+            json.dumps({"source": "freehire", "reason": "ok", "filters": {"skills": ["go"]}}),
+        ]
+    )
+    agent = AgentService(
+        env.services.db, env.services.vault, env.services.profiles, provider_factory=lambda _: fake
+    )
+    agent._record_usage(
+        account_id=owner.id,
+        profile_id=profile.id,
+        run_id="over",
+        purpose="plan",
+        prompt_tokens=900,
+        completion_tokens=200,
+        cached=False,
+        success=False,
+        error_code="budget_exceeded",
+    )
+    calls, tokens = agent._usage_totals(owner.id, profile.id, run_id="over")
+    assert calls == 1
+    assert tokens == 1100
+    assert agent.plan_query(owner.id, profile.id, run_id="over") is None
+    assert fake.calls == []

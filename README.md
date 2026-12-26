@@ -496,7 +496,7 @@ uv run pytest
 - **Default suite is offline:** fixtures/fake LLM/email/webhook transports; live
   read-only smoke tests are skipped unless `REMOTE_JOBS_AGENT_LIVE_SMOKE=1`
   (see [`docs/live-smoke.md`](docs/live-smoke.md)). Recent baseline at the
-  `2026-12-26` hardening commit: **232 passed, 2 skipped** (210 on 2026-12-24;
+  `2026-12-26` hardening commit: **234 passed, 2 skipped** (210 on 2026-12-24;
   readiness hardening + V1.4 tests added later).
 - **CI:** `.github/workflows/ci.yml` runs `uv sync --locked`,
   `uv run ruff check .`, `uv run pytest`, and the offline

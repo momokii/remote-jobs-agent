@@ -51,12 +51,16 @@ that the login error card was visually oversized. Spec:
   self-extend lock windows; plan/explain share run budget; draft window expiry tested.
 - Stale scan threshold matches the 60-minute lease; scan exception finalization
   tested; unused DeleteService.vault dependency removed; docs claims/labels aligned.
+- Second review pass: LLM usage excludes only null-token `budget_exceeded` skips
+  (completed over-budget calls still count; test added), cleanup-failure warning
+  paths tested, body ceiling DELETE/JSON/HSTS tests added, and module specs/AGENTS
+  aligned with atomic deletion, 1-hour stale recovery and V1.4 status.
 
 ## Fresh verification
 
 ```text
 uv run ruff check .                 → All checks passed!
-uv run pytest -q -o addopts=""      → 232 passed, 2 skipped
+uv run pytest -q -o addopts=""      → 234 passed, 2 skipped
 Local Playwright login-error check  → panel 460, alert 410×64, axe 0, console []
 Service active; /healthz            → {"status":"ok","version":"0.1.0","db":"ok"}
 ```

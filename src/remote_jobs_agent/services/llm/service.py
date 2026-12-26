@@ -201,7 +201,8 @@ class AgentService:
                     "SELECT COUNT(*) AS calls, COALESCE(SUM(COALESCE(prompt_tokens, 0) + "
                     "COALESCE(completion_tokens, 0)), 0) AS tokens FROM llm_usage "
                     "WHERE account_id = ? AND profile_id = ? AND run_id = ? "
-                    "AND (error_code IS NULL OR error_code != 'budget_exceeded')",
+                    "AND NOT (error_code = 'budget_exceeded' "
+                    "AND prompt_tokens IS NULL AND completion_tokens IS NULL)",
                     (account_id, profile_id, run_id),
                 ).fetchone()
             else:
@@ -210,7 +211,8 @@ class AgentService:
                     "COALESCE(completion_tokens, 0)), 0) AS tokens FROM llm_usage "
                     "WHERE account_id = ? AND profile_id = ? AND purpose = ? "
                     "AND created_at >= ? "
-                    "AND (error_code IS NULL OR error_code != 'budget_exceeded')",
+                    "AND NOT (error_code = 'budget_exceeded' "
+                    "AND prompt_tokens IS NULL AND completion_tokens IS NULL)",
                     (
                         account_id,
                         profile_id,

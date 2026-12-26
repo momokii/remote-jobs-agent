@@ -62,7 +62,7 @@ uv run pytest
 uv run python scripts/live_transport_smoke.py   # optional local TLS smoke, no external network
 ```
 
-## Current phase (2026-12-24)
+## Current phase (2026-12-26)
 
 - V0 dry-run CLI + **local web app v1** are fully implemented: multi-account → many profiles,
   encrypted profile data/CV/drafts/caches/configs, strict ISO criteria v1/v2, free-source scan
@@ -73,8 +73,8 @@ uv run python scripts/live_transport_smoke.py   # optional local TLS smoke, no e
   error pages and typed profile-delete confirmation, bounded body ceiling, re-auth
   throttles, scan leases/stale recovery, LLM per-run budgets, compact auth error UX.
 - Specs implemented: `SPEC-v0.md`, the nine module specs, and deltas `SPEC-ui-flow-clarity.md`,
-  `SPEC-ui-polish.md`, `SPEC-followup-hardening.md`.
-- Baseline checks: `ruff` clean; `pytest` offline 232 passed + 2 skipped (live smoke opt-in);
+  `SPEC-ui-polish.md`, `SPEC-followup-hardening.md`, `SPEC-readiness-hardening-v1.4.md`.
+- Baseline checks: `ruff` clean; `pytest` offline 234 passed + 2 skipped (live smoke opt-in);
   local TLS transport smoke PASS; browser/axe audits 0 violations (`docs/audits/`).
 - Real application submission (V2/T8) remains blocked until explicit user approval +
   criteria/profile/consent + separate HITL/legal design. See `tasks/plan.md` and `README.md`.

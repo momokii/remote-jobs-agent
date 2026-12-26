@@ -3,7 +3,7 @@
 **Snapshot:** 2026-12-26 (UTC). **Current baseline:** `main` includes V0 dry-run
 CLI, local-first multi-account web app v1, UI clarity delta (V1.1), UI polish delta
 (V1.2), follow-up hardening delta (V1.3), and readiness hardening/auth UX delta (V1.4). Latest full verification: `uv run ruff
-check .` clean; `uv run pytest -o addopts=""` → **232 passed, 2 skipped** (offline
+check .` clean; `uv run pytest -o addopts=""` → **234 passed, 2 skipped** (offline
 default; 2 opt-in live smoke tests skipped); browser/axe audits → **0 violations**.
 
 **Purpose:** concise handoff context for a fresh contributor/agent. Start with

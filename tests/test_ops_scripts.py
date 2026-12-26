@@ -1,0 +1,48 @@
+"""Ops helper drills (backup/restore) without external services."""
+
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+
+from remote_jobs_agent.services.profiles import MAX_RESUME_BYTES  # noqa: F401
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def _load_script(name: str):
+    path = REPO / "scripts" / name
+    spec = importlib.util.spec_from_file_location(name.replace(".py", ""), path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_backup_restore_drill_roundtrip_and_tamper_detection(env, owner) -> None:
+    profiles = env.services.profiles
+    profile = profiles.create_profile(owner.id, name="Drill")
+    profiles.set_profile_data(owner.id, profile.id, {"full_name": "Drill Candidate"})
+    profiles.upload_resume(
+        owner.id,
+        profile.id,
+        filename="resume.pdf",
+        content_type="application/pdf",
+        data=b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\nDrill resume",
+    )
+    script = _load_script("backup_restore_drill.py")
+    report = script.run_drill(env.settings.data_dir)
+    assert report["status"] == "ok"
+    assert report["decrypted_records"] == 1
+    assert report["tamper_detected"] is True
+    assert script.main(["--data-dir", str(env.settings.data_dir)]) == 0
+
+
+def test_backup_restore_drill_requires_database(tmp_path: Path) -> None:
+    script = _load_script("backup_restore_drill.py")
+    try:
+        script.run_drill(tmp_path / "missing")
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("missing data dir must fail")

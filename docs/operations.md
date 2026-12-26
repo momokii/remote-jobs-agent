@@ -115,11 +115,6 @@ Then copy the `.master.key` (or `RJA_DATA_KEY`) and encrypted resume directory
 separately. The UI export ZIP is **not** a full backup: it deliberately excludes
 secrets, vault keys, caches, security events, other accounts, and logs.
 
-Without stopping, you can use SQLite's online backup instead:
-`sqlite3 <data-dir>/app.sqlite3 ".backup '/path/secure/app.sqlite3'"`, then copy
-the resume files and `.master.key` separately. The UI export ZIP is **not** a full
-backup: it deliberately excludes secrets, vault keys, caches, security events,
-other accounts, and logs.
 
 ```bash
 # Restore (stop first; use a fresh/empty data directory and env files outside the repo)

@@ -6,6 +6,7 @@ resolver stub only to prove the default transports work end-to-end; never use
 the resolver stub or RJA_ALLOW_PRIVATE_SMTP in production. No external network.
 """
 
+import atexit
 import datetime
 import hashlib
 import hmac
@@ -13,6 +14,7 @@ import http.server
 import ipaddress
 import json
 import os
+import shutil
 import socket
 import ssl
 import tempfile
@@ -28,6 +30,7 @@ from remote_jobs_agent.web.app import build_services
 from remote_jobs_agent.web.config import Settings
 
 tmp = Path(tempfile.mkdtemp(prefix="rja-transport-"))
+atexit.register(lambda: shutil.rmtree(tmp, ignore_errors=True))
 key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 subject = issuer = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")])
 now = datetime.datetime.now(datetime.UTC)

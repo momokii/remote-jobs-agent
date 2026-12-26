@@ -421,7 +421,9 @@ gitignored path (`criteria.json` or `profiles/criteria.json`).
   or CAPTCHA/OTP handling.
 - **Auth:** Argon2id password hashing (min 12/max 256 chars, non-blank), server-side
   sessions, pre-auth sessions for auth forms, CSRF tokens on all POSTs, Origin/Host
-  checks via `TrustedHostMiddleware`, login throttling, account isolation
+  checks via `TrustedHostMiddleware`, login throttling + uniform dummy verification for
+  unknown/disabled emails, per-account re-auth throttles for export/delete/password
+  change, account isolation
   (`account_id` in queries; cross-account access returns 404), and append-only
   security events.
 - **Vault encryption at rest:** AES-256-GCM for profile data, resumes, drafts, LLM
@@ -433,7 +435,7 @@ gitignored path (`criteria.json` or `profiles/criteria.json`).
 - **Web hardening:** strict CSP (`default-src 'self'; ...`), `X-Content-Type-Options`,
   `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Permissions-Policy`,
   `Cache-Control: no-store` for dynamic pages, HSTS when HTTPS/`cookie_secure`, a
-  6 MiB body ceiling, self-hosted CSS/JS/images, no inline styles/scripts/handlers,
+  stream-enforced 6 MiB request-body ceiling (including chunked requests), self-hosted CSS/JS/images, no inline styles/scripts/handlers,
   autoescaped Jinja templates, and safe external URL filtering.
 - **Privacy:** local-by-default storage; no telemetry/cloud sync; log redaction for
   secrets/PII; Data Inventory documents every category/storage/purpose/retention;
@@ -448,7 +450,7 @@ gitignored path (`criteria.json` or `profiles/criteria.json`).
   (`favicon.svg`, `favicon.ico` 16/32/48/64, `favicon-32.png`,
   `apple-touch-icon.png`) and an optional `manifest.webmanifest` with 192/512 icons
   (no service worker/offline promise). See [`docs/brand.md`](docs/brand.md).
-- **UI/bilingual:** complete `en`/`id` catalogs with enforced key parity; design
+- **UI/bilingual:** compact centered auth cards with concise error alerts; complete `en`/`id` catalogs with enforced key parity; design
   tokens and responsive layout; skip link, landmarks, focus states, 44 px mobile
   targets, no horizontal overflow at 390 px (audited), `aria-current` flow rail, and
   locale-aware date/number formatting with server fallbacks.
@@ -493,7 +495,8 @@ uv run pytest
 - **Default suite is offline:** fixtures/fake LLM/email/webhook transports; live
   read-only smoke tests are skipped unless `REMOTE_JOBS_AGENT_LIVE_SMOKE=1`
   (see [`docs/live-smoke.md`](docs/live-smoke.md)). Recent baseline at the
-  `2026-12-26` readiness commit: **218 passed, 2 skipped** (210 on 2026-12-24; readiness hardening + tests added later).
+  `2026-12-26` hardening commit: **230 passed, 2 skipped** (210 on 2026-12-24;
+  readiness hardening + V1.4 tests added later).
 - **CI:** `.github/workflows/ci.yml` runs `uv sync --locked`,
   `uv run ruff check .`, `uv run pytest`, and the offline
   `scripts/live_transport_smoke.py` on Python 3.12 for pushes to `main` and pull

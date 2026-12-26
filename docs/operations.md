@@ -44,6 +44,47 @@ are enabled; `X-Forwarded-Proto: https` is also honored for cookie/HSTS decision
 Never expose the app to the public internet without TLS and a deliberate host/port
 review.
 
+### Example systemd user unit (sanitized)
+
+Keep the unit file readable only by the owner (`chmod 600`). Prefer `-` before
+optional environment files so a host without AI configuration still starts:
+
+```ini
+[Unit]
+Description=remote-jobs-agent local web workbench
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=<repo>
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=<config-dir>/service.env
+EnvironmentFile=-<config-dir>/opencode-go.env
+ExecStart=<repo>/.venv/bin/remote-jobs-agent web
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+MemoryMax=512M
+
+[Install]
+WantedBy=default.target
+```
+
+Replace `<repo>`, `<config-dir>`, and `<data-dir>` with host paths (keep them out of
+git); verify with `systemd-analyze verify` and a restart including the case where
+the optional AI env file is absent (`EnvironmentFile=-...` must be used for optional
+files; without `-` a missing file prevents startup). Keep unit mode `600`/`644`.
+Stricter directives (`ProtectSystem=strict`, `ProtectHome=read-only`,
+`PrivateDevices=yes`, `RestrictNamespaces=yes`, etc.) depend on host/systemd user
+namespace support; add and test them incrementally with
+`systemd-analyze verify` and a service restart. If a user service reports
+`status=218/CAPABILITIES` after adding sandboxing, remove the unsupported
+directives rather than leaving the service down.
+
 ## 2. Environment files (never commit)
 
 Put service configuration outside the repository, e.g.:

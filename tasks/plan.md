@@ -8,7 +8,7 @@ follow-up hardening delta (`spec/SPEC-followup-hardening.md`) are implemented.
 approval + real criteria/profile/consent + separate design/legal review.
 **Scope:** read-only/dry-run V0 + local-first multi-account web app; no submissions.
 **Verified (latest):** `uv sync --locked`, `uv run ruff check .`, `uv run pytest`
-(218 passed, 2 skipped offline; live smoke opt-in skipped by default),
+(230 passed, 2 skipped offline; live smoke opt-in skipped by default),
 `uv run remote-jobs-agent --help`, local TLS smoke script PASS, headless
 Chromium/axe audits 0 violations, service `/healthz` OK. Documentation map:
 `docs/README.md`; current guides: `README.md`, `docs/CONTEXT.md`,
@@ -258,7 +258,32 @@ Research: `docs/research/readiness-review-2026-12-24.md`; verification:
       `.master.key` atomically, verifies; file-key rotation test passes.
 - [x] Health check verifies DB + vault key check (503 on failure); `.gitignore`
       hardened for backups/keys/db files; CI runs offline TLS transport smoke.
-- [x] Fresh verification: ruff clean; 218 passed + 2 skipped; opt-in live source
+- [x] Fresh verification: ruff clean; 230 passed + 2 skipped; opt-in live source
       smoke (2 tests) passed; local TLS smoke PASS; isolated backup/restore drill
       decrypted profile data and rejected tampering; deployed login axe 0 and EN/ID
       switch verified. Residual manual checks listed in the audit.
+
+
+## V1.4 readiness hardening & auth error UX (2026-12-26 DONE)
+
+Spec: `spec/SPEC-readiness-hardening-v1.4.md`; research:
+`docs/research/remaining-work-review-2026-12-26.md`,
+`docs/research/login-error-and-hardening-2026-12-26.md`; audit:
+`docs/audits/readiness-hardening-v1.4-2026-12-26.md`.
+
+- [x] Compact centered auth panels/alerts (login error no longer oversized;
+      axe 0 on login-error state; 460px panel, 16px alert title, 8px/12px padding).
+- [x] Stream-enforced 6 MiB body ceiling via ASGI BodySizeLimitMiddleware
+      (chunked/oversized/missing-length tests + security headers on 413).
+- [x] DB-backed per-account/action re-auth throttles for export, delete-account,
+      password change (localized 429/field errors/Retry-After; cleanup on account
+      delete) + dummy Argon2 verification for unknown/disabled login emails.
+- [x] Account key/secret deletion atomic with account row; filesystem cleanup
+      failures logged; orphan resume cleanup test; RateLimiter lock-protected;
+      per-account scan lease, stale running-run recovery, failed-run finalization.
+- [x] LLM per-run/action budgets for plan/explain/draft with fake-provider skip
+      tests.
+- [x] Smoke script temp cleanup; sanitized systemd example with optional
+      `EnvironmentFile=-`; host unit mode 600 + optional env + MemoryMax;
+      Actions pinned to Node24 SHAs; docs/specs/audit updated.
+- [x] Fresh verification: ruff clean; 230 passed + 2 skipped; browser/axe clean.

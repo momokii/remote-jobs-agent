@@ -138,7 +138,7 @@ def create_app(settings: Settings | None = None) -> FastAPI: ...
 ```
 
 - `create_app` melakukan: load settings → buat data dir & DB → `migrate()` → setup Jinja (`autoescape=True`, globals `t`, `csrf_token`, `format_*`, `url_for` helper) → mount static `/static` → middleware security headers + request size ceiling (6 MiB `MAX_BODY_BYTES`; upload profil tetap dibatasi 5 MiB di `profiles`) → daftar router modul (auth, profiles, scan, review, delivery, privacy) → exception handlers HTML/JSON → `/healthz`.
-- `GET /healthz` → `200` JSON `{"status":"ok","version":"0.1.0","db":"ok"}` setelah cek DB `SELECT 1` + vault key check; error → `503` (JSON error menyertakan `vault`/`db` status).
+- `GET /healthz` → `200` JSON `{"status":"ok","version":"0.1.0","db":"ok"}` setelah cek DB `SELECT 1` + vault key check; error → `503` (JSON error menyertakan `vault`/`db` status). Body limit 6 MiB kini di-enforce streaming oleh `BodySizeLimitMiddleware` (termasuk chunked, sebelum parsing multipart).
 - Header wajib pada semua response dinamis:
   - `Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`
   - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`

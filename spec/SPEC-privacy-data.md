@@ -162,7 +162,7 @@ class ExportService:
 
 ### 6.4 Delete (`DeleteService` / routes)
 
-- **Delete profile:** route `POST /profiles/{profile_id}/delete` (milik `profiles`; CSRF + ketik persis `DELETE`, cek server-side) memanggil `DeleteService.delete_profile`; memastikan:
+- **Delete profile:** route `POST /profiles/{profile_id}/delete` (milik `profiles`; CSRF + ketik persis `DELETE`, cek server-side) memanggil `DeleteService.delete_profile`; memastikan: filesystem cleanup errors dicatat (tidak lagi silent `ignore_errors=True`), dan delete akun menghapus `account_keys`/`account_secrets` dalam transaksi yang sama dengan row akun.
   - file CV terenkripsi dihapus (file & direktori kosong bila perlu);
   - row `profiles` terhapus → FK cascade: `profile_resumes`, `profile_matches`, `profile_job_state`, `draft_packets`, `tracker_events`, `digests`, `delivery_outbox`, `consent_records` profile, `llm_usage` profile cascade; `schedule_state` cascade; `delivery_channels`/`account_keys` tetap milik akun;
   - vault values yang terkait profile hanya ada di baris DB terenkripsi (sudah cascade) atau file resume (dihapus); tidak ada orphan file;

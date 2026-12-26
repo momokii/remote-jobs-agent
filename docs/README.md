@@ -1,6 +1,6 @@
 # Documentation index — remote-jobs-agent
 
-**Last verified against code:** 2026-12-26 (`main`, 218+ passed + 2 skipped;
+**Last verified against code:** 2026-12-26 (`main`, 230 passed + 2 skipped;
 `ruff` clean; browser/axe audits 0 violations). This file is the map: use it to
 separate **current contracts/guides** from **dated historical snapshots**.
 
@@ -56,6 +56,7 @@ record results at that date/commit and may have lower test counts than today.
 - [`audits/web-design-guidelines-2026-12-24.md`](audits/web-design-guidelines-2026-12-24.md)
 - [`audits/docs-and-repo-verification-2026-12-24.md`](audits/docs-and-repo-verification-2026-12-24.md) — docs link/env/migration/flag consistency and repository publication checks
 - [`audits/readiness-verification-2026-12-26.md`](audits/readiness-verification-2026-12-26.md) — pre-UAT readiness blockers closed, fresh verification and residual manual checks
+- [`audits/readiness-hardening-v1.4-2026-12-26.md`](audits/readiness-hardening-v1.4-2026-12-26.md) — V1.4 auth UX, body ceiling, re-auth throttles, lifecycle/scan/LLM budget hardening
 
 ## Historical research and plans (dated snapshots — not current contracts)
 
@@ -80,6 +81,7 @@ pass); use the current guides above for present behavior.
 - `ui-polish-validation-i18n-2026-12-24.md` — validation, ISO inputs, mobile, digest, Indonesian copy research
 - `readiness-review-2026-12-24.md` — pre-UAT blockers (retention, source guards, scheduler, backup/rotation) and manual checklist
 - `remaining-work-review-2026-12-26.md` — independent non-manual remaining-work audit: residual status, newly observed gaps (optional systemd EnvironmentFile, body ceiling, re-auth throttles), deferred scope, manual checklist
+- `login-error-and-hardening-2026-12-26.md` — login error UX + hardening research
 
 ### Plans (`docs/plans/`)
 

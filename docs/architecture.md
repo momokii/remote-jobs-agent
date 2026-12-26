@@ -3,7 +3,7 @@
 **Status:** V0 dry-run CLI + local-first multi-account web app v1 implemented, with
 UI clarity (V1.1), UI polish (V1.2), and follow-up hardening (V1.3) deltas. There is
 **no application submission path**. Current baseline verification: `ruff` clean,
-218 passed + 2 skipped offline tests; browser/axe audits 0 violations. Dates and
+230 passed + 2 skipped offline tests; browser/axe audits 0 violations. Dates and
 numeric snapshots live in [`docs/audits/`](audits/).
 
 ```text

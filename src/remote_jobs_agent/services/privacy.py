@@ -753,7 +753,10 @@ class DeleteService:
                 "DELETE FROM profiles WHERE id = ? AND account_id = ?", (profile_id, account_id)
             )
         if profile_dir.exists() and (allowed in profile_dir.parents):
-            shutil.rmtree(profile_dir, ignore_errors=True)
+            try:
+                shutil.rmtree(profile_dir)
+            except OSError:
+                logger.warning("failed to remove profile directory", exc_info=True)
 
     def delete_account(self, account_id: str) -> None:
         with self.db.connect() as conn:
@@ -775,13 +778,18 @@ class DeleteService:
                 "DELETE FROM auth_throttles WHERE email_hash IN (?, ?)",
                 (e_hash, throttles.action_subject_hash(account_id)),
             )
+            # Remove vault keys/secrets atomically with the account row.
+            conn.execute("DELETE FROM account_secrets WHERE account_id = ?", (account_id,))
+            conn.execute("DELETE FROM account_keys WHERE account_id = ?", (account_id,))
             conn.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
-        self.vault.delete_account_data(account_id)
         accounts_dir = self.data_dir / "accounts" / account_id
         if accounts_dir.exists():
             resolved = accounts_dir.resolve()
             if (self.data_dir / "accounts").resolve() in resolved.parents:
-                shutil.rmtree(resolved, ignore_errors=True)
+                try:
+                    shutil.rmtree(resolved)
+                except OSError:
+                    logger.warning("failed to remove account directory", exc_info=True)
 
 
 class RetentionService:
@@ -967,7 +975,11 @@ class RetentionService:
             if root not in resolved.parents:
                 continue
             if path.stem not in known:
-                path.unlink(missing_ok=True)
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    logger.warning("failed to remove orphan resume file", exc_info=True)
+                    continue
                 removed += 1
         return removed
 

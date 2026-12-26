@@ -2,7 +2,7 @@
 {% from "partials/form_macros.html" import invalid_attr, field_error with context %}
 {% block title %}{{ t('auth.invite.title') }} — {{ t('app.name') }}{% endblock %}
 {% block content %}
-<section class="panel narrow">
+<section class="panel narrow auth-panel">
   <h1>{{ t('auth.invite.title') }}</h1>
   <p>{{ invite.email }} — {{ t('auth.role.' ~ invite.role) }}</p>
 {% include "partials/error_summary.html" %}

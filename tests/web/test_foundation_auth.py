@@ -734,3 +734,36 @@ def test_login_error_alert_has_title_and_body(app_env) -> None:
     assert "Could not sign in" in response.text
     assert "Email or password is incorrect." in response.text
     assert '<div class="danger-box" role="alert">' in response.text
+
+
+def test_auth_panels_use_centered_compact_error_layout(app_env) -> None:
+    client = app_env.client
+    app_env.services.accounts.setup_owner(
+        email="owner@example.invalid",
+        display_name="Owner",
+        password="longpassword123",
+        consent_accepted=True,
+    )
+    page = client.get("/login")
+    assert 'class="panel narrow-sm auth-panel"' in page.text
+    token = csrf_from(page.text)
+    response = client.post(
+        "/login",
+        data={
+            "email": "owner@example.invalid",
+            "password": "wrongpassword123",
+            "csrf_token": token,
+        },
+    )
+    assert response.status_code == 401
+    assert '<div class="danger-box" role="alert">' in response.text
+    assert 'id="login-error"' in response.text
+    css = (
+        Path(__file__).resolve().parents[2]
+        / "src" / "remote_jobs_agent" / "web" / "static" / "css" / "app.css"
+    ).read_text()
+    assert ".auth-panel" in css
+    assert "max-width: 460px" in css
+    assert ".auth-panel .danger-box" in css
+    assert "padding: var(--space-2) var(--space-3)" in css
+    assert ".auth-panel .alert-title" in css

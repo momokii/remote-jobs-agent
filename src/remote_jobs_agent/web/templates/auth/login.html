@@ -2,7 +2,7 @@
 {% from "partials/form_macros.html" import invalid_attr, field_error with context %}
 {% block title %}{{ t('auth.login.title') }} — {{ t('app.name') }}{% endblock %}
 {% block content %}
-<section class="panel narrow-sm">
+<section class="panel narrow-sm auth-panel">
   <h1>{{ t('auth.login.title') }}</h1>
   {% if error_items %}
   {% include "partials/error_summary.html" %}

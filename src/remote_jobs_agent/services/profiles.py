@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 import shutil
 import uuid
@@ -34,6 +35,8 @@ ALLOWED_RESUME_TYPES = {
 }
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+logger = logging.getLogger(__name__)
 
 PROFILE_DATA_DEFAULTS: dict[str, Any] = {
     "full_name": "",
@@ -461,7 +464,10 @@ class ProfileService:
                 "DELETE FROM profiles WHERE id = ? AND account_id = ?", (profile_id, account_id)
             )
         if profile_dir.exists():
-            shutil.rmtree(profile_dir, ignore_errors=True)
+            try:
+                shutil.rmtree(profile_dir)
+            except OSError:
+                logger.warning("failed to remove profile directory", exc_info=True)
 
     def set_profile_data(
         self, account_id: str, profile_id: str, profile_data: dict[str, Any]
@@ -659,7 +665,10 @@ class ProfileService:
         for row in rows:
             path = self._safe_data_path(row["storage_path"])
             if path is not None:
-                path.unlink(missing_ok=True)
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    logger.warning("failed to remove resume file", exc_info=True)
 
     def set_llm_settings(
         self, account_id: str, profile_id: str, settings: dict[str, Any]

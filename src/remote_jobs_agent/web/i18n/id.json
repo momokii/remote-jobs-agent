@@ -936,5 +936,6 @@
   "profiles.delete.confirm_mismatch": "Ketik DELETE persis untuk mengonfirmasi penghapusan profil.",
   "auth.reauth_throttled": "Terlalu banyak percobaan kata sandi salah. Coba lagi nanti.",
   "privacy.export.reauth_throttled": "Terlalu banyak percobaan kata sandi salah. Coba lagi nanti.",
-  "privacy.delete.reauth_throttled": "Terlalu banyak percobaan kata sandi salah. Coba lagi nanti."
+  "privacy.delete.reauth_throttled": "Terlalu banyak percobaan kata sandi salah. Coba lagi nanti.",
+  "scan already running": "Pencarian lain sedang berjalan. Tunggu sampai selesai."
 }

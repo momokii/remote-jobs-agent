@@ -49,6 +49,8 @@ from remote_jobs_agent.storage.db import Database
 from remote_jobs_agent.web.pagination import Page, PageQuery, build_page, clamp_page
 
 logger = logging.getLogger(__name__)
+SCAN_LOCK_TTL_SECONDS = 3600
+STALE_RUN_SECONDS = 7200
 
 
 @dataclass(frozen=True)
@@ -115,6 +117,13 @@ def _env_int(name: str, default: int, low: int, high: int) -> int:
 
 def _iso(value: datetime) -> str:
     return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+def _parse_iso(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
 
 
 def _default_adapters() -> dict[str, Any]:
@@ -756,6 +765,51 @@ class ScanService:
             "warnings": profile_warnings_json,
         }
 
+    def _scan_lock_name(self, account_id: str) -> str:
+        return f"scan:{account_id}"
+
+    def _acquire_scan_lock(self, account_id: str, now: datetime) -> str | None:
+        lock_name = self._scan_lock_name(account_id)
+        owner = str(uuid.uuid4())
+        with self.db.transaction(immediate=True) as conn:
+            row = conn.execute(
+                "SELECT owner_id, expires_at FROM scheduler_locks WHERE lock_name = ?",
+                (lock_name,),
+            ).fetchone()
+            if row is not None and _parse_iso(row["expires_at"]) > now:  # type: ignore[operator]
+                return None
+            conn.execute(
+                "INSERT INTO scheduler_locks(lock_name, owner_id, acquired_at, expires_at) "
+                "VALUES (?, ?, ?, ?) ON CONFLICT(lock_name) DO UPDATE SET "
+                "owner_id = excluded.owner_id, acquired_at = excluded.acquired_at, "
+                "expires_at = excluded.expires_at",
+                (
+                    lock_name,
+                    owner,
+                    _iso(now),
+                    _iso(now + timedelta(seconds=SCAN_LOCK_TTL_SECONDS)),
+                ),
+            )
+        return owner
+
+    def _release_scan_lock(self, account_id: str, owner: str) -> None:
+        with self.db.transaction(immediate=True) as conn:
+            conn.execute(
+                "DELETE FROM scheduler_locks WHERE lock_name = ? AND owner_id = ?",
+                (self._scan_lock_name(account_id), owner),
+            )
+
+    def _recover_stale_runs(self, account_id: str, now: datetime) -> int:
+        cutoff = _iso(now - timedelta(seconds=STALE_RUN_SECONDS))
+        with self.db.transaction(immediate=True) as conn:
+            result = conn.execute(
+                "UPDATE scan_runs SET status = 'failed', finished_at = ?, "
+                "error_code = 'stale_run_recovered' "
+                "WHERE account_id = ? AND status = 'running' AND started_at < ?",
+                (_iso(now), account_id, cutoff),
+            )
+            return result.rowcount
+
     def start_scan(
         self,
         account_id: str,
@@ -767,102 +821,119 @@ class ScanService:
         if trigger not in {"manual", "schedule"}:
             raise ValidationError("invalid scan trigger")
         current = now or self.clock()
-        profiles = self._select_profiles(account_id, profile_ids)
-        run_id = str(uuid.uuid4())
-        started_at = _iso(current)
-        with self.db.transaction(immediate=True) as conn:
-            conn.execute(
-                "INSERT INTO scan_runs(id, account_id, trigger, requested_profile_ids_json, "
-                "as_of, status, started_at, finished_at, warnings_json, error_code, created_at) "
-                "VALUES (?, ?, ?, ?, ?, 'running', ?, NULL, '[]', NULL, ?)",
-                (
-                    run_id,
-                    account_id,
-                    trigger,
-                    json.dumps([p.id for p in profiles]),
-                    started_at,
-                    started_at,
-                    started_at,
-                ),
-            )
+        lock_owner = self._acquire_scan_lock(account_id, current)
+        if lock_owner is None:
+            raise RateLimitError("scan already running", retry_after=5)
+        run_id: str | None = None
+        try:
+            self._recover_stale_runs(account_id, current)
+            profiles = self._select_profiles(account_id, profile_ids)
+            run_id = str(uuid.uuid4())
+            started_at = _iso(current)
+            with self.db.transaction(immediate=True) as conn:
+                conn.execute(
+                    "INSERT INTO scan_runs(id, account_id, trigger, requested_profile_ids_json, "
+                    "as_of, status, started_at, finished_at, warnings_json, error_code, "
+                    "created_at) VALUES (?, ?, ?, ?, ?, 'running', ?, NULL, '[]', NULL, ?)",
+                    (
+                        run_id,
+                        account_id,
+                        trigger,
+                        json.dumps([p.id for p in profiles]),
+                        started_at,
+                        started_at,
+                        started_at,
+                    ),
+                )
 
-        profile_queries = {
-            profile.id: self._freehire_query(account_id, profile) for profile in profiles
-        }
-        (
-            fetched_results,
-            freehire_cache,
-            freehire_budget_skipped,
-            zero_result,
-            zero_ok,
-            zero_status,
-            warnings,
-        ) = self._fetch_sources(run_id, account_id, profiles, profile_queries, current)
-
-        profile_rows: dict[str, dict[str, Any]] = {}
-        for profile in profiles:
-            params, query_source = profile_queries[profile.id]
-            key = query_hash("freehire", params)
-            profile_jobs, profile_warnings, source_states = self._collect_profile_jobs(
-                key,
-                freehire_cache,
+            profile_queries = {
+                profile.id: self._freehire_query(account_id, profile) for profile in profiles
+            }
+            (
                 fetched_results,
+                freehire_cache,
                 freehire_budget_skipped,
                 zero_result,
                 zero_ok,
                 zero_status,
-            )
-            unique_jobs: dict[str, Job] = {}
-            for job in profile_jobs:
-                unique_jobs.setdefault(job.id, job)
-            if not unique_jobs:
-                profile_rows[profile.id] = self._record_empty_profile(
+                warnings,
+            ) = self._fetch_sources(run_id, account_id, profiles, profile_queries, current)
+
+            profile_rows: dict[str, dict[str, Any]] = {}
+            for profile in profiles:
+                params, query_source = profile_queries[profile.id]
+                key = query_hash("freehire", params)
+                profile_jobs, profile_warnings, source_states = self._collect_profile_jobs(
+                    key,
+                    freehire_cache,
+                    fetched_results,
+                    freehire_budget_skipped,
+                    zero_result,
+                    zero_ok,
+                    zero_status,
+                )
+                unique_jobs: dict[str, Job] = {}
+                for job in profile_jobs:
+                    unique_jobs.setdefault(job.id, job)
+                if not unique_jobs:
+                    profile_rows[profile.id] = self._record_empty_profile(
+                        account_id,
+                        run_id,
+                        profile,
+                        query_source,
+                        source_states,
+                        profile_warnings,
+                    )
+                    continue
+                profile_rows[profile.id] = self._record_matched_profile(
                     account_id,
                     run_id,
                     profile,
                     query_source,
+                    unique_jobs,
                     source_states,
                     profile_warnings,
+                    current,
                 )
-                continue
-            profile_rows[profile.id] = self._record_matched_profile(
-                account_id,
-                run_id,
-                profile,
-                query_source,
-                unique_jobs,
-                source_states,
-                profile_warnings,
-                current,
-            )
 
-        statuses = [row["status"] for row in profile_rows.values()]
-        if statuses and all(status == "failed" for status in statuses):
-            overall = "failed"
-        elif any(status != "succeeded" for status in statuses):
-            overall = "partial"
-        else:
-            overall = "succeeded"
-        warning_list = list(dict.fromkeys(warnings))
-        with self.db.transaction(immediate=True) as conn:
-            conn.execute(
-                "UPDATE scan_runs SET status = ?, finished_at = ?, warnings_json = ?, "
-                "error_code = ? WHERE id = ?",
-                (
-                    overall,
-                    _iso(self.clock()),
-                    json.dumps(warning_list, ensure_ascii=False),
-                    None if overall == "succeeded" else "scan_incomplete",
-                    run_id,
-                ),
+            statuses = [row["status"] for row in profile_rows.values()]
+            if statuses and all(status == "failed" for status in statuses):
+                overall = "failed"
+            elif any(status != "succeeded" for status in statuses):
+                overall = "partial"
+            else:
+                overall = "succeeded"
+            warning_list = list(dict.fromkeys(warnings))
+            with self.db.transaction(immediate=True) as conn:
+                conn.execute(
+                    "UPDATE scan_runs SET status = ?, finished_at = ?, warnings_json = ?, "
+                    "error_code = ? WHERE id = ?",
+                    (
+                        overall,
+                        _iso(self.clock()),
+                        json.dumps(warning_list, ensure_ascii=False),
+                        None if overall == "succeeded" else "scan_incomplete",
+                        run_id,
+                    ),
+                )
+            return ScanRunResult(
+                run_id=run_id,
+                status=overall,
+                profile_stats=profile_rows,
+                warnings=warning_list,
+                error_code=None if overall == "succeeded" else "scan_incomplete",
             )
-        return ScanRunResult(
-            run_id=run_id,
-            status=overall,
-            profile_stats=profile_rows,
-            warnings=warning_list,
-            error_code=None if overall == "succeeded" else "scan_incomplete",
-        )
+        except Exception:
+            if run_id is not None:
+                with self.db.transaction(immediate=True) as conn:
+                    conn.execute(
+                        "UPDATE scan_runs SET status = 'failed', finished_at = ?, "
+                        "error_code = 'internal_error' WHERE id = ? AND status = 'running'",
+                        (_iso(self.clock()), run_id),
+                    )
+            raise
+        finally:
+            self._release_scan_lock(account_id, lock_owner)
 
     def get_run(self, account_id: str, run_id: str) -> ScanRunDetail:
         with self.db.connect() as conn:

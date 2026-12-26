@@ -936,5 +936,6 @@
   "profiles.delete.confirm_mismatch": "Type DELETE exactly to confirm profile deletion.",
   "auth.reauth_throttled": "Too many incorrect password attempts. Try again later.",
   "privacy.export.reauth_throttled": "Too many incorrect password attempts. Try again later.",
-  "privacy.delete.reauth_throttled": "Too many incorrect password attempts. Try again later."
+  "privacy.delete.reauth_throttled": "Too many incorrect password attempts. Try again later.",
+  "scan already running": "A scan is already running. Wait for it to finish."
 }

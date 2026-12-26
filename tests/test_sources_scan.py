@@ -460,3 +460,81 @@ def test_live_adapters_default_to_safe_transport_guard() -> None:
     ):
         with pytest.raises(SourceNetworkError):
             source._transport(url, headers={}, timeout=1)
+
+
+def test_scan_lock_prevents_concurrent_runs_and_recovers_stale_run(env, owner) -> None:
+    from datetime import timedelta
+
+    profile = _profile(env, owner)
+    freehire = _FixtureFreehire()
+    zero = _FixtureZeroghost()
+    scan = env.services.scan
+    scan.adapters = {"freehire": freehire, "zeroghostjobs": zero}
+    lock_name = f"scan:{owner.id}"
+    future = AS_OF + timedelta(hours=1)
+    with env.services.db.transaction(immediate=True) as conn:
+        conn.execute(
+            "INSERT INTO scheduler_locks(lock_name, owner_id, acquired_at, expires_at) "
+            "VALUES (?, 'other', ?, ?)",
+            (
+                lock_name,
+                AS_OF.isoformat().replace("+00:00", "Z"),
+                future.isoformat().replace("+00:00", "Z"),
+            ),
+        )
+    with pytest.raises(RateLimitError):
+        scan.start_scan(owner.id, profile_ids=[profile.id], trigger="manual", now=AS_OF)
+    # Expired lock can be taken over; a stale running run is marked failed first.
+    with env.services.db.transaction(immediate=True) as conn:
+        conn.execute(
+            "UPDATE scheduler_locks SET expires_at = ? WHERE lock_name = ?",
+            ((AS_OF - timedelta(minutes=1)).isoformat().replace("+00:00", "Z"), lock_name),
+        )
+        conn.execute(
+            "INSERT INTO scan_runs(id, account_id, trigger, requested_profile_ids_json, as_of, "
+            "status, started_at, finished_at, warnings_json, error_code, created_at) "
+            "VALUES ('stale-run', ?, 'manual', ?, ?, 'running', ?, NULL, '[]', NULL, ?)",
+            (
+                owner.id,
+                "[]",
+                AS_OF.isoformat().replace("+00:00", "Z"),
+                (AS_OF - timedelta(hours=3)).isoformat().replace("+00:00", "Z"),
+                (AS_OF - timedelta(hours=3)).isoformat().replace("+00:00", "Z"),
+            ),
+        )
+    result = scan.start_scan(owner.id, profile_ids=[profile.id], trigger="manual", now=AS_OF)
+    assert result.status == "succeeded"
+    with env.services.db.connect() as conn:
+        stale = conn.execute(
+            "SELECT status, error_code FROM scan_runs WHERE id = 'stale-run'"
+        ).fetchone()
+        assert stale["status"] == "failed"
+        assert stale["error_code"] == "stale_run_recovered"
+        lock = conn.execute(
+            "SELECT 1 FROM scheduler_locks WHERE lock_name = ?", (lock_name,)
+        ).fetchone()
+        assert lock is None
+
+
+def test_rate_limiter_is_thread_safe() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    from remote_jobs_agent.sources.rate_limit import RateLimiter
+
+    limiter = RateLimiter(clock=lambda: 100.0)
+    successes = 0
+    failures = 0
+
+    def worker() -> str:
+        try:
+            limiter.consume("freehire", 3)
+            return "ok"
+        except RateLimitError:
+            return "limited"
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        outcomes = list(pool.map(lambda _: worker(), range(8)))
+    successes = outcomes.count("ok")
+    failures = outcomes.count("limited")
+    assert successes == 3
+    assert failures == 5

@@ -448,3 +448,33 @@ def test_retention_keeps_scan_run_metadata_while_digest_is_retained(env, owner) 
         assert conn.execute(
             "SELECT 1 FROM profile_matches WHERE run_id = ?", (run_id,)
         ).fetchone() is None
+
+
+def test_retention_orphan_resume_cleanup_and_account_delete_removes_vault_rows(env, owner) -> None:
+    profile, _run = _setup_profile(env, owner)
+    resume_root = (
+        env.settings.data_dir / "accounts" / owner.id / "profiles" / profile.id / "resumes"
+    )
+    resume_root.mkdir(parents=True, exist_ok=True)
+    orphan = resume_root / "orphan-id.enc"
+    orphan.write_bytes(b"RJA1orphan")
+    report = env.services.retention.cleanup(now=AS_OF + timedelta(days=1))
+    assert report.counts["orphan_resume_files"] >= 1
+    assert not orphan.exists()
+    # Account deletion atomically removes vault key/secret rows, even without vault helper.
+    env.services.vault.set_secret(owner.id, "llm.opencode_go_api_key", "secret")
+    with env.services.db.connect() as conn:
+        assert conn.execute(
+            "SELECT 1 FROM account_keys WHERE account_id = ?", (owner.id,)
+        ).fetchone()
+        assert conn.execute(
+            "SELECT 1 FROM account_secrets WHERE account_id = ?", (owner.id,)
+        ).fetchone()
+    env.services.delete.delete_account(owner.id)
+    with env.services.db.connect() as conn:
+        assert conn.execute(
+            "SELECT 1 FROM account_keys WHERE account_id = ?", (owner.id,)
+        ).fetchone() is None
+        assert conn.execute(
+            "SELECT 1 FROM account_secrets WHERE account_id = ?", (owner.id,)
+        ).fetchone() is None

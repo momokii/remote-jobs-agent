@@ -885,3 +885,47 @@ def test_untrusted_proxy_forwarded_proto_is_ignored(app_env) -> None:
         assert response.status_code == 200
         assert "secure" not in response.headers.get("set-cookie", "").lower()
         assert "strict-transport-security" not in response.headers
+
+
+def test_member_cross_account_route_matrix_returns_404(logged_in) -> None:
+    env = logged_in
+    owner = env.owner
+    owner_profile = env.services.profiles.create_profile(owner.id, name="Owner Secret")
+    invite = env.services.accounts.create_invite(
+        actor=owner, email="matrix@example.invalid", role="member"
+    )
+    env.services.accounts.accept_invite(
+        token=invite.token,
+        display_name="Matrix Member",
+        password="memberpassword123",
+        consent_accepted=True,
+    )
+    with TestClient(env.app, client=("127.0.0.1", 50001)) as member_client:
+        page = member_client.get("/login")
+        token = csrf_from(page.text)
+        login = member_client.post(
+            "/login",
+            data={
+                "email": "matrix@example.invalid",
+                "password": "memberpassword123",
+                "csrf_token": token,
+            },
+            follow_redirects=False,
+        )
+        assert login.status_code == 303
+        home = member_client.get("/")
+        csrf = csrf_from(home.text)
+        profile_id = owner_profile.id
+        for path in (
+            f"/profiles/{profile_id}",
+            f"/profiles/{profile_id}/inbox",
+            f"/profiles/{profile_id}/tracker",
+            f"/profiles/{profile_id}/digests",
+            f"/profiles/{profile_id}/criteria/export",
+        ):
+            assert member_client.get(path).status_code == 404, path
+        for path, data in (
+            (f"/profiles/{profile_id}/rename", {"csrf_token": csrf, "name": "Stolen"}),
+            (f"/profiles/{profile_id}/scan", {"csrf_token": csrf}),
+        ):
+            assert member_client.post(path, data=data).status_code == 404, path

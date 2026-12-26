@@ -115,7 +115,13 @@ def test_full_web_flow_from_profile_to_draft_and_privacy(logged_in) -> None:
     resume_response = client.post(
         f"/profiles/{profile_id}/resume",
         data={"csrf_token": token},
-        files={"resume": ("resume.pdf", b"%PDF-1.4\nExample resume", "application/pdf")},
+        files={
+            "resume": (
+                "resume.pdf",
+                b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\nExample resume",
+                "application/pdf",
+            )
+        },
         follow_redirects=False,
     )
     assert resume_response.status_code == 303

@@ -16,14 +16,105 @@ class DatabaseError(RuntimeError):
 
 
 def _split_sql(script: str) -> list[str]:
-    statements: list[str] = []
-    for chunk in script.split(";"):
-        cleaned_lines = [line for line in chunk.splitlines() if not line.strip().startswith("--")]
-        statement = "\n".join(cleaned_lines).strip()
-        if statement:
-            statements.append(statement)
-    return statements
+    """Split SQLite migration SQL on statement semicolons safely.
 
+    Handles quoted strings/identifiers, line/block comments, and trigger
+    BEGIN...END blocks (including nested CASE...END) without splitting.
+    """
+    statements: list[str] = []
+    buf: list[str] = []
+    i = 0
+    length = len(script)
+    quote: str | None = None
+    line_comment = False
+    block_comment = False
+    trigger_mode = False
+    block_depth = 0
+    while i < length:
+        char = script[i]
+        nxt = script[i + 1] if i + 1 < length else ""
+        if line_comment:
+            if char == "\n":
+                line_comment = False
+                buf.append("\n")
+            i += 1
+            continue
+        if block_comment:
+            if char == "*" and nxt == "/":
+                block_comment = False
+                buf.append(" ")
+                i += 2
+            else:
+                i += 1
+            continue
+        if quote is not None:
+            buf.append(char)
+            if quote == "]":
+                if char == "]":
+                    quote = None
+            elif char == quote:
+                if nxt == quote:
+                    buf.append(nxt)
+                    i += 2
+                    continue
+                quote = None
+            i += 1
+            continue
+        if char == "-" and nxt == "-":
+            line_comment = True
+            i += 2
+            continue
+        if char == "/" and nxt == "*":
+            block_comment = True
+            i += 2
+            continue
+        if char in {"'", '"', "`"}:
+            quote = char
+            buf.append(char)
+            i += 1
+            continue
+        if char == "[":
+            quote = "]"
+            buf.append(char)
+            i += 1
+            continue
+        if char == ";" and block_depth == 0:
+            statement = "".join(buf).strip()
+            if statement:
+                statements.append(statement)
+            buf = []
+            trigger_mode = False
+            i += 1
+            continue
+        if char.isalpha() or char == "_":
+            j = i + 1
+            while j < length and (script[j].isalnum() or script[j] == "_"):
+                j += 1
+            word = script[i:j]
+            buf.append(word)
+            if not trigger_mode:
+                prefix = "".join(buf).strip().upper()
+                triggers = (
+                    "CREATE TRIGGER",
+                    "CREATE TEMP TRIGGER",
+                    "CREATE TEMPORARY TRIGGER",
+                )
+                if prefix.startswith(triggers):
+                    trigger_mode = True
+            else:
+                upper = word.upper()
+                if upper in {"BEGIN", "CASE"}:
+                    block_depth += 1
+                elif upper == "END" and block_depth > 0:
+                    block_depth -= 1
+            i = j
+            continue
+        buf.append(char)
+        i += 1
+    statement = "".join(buf).strip()
+    if statement:
+        statements.append(statement)
+    return statements
 
 class Database:
     def __init__(self, path: str | Path, *, migrations_dir: Path | None = None) -> None:
@@ -80,7 +171,15 @@ class Database:
                 row["version"]
                 for row in conn.execute("SELECT version FROM schema_migrations").fetchall()
             }
-            for path in sorted(self.migrations_dir.glob("*.sql")):
+            migration_paths = sorted(self.migrations_dir.glob("*.sql"))
+            known = {path.stem for path in migration_paths}
+            unknown = existing - known
+            if unknown:
+                raise DatabaseError(
+                    "database schema is newer than this application: "
+                    + ", ".join(sorted(unknown))
+                )
+            for path in migration_paths:
                 version = path.stem
                 if version in existing:
                     continue

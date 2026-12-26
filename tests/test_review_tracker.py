@@ -127,7 +127,7 @@ def test_draft_missing_inputs_respects_uploaded_resume(env, owner) -> None:
         profile.id,
         filename="resume.pdf",
         content_type="application/pdf",
-        data=b"%PDF-1.4\nExample resume",
+        data=b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\nExample resume",
     )
     after = drafts.generate(owner.id, profile.id, job_id)
     assert "CV/resume path" not in after.missing_inputs

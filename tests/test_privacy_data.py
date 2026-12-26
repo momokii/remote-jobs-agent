@@ -40,7 +40,7 @@ def _setup_profile(env, owner):
         profile.id,
         filename="resume.pdf",
         content_type="application/pdf",
-        data=b"%PDF-1.4\nsecret resume bytes",
+        data=b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\nsecret resume bytes",
     )
     env.services.profiles.set_llm_settings(
         owner.id, profile.id, {"enabled": True, "allow_profile_data": True}
@@ -107,7 +107,10 @@ def test_export_zip_contains_user_data_and_excludes_secrets(env, owner, member) 
         assert profile_payload["profile_data"]["full_name"] == "Example Candidate"
         assert profile_payload["resumes"][0]["content_type"] == "application/pdf"
         assert "storage_path" not in profile_payload["resumes"][0]
-        assert zf.read(f"profiles/{profile.slug}/resume.pdf") == b"%PDF-1.4\nsecret resume bytes"
+        expected_pdf = (
+            b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\nsecret resume bytes"
+        )
+        assert zf.read(f"profiles/{profile.slug}/resume.pdf") == expected_pdf
         all_text = "".join(
             zf.read(name).decode("utf-8", errors="ignore")
             for name in names

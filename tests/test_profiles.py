@@ -106,7 +106,7 @@ def test_criteria_import_export_v1_and_v2(env, owner) -> None:
 def test_resume_upload_replace_delete_encrypted(env, owner) -> None:
     profiles = env.services.profiles
     profile = profiles.create_profile(owner.id, name="Backend")
-    pdf = b"%PDF-1.4\n" + b"x" * 200
+    pdf = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n" + b"x" * 200
     info = profiles.upload_resume(
         owner.id, profile.id, filename="resume.pdf", content_type="application/pdf", data=pdf
     )
@@ -125,7 +125,7 @@ def test_resume_upload_replace_delete_encrypted(env, owner) -> None:
         profiles.get_resume_bytes("wrong-account", profile.id)
 
     # Replace removes old file.
-    pdf2 = b"%PDF-1.7\n" + b"y" * 50
+    pdf2 = b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n" + b"y" * 50
     info2 = profiles.upload_resume(
         owner.id, profile.id, filename="resume2.pdf", content_type="application/pdf", data=pdf2
     )
@@ -168,7 +168,7 @@ def test_delete_profile_removes_resume_files(env, owner) -> None:
         profile.id,
         filename="resume.pdf",
         content_type="application/pdf",
-        data=b"%PDF-1.4\ncontent",
+        data=b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n",
     )
     with env.services.db.connect() as conn:
         row = conn.execute("SELECT storage_path FROM profile_resumes").fetchone()

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import logging
 import re
 import shutil
 import uuid
+import zipfile
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -33,6 +35,8 @@ ALLOWED_RESUME_TYPES = {
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
     "text/plain": ".txt",
 }
+MAX_DOCX_MEMBERS = 2000
+MAX_DOCX_UNCOMPRESSED_BYTES = 25 * 1024 * 1024
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -554,14 +558,40 @@ class ProfileService:
             raise ValidationError("resume type is not allowed")
         if not data or len(data) > MAX_RESUME_BYTES:
             raise ValidationError("resume must be between 1 byte and 5 MB")
-        if content_type == "application/pdf" and not data.startswith(b"%PDF-"):
+        if content_type == "application/pdf" and (
+            not data.startswith(b"%PDF-") or b"%%EOF" not in data[-2048:]
+        ):
             raise ValidationError("resume is not a valid PDF")
         if (
             content_type
             == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            and not data.startswith(b"PK\x03\x04")
         ):
-            raise ValidationError("resume is not a valid DOCX")
+            if not data.startswith(b"PK\x03\x04"):
+                raise ValidationError("resume is not a valid DOCX")
+            try:
+                with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                    infos = archive.infolist()
+                    if not infos or len(infos) > MAX_DOCX_MEMBERS:
+                        raise ValidationError("resume is not a valid DOCX")
+                    names: set[str] = set()
+                    total_uncompressed = 0
+                    for info in infos:
+                        if info.flag_bits & 0x1:
+                            raise ValidationError("resume is not a valid DOCX")
+                        normalized = info.filename.replace("\\", "/")
+                        if normalized.startswith("/") or ".." in normalized.split("/"):
+                            raise ValidationError("resume is not a valid DOCX")
+                        total_uncompressed += max(0, int(info.file_size))
+                        if total_uncompressed > MAX_DOCX_UNCOMPRESSED_BYTES:
+                            raise ValidationError("resume is not a valid DOCX")
+                        names.add(normalized)
+                    required = {"[Content_Types].xml", "word/document.xml", "_rels/.rels"}
+                    if not required.issubset(names):
+                        raise ValidationError("resume is not a valid DOCX")
+            except ValidationError:
+                raise
+            except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError) as exc:
+                raise ValidationError("resume is not a valid DOCX") from exc
         if content_type == "text/plain":
             try:
                 data.decode("utf-8")

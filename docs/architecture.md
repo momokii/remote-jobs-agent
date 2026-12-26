@@ -4,7 +4,7 @@
 UI clarity (V1.1), UI polish (V1.2), follow-up hardening (V1.3), readiness
 hardening/auth UX (V1.4), and readiness completion (V1.5) deltas. There is
 **no application submission path**. Current baseline verification: `ruff` clean,
-259 passed + 2 skipped offline tests; browser/axe audits 0 violations; secret scan/
+260 passed + 2 skipped offline tests; browser/axe audits 0 violations; secret scan/
 pip-audit clean; backup/restore drill PASS. Dates and
 numeric snapshots live in [`docs/audits/`](audits/).
 

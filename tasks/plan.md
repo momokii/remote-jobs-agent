@@ -8,7 +8,7 @@ follow-up hardening delta (`spec/SPEC-followup-hardening.md`) are implemented.
 approval + real criteria/profile/consent + separate design/legal review.
 **Scope:** read-only/dry-run V0 + local-first multi-account web app; no submissions.
 **Verified (latest):** `uv sync --locked`, `uv run ruff check .`, `uv run pytest`
-(259 passed, 2 skipped offline; live smoke opt-in skipped by default),
+(260 passed, 2 skipped offline; live smoke opt-in skipped by default),
 `uv run remote-jobs-agent --help`, local TLS smoke script PASS, headless
 Chromium/axe audits 0 violations, service `/healthz` OK. Documentation map:
 `docs/README.md`; current guides: `README.md`, `docs/CONTEXT.md`,
@@ -315,7 +315,7 @@ Spec: `spec/SPEC-readiness-hardening-v1.5.md`; audit:
       secret scan added to dev/CI; Dependabot config; Node24 setup-node pin; browser
       fixture server + Playwright/axe harness (`tools/browser-audit/`, lockfile,
       committed CI job); README docs env `RJA_TRUSTED_PROXIES`; docs/specs aligned.
-- [x] Fresh verification: ruff clean; 259 passed + 2 skipped; live source smoke;
+- [x] Fresh verification: ruff clean; 260 passed + 2 skipped; live source smoke;
       TLS smoke PASS; secret scan PASS; pip-audit clean; npm ci/audit clean;
       browser/axe 0 violations; backup drill tests pass; service healthz OK.
 
@@ -323,3 +323,28 @@ Remaining manual/external: real external SMTP/webhook/TLS, live OpenCode review,
 human usability/screen reader/native Indonesian/browser-device matrix, host
 backup/key-loss drill with real data, host-specific systemd sandboxing where
 supported, and owner license/history decision. Deferred product scope unchanged.
+
+
+## Repository history sanitization & host hardening (2026-12-26 DONE)
+
+Audit: `docs/audits/history-and-host-hardening-2026-12-26.md`.
+
+- [x] Found old `docs/operations.md` blobs in history (host checkout path/username and
+      Tailscale address) despite current-tree sanitization; rewrote all 84 main commits
+      with literal placeholders via `git-filter-repo`; current tree hash preserved.
+- [x] Removed local stale refs/T3 checkpoints, expired reflogs, ran aggressive GC;
+      scanned all rewritten commits and 1,712 objects -> 0 sensitive matches; fsck clean.
+- [x] Closed Dependabot PRs, deleted remote branches, force-pushed clean main; added
+      `scripts/secret_scan.py --history` + CI fetch-depth 0 guard; test added.
+- [x] Hardened host systemd user unit with supported user-manager directives
+      (`ProtectSystem=strict`, `ProtectHome=read-only`, ReadWritePaths, Restrict*/
+      LockPersonality); omitted `PrivateDevices`/ProtectKernel* rejected with
+      `218/CAPABILITIES`; service active and `/healthz` OK.
+- [x] Fresh verification: ruff clean; 260 passed + 2 skipped; docs consistency; history
+      scan PASS; working-tree scan PASS.
+- [ ] Final GitHub remote cache/PR purge requires repository recreation with
+      `delete_repo` authorization (tracked in the audit note; working tree/main
+      history already sanitized).
+
+Residual: license/visibility choice remains owner decision; real external/manual UAT
+items unchanged.

@@ -6,7 +6,7 @@ all nine module specs, plus implemented delta specs `spec/SPEC-ui-flow-clarity.m
 (V1.3), `spec/SPEC-readiness-hardening-v1.4.md` (V1.4), and `spec/SPEC-readiness-hardening-v1.5.md` (V1.5). There is **no submission/V2 path**.
 **Basis:** user decisions 2026-12-19 (`docs/plans/web-app-design-engineering-plan-2026-12-19.md`),
 V0 dry-run core (`spec/SPEC-v0.md`), source research (`docs/research/remote-jobs-web-app-e2e-2026-12-19.md`),
-and current verification (259 passed + 2 skipped offline tests; browser/axe audits 0 violations).
+and current verification (260 passed + 2 skipped offline tests; browser/axe audits 0 violations).
 
 **Scope:** local-first web app, multi-account (`Account → many Profiles`), bilingual
 EN/ID, manual/scheduled scans from approved free sources, optional OpenCode Go agent

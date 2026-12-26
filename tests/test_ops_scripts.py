@@ -75,3 +75,24 @@ def test_secret_scan_detects_high_confidence_patterns_without_echoing(
     output = capsys.readouterr()
     assert token not in output.out and "PRIVATE KEY" not in output.out
     assert script.main([str(clean)]) == 0
+
+
+def test_secret_scan_history_detects_removed_leak(tmp_path: Path) -> None:
+    import subprocess
+
+    script = _load_script("secret_scan.py")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.email", "test@example.invalid"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+    leaked = "path=/home/" + "leakuser/app ip=100." + "100.10.20\n"
+    (repo / "docs.md").write_text(leaked, encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "add leaked file"], cwd=repo, check=True)
+    (repo / "docs.md").write_text("clean file\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "clean file"], cwd=repo, check=True)
+    findings = script.scan_history(repo)
+    assert findings
+    assert all(name == "history-sensitive-pattern" for _sha, _line, name in findings)

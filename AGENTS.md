@@ -61,6 +61,7 @@ uv run ruff check .
 uv run pytest
 uv run python scripts/live_transport_smoke.py   # optional local TLS smoke, no external network
 uv run python scripts/secret_scan.py            # high-confidence secret/host leak scan
+uv run python scripts/secret_scan.py --history  # scan all git history
 uv run pip-audit --progress-spinner off         # dependency vulnerability audit
 uv run python scripts/backup_restore_drill.py --data-dir <data-dir>  # file-key drill
 ```
@@ -77,11 +78,13 @@ uv run python scripts/backup_restore_drill.py --data-dir <data-dir>  # file-key 
   throttles, scan leases/stale recovery, LLM per-run budgets, compact auth error UX,
   DNS-pinned sources/SMTP/webhooks, trusted-proxy/CSRF/session hardening, migration
   parser/upgrade guard, PDF/DOCX validation, orphan vault/dir sweep, backup/restore
-  drill, pip-audit/secret scan/Dependabot, reproducible browser/axe CI.
+  drill, pip-audit/secret scan/Dependabot, reproducible browser/axe CI; git history
+  sanitized to remove pre-sanitization host path/IP; host systemd unit hardened
+  with supported user-manager directives.
 - Specs implemented: `SPEC-v0.md`, the nine module specs, and deltas `SPEC-ui-flow-clarity.md`,
   `SPEC-ui-polish.md`, `SPEC-followup-hardening.md`, `SPEC-readiness-hardening-v1.4.md`,
   `SPEC-readiness-hardening-v1.5.md`.
-- Baseline checks: `ruff` clean; `pytest` offline 259 passed + 2 skipped (live smoke opt-in);
+- Baseline checks: `ruff` clean; `pytest` offline 260 passed + 2 skipped (live smoke opt-in);
   local TLS transport smoke PASS; browser/axe audits 0 violations (`docs/audits/`);
   secret scan/pip-audit clean; backup/restore drill PASS.
 - Real application submission (V2/T8) remains blocked until explicit user approval +

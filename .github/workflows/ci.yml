@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
@@ -22,6 +24,7 @@ jobs:
       - run: uv run pytest
       - run: uv run python scripts/live_transport_smoke.py
       - run: uv run python scripts/secret_scan.py
+      - run: uv run python scripts/secret_scan.py --history
       - run: uv run pip-audit --progress-spinner off
 
   browser-audit:

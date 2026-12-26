@@ -25,6 +25,18 @@ PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
 )
 SKIP_SUFFIXES = {".png", ".ico", ".jpg", ".jpeg", ".webp", ".gif", ".pdf", ".woff2"}
+HISTORY_PATTERNS: tuple[tuple[str, str], ...] = (
+    ("private-key-block", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    ("github-token", r"gh[pousr]_[A-Za-z0-9]{20,}"),
+    ("aws-access-key", r"AKIA[0-9A-Z]{16}"),
+    ("openai-like-key", r"sk-[A-Za-z0-9]{20,}"),
+    ("home-path", r"/home/[A-Za-z0-9_-]+/"),
+    (
+        "cgnat-ip",
+        r"100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]{1,3}\.[0-9]{1,3}",
+    ),
+)
+HISTORY_REGEX = "|".join(f"({pattern})" for _name, pattern in HISTORY_PATTERNS)
 
 
 def scan_text(path: str, text: str) -> list[tuple[str, int, str]]:
@@ -67,11 +79,46 @@ def scan_files(paths: list[Path], root: Path) -> list[tuple[str, int, str]]:
     return findings
 
 
+def scan_history(root: Path) -> list[tuple[str, int, str]]:
+    """Scan all git history for high-confidence sensitive patterns."""
+    if not (root / ".git").exists():
+        return []
+    findings: list[tuple[str, int, str]] = []
+    seen: set[str] = set()
+    for args in (
+        ["git", "log", "--all", "--format=%H", "-G", HISTORY_REGEX, "--", "."],
+        ["git", "log", "--all", "--format=%H", "--grep", HISTORY_REGEX, "--regexp-ignore-case"],
+    ):
+        result = subprocess.run(args, cwd=root, capture_output=True, text=True, check=False)
+        if result.returncode != 0:
+            continue
+        for sha in result.stdout.splitlines():
+            sha = sha.strip()
+            if sha and sha not in seen:
+                seen.add(sha)
+                findings.append((sha, 0, "history-sensitive-pattern"))
+    return findings
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--history",
+        action="store_true",
+        help="Scan all git history commits instead of the working tree.",
+    )
     parser.add_argument("paths", nargs="*", help="Explicit files (default: tracked files).")
     args = parser.parse_args(argv)
     root = Path.cwd()
+    if args.history:
+        findings = scan_history(root)
+        for commit, _line, name in findings:
+            print(f"history:{commit}: {name}")
+        if findings:
+            print(f"secret_scan --history: FAIL ({len(findings)} commit(s))", file=sys.stderr)
+            return 1
+        print("secret_scan --history: PASS")
+        return 0
     paths = [Path(item) for item in args.paths] if args.paths else tracked_files(root)
     findings = scan_files(paths, root)
     for path, line, name in findings:

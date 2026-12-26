@@ -70,6 +70,14 @@ Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
 PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=<data-dir>
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
 UMask=0077
 MemoryMax=512M
 
@@ -81,12 +89,13 @@ Replace `<repo>` and `<config-dir>` with host paths (keep them out of git); veri
 with `systemd-analyze verify` and a restart including the case where
 the optional AI env file is absent (`EnvironmentFile=-...` must be used for optional
 files; without `-` a missing file prevents startup). Keep unit mode `600`/`644`.
-Stricter directives (`ProtectSystem=strict`, `ProtectHome=read-only`,
-`PrivateDevices=yes`, `RestrictNamespaces=yes`, etc.) depend on host/systemd user
-namespace support; add and test them incrementally with
-`systemd-analyze verify` and a service restart. If a user service reports
-`status=218/CAPABILITIES` after adding sandboxing, remove the unsupported
-directives rather than leaving the service down.
+The unit above uses the directives supported by an unprivileged systemd user
+manager on the deployment host. `PrivateDevices=yes`, `ProtectKernelTunables=yes`,
+`ProtectKernelModules=yes`, and `ProtectControlGroups=yes` caused
+`status=218/CAPABILITIES` on this host's user manager and were intentionally omitted;
+add host-specific directives incrementally with `systemd-analyze --user verify` and a
+service restart, and remove unsupported ones rather than leaving the service down.
+`ReadWritePaths` must point at the real data dir; config/env files stay read-only.
 
 ## 2. Environment files (never commit)
 
@@ -269,6 +278,7 @@ uv sync --locked
 uv run ruff check .
 uv run pytest                 # offline; live smoke skipped by default
 uv run python scripts/secret_scan.py
+uv run python scripts/secret_scan.py --history
 uv run pip-audit --progress-spinner off
 systemctl --user restart remote-jobs-agent.service
 curl -fsS <base-url>/healthz

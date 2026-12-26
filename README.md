@@ -503,10 +503,10 @@ uv run pytest
 - **Default suite is offline:** fixtures/fake LLM/email/webhook transports; live
   read-only smoke tests are skipped unless `REMOTE_JOBS_AGENT_LIVE_SMOKE=1`
   (see [`docs/live-smoke.md`](docs/live-smoke.md)). Current baseline at the V1.5
-  completion commit: **259 passed, 2 skipped** (234 passed + 2 skipped before V1.5).
+  completion commit: **260 passed, 2 skipped** (234 passed + 2 skipped before V1.5).
 - **CI:** `.github/workflows/ci.yml` runs `uv sync --locked`, `ruff`, offline `pytest`,
-  offline `scripts/live_transport_smoke.py`, `scripts/secret_scan.py`, and
-  `pip-audit` on Python 3.12; a separate browser-audit job installs the pinned
+  offline `scripts/live_transport_smoke.py`, `scripts/secret_scan.py`,
+  `scripts/secret_scan.py --history` (full history fetch), and `pip-audit` on Python 3.12; a separate browser-audit job installs the pinned
   Playwright/axe packages and runs the committed fixture server + audit. Pushes to
   `main` and pull requests trigger it; Dependabot watches uv/Actions/npm deps.
 - **Live local transport smoke (offline, opt-in):**
@@ -549,7 +549,10 @@ The full runbook is [`docs/operations.md`](docs/operations.md). Key points:
   reverse proxy for remote access. For a systemd user service, keep env files under
   `~/.config/remote-jobs-agent/` with mode `600`, data under a mode-`700` directory,
   and a dedicated unit that sets `RJA_DATA_DIR`, `RJA_HOST`, `RJA_PORT`,
-  `RJA_TRUSTED_HOSTS`, `RJA_TRUSTED_PROXIES`, and `RJA_COOKIE_SECURE`.
+  `RJA_TRUSTED_HOSTS`, `RJA_TRUSTED_PROXIES`, and `RJA_COOKIE_SECURE`. The host
+  unit is also hardened with `ProtectSystem=strict`, `ProtectHome=read-only`,
+  `ReadWritePaths=<data-dir>`, `RestrictAddressFamilies`, `RestrictNamespaces`, and
+  related user-manager directives (see runbook).
 - Health check: `GET /healthz` → `{"status":"ok","version":"0.1.0","db":"ok"}`; it
   verifies both SQLite and the vault key check (503 on failure). Public assets:
   `/favicon.ico`, `/favicon.svg`, `/favicon-32.png`, `/apple-touch-icon.png`,
@@ -628,10 +631,13 @@ tests/                      # offline unit/integration/web tests + fixtures
 - Paid freehire plans/original employer links; direct public ATS integrations beyond
   the two approved sources; hosted multi-tenant deployment; email invite/password
   reset via SMTP; async scan progress/streaming; SMS/push notifications; multi-worker
-  scheduler. License choice/history rewrite is an owner decision.
+  scheduler. License choice and repository visibility are owner decisions (Git
+  history was sanitized on 2026-12-26; old commit SHAs in dated notes are pre-rewrite).
 - Manual/external validation listed under [Testing and verification](#testing-and-verification)
   (human usability, screen reader/keyboard, native Indonesian review, Firefox/Safari/
   device matrix, live external delivery/OpenCode, real host backup/key-loss drill).
+  Repository history was sanitized on 2026-12-26; license/visibility selection remains
+  an owner decision.
 
 ---
 
@@ -674,5 +680,7 @@ which distinguishes current guides from dated historical research/plans/audits:
 
 No open-source license has been added yet. Until a license is chosen, the repository
 is shared for the owner's use; contact the repository owner before redistributing or
-reusing the code. Third-party source APIs (freehire, zeroghostjobs) remain subject to
-their own terms and rate limits.
+reusing the code. Git history was rewritten on 2026-12-26 to remove a pre-sanitization
+host path/Tailscale address; old commit hashes referenced in historical notes are
+pre-rewrite. Third-party source APIs (freehire, zeroghostjobs) remain subject to their
+own terms and rate limits.

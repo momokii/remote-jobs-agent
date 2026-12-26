@@ -734,6 +734,7 @@ def test_login_error_alert_has_title_and_body(app_env) -> None:
     assert "Could not sign in" in response.text
     assert "Email or password is incorrect." in response.text
     assert '<div class="danger-box" role="alert">' in response.text
+    assert 'id="login-error" tabindex="-1" data-focus-error' in response.text
 
 
 def test_auth_panels_use_centered_compact_error_layout(app_env) -> None:

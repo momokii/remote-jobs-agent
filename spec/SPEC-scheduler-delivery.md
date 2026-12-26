@@ -128,7 +128,7 @@ class SchedulerService:
   - **DST-safe:** hitung local candidate dengan `ZoneInfo`; konversi ke UTC; jika local time tidak ada (spring-forward), majukan ke menit valid berikutnya; jika ambigu (fall-back), pilih `fold=0` (occurrence pertama); test dengan `America/New_York`/`Europe/Berlin` dan fixed `now` UTC.
   - Return UTC aware datetime; simpan ISO UTC.
 - `run_due_scans`:
-  1. Acquire lock global `scheduler:global` di `scheduler_locks` secara atomik (`BEGIN IMMEDIATE`; insert atau update jika expired `expires_at < now`); owner random; TTL 5 menit (diperpanjang/dilepas finally); jika gagal → return `skipped_locked`.
+  1. Acquire lock global `scheduler:global` di `scheduler_locks` secara atomik (`BEGIN IMMEDIATE`; insert atau update jika expired `expires_at < now`); owner random; TTL 60 menit (diperpanjang sebelum tiap scan due, dilepas finally; single-worker); jika gagal → return `skipped_locked`.
   2. Pastikan `schedule_state` ada untuk profile non-archived (compute next_run jika NULL dan schedule enabled); query profile dengan `next_run_at <= now` (across akun; sorted `next_run_at`, `profile_id`; limit).
   3. Untuk tiap profile (sequential agar hemat rate limit):
      - Re-check profile schedule enabled; panggil `ScanService.start_scan(account_id, profile_ids=[profile_id], trigger="schedule", now=now)`.
@@ -175,7 +175,7 @@ class DeliveryService:
 ### 6.3 Integration dengan ScanService/Profiles
 
 - `ScanService.start_scan` atau pemanggil (route manual / scheduler) wajib memanggil `DeliveryService.on_scan_finished(...)` sesuai trigger. Spec: **scheduler-delivery** memanggil on_scan_finished setelah `start_scan` di `run_due_scans`; route manual scan di `sources-scan` memanggil on_scan_finished dengan `trigger="manual"` (dependency route bisa lewat service wiring app factory; hindari circular import: `DeliveryService` interface dipanggil di app layer/route; `sources-scan` tidak import scheduler-delivery). Kontrak: setelah scan sukses/partial, buat digest in-app (idempotent); enqueue eksternal hanya untuk schedule.
-- `schedule_state.next_run_at` UI ditampilkan di Profile Dossier/Scan Strip via `profiles` schedule + `SchedulerService` helper read-only; scheduler menghormati profile archived/disabled (skip + next_run NULL).
+- `schedule_state.next_run_at` UI ditampilkan di Profile Dossier/Scan Strip via `profiles` schedule + `SchedulerService` helper read-only; scheduler menghormati profile archived dan akun disabled (skip, clear `schedule_state.next_run_at`); test disabled-account skip.
 
 ---
 

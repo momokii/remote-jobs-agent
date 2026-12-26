@@ -291,10 +291,25 @@ def test_retention_cleanup_fake_clock(env, owner) -> None:
     assert report.counts["llm_cache"] >= 1
     assert report.counts["source_query_cache"] >= 1
     assert report.counts["jobs"] >= 1
+    assert report.counts["scan_runs"] >= 1
+    assert report.counts["profile_matches"] >= 1
+    assert report.counts["scan_fetches"] >= 1
     with env.services.db.connect() as conn:
         assert conn.execute("SELECT 1 FROM sessions WHERE id='s-old'").fetchone() is None
         assert conn.execute("SELECT 1 FROM jobs WHERE job_id='job-old-free'").fetchone() is None
         assert conn.execute("SELECT 1 FROM jobs WHERE job_id='job-old-ref'").fetchone() is not None
+        assert conn.execute(
+            "SELECT 1 FROM scan_runs WHERE account_id = ?", (owner.id,)
+        ).fetchone() is None
+        assert conn.execute(
+            "SELECT 1 FROM scan_run_profiles WHERE account_id = ?", (owner.id,)
+        ).fetchone() is None
+        assert conn.execute(
+            "SELECT 1 FROM scan_fetches WHERE account_id = ?", (owner.id,)
+        ).fetchone() is None
+        assert conn.execute(
+            "SELECT 1 FROM profile_matches WHERE account_id = ?", (owner.id,)
+        ).fetchone() is None
         assert conn.execute("SELECT 1 FROM profiles WHERE id = ?", (profile.id,)).fetchone()
         assert conn.execute("SELECT COUNT(*) AS c FROM draft_packets").fetchone()["c"] >= 1
         assert conn.execute("SELECT COUNT(*) AS c FROM tracker_events").fetchone()["c"] >= 1

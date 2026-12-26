@@ -280,11 +280,14 @@ remote-jobs-agent search --criteria criteria.json --source zeroghostjobs --out o
 remote-jobs-agent preview-draft --job-id <id> --out out/ [--profile profiles/candidate_profile.json]
 remote-jobs-agent web [--host 127.0.0.1] [--port 8765] [--data-dir data/] [--no-scheduler] [--demo]
 remote-jobs-agent maintenance --once [--data-dir data/]
+remote-jobs-agent rotate-master-key --data-dir data/ --new-key-file /path/to/new.key
 ```
 
 - `search --fixture PATH` parses a local fixture with **no network**; `--offline`
   refuses network and requires `--fixture`. `--as-of ISO-8601` fixes the clock for
-  deterministic age/ranking checks.
+  deterministic age/ranking checks. Live `search`, `web` scans, and opt-in live smoke
+  all default to the allowlisted/SSRF/size-checked source transport (HTTPS-only,
+  public IPs only, no redirects, capped response/error body).
 - `validate-criteria` exits non-zero on schema errors and prints warnings for weak
   criteria.
 - V0 outputs (all gitignored): `out/shortlist.json`, `out/shortlist.md`,
@@ -490,10 +493,11 @@ uv run pytest
 - **Default suite is offline:** fixtures/fake LLM/email/webhook transports; live
   read-only smoke tests are skipped unless `REMOTE_JOBS_AGENT_LIVE_SMOKE=1`
   (see [`docs/live-smoke.md`](docs/live-smoke.md)). Recent baseline at the
-  `2026-12-24` docs/verification commit: **210 passed, 2 skipped**.
+  `2026-12-24` docs/verification commit: **214 passed, 2 skipped**.
 - **CI:** `.github/workflows/ci.yml` runs `uv sync --locked`,
-  `uv run ruff check .`, and `uv run pytest` on Python 3.12 for pushes to `main` and
-  pull requests.
+  `uv run ruff check .`, `uv run pytest`, and the offline
+  `scripts/live_transport_smoke.py` on Python 3.12 for pushes to `main` and pull
+  requests.
 - **Live local transport smoke (offline, opt-in):**
 
   ```bash
@@ -530,9 +534,10 @@ The full runbook is [`docs/operations.md`](docs/operations.md). Key points:
   `~/.config/remote-jobs-agent/` with mode `600`, data under a mode-`700` directory,
   and a dedicated unit that sets `RJA_DATA_DIR`, `RJA_HOST`, `RJA_PORT`,
   `RJA_TRUSTED_HOSTS`, and `RJA_COOKIE_SECURE`.
-- Health check: `GET /healthz` → `{"status":"ok","version":"0.1.0","db":"ok"}` (503 if
-  DB check fails). Public assets: `/favicon.ico`, `/favicon.svg`, `/favicon-32.png`,
-  `/apple-touch-icon.png`, `/manifest.webmanifest`.
+- Health check: `GET /healthz` → `{"status":"ok","version":"0.1.0","db":"ok"}`; it
+  verifies both SQLite and the vault key check (503 on failure). Public assets:
+  `/favicon.ico`, `/favicon.svg`, `/favicon-32.png`, `/apple-touch-icon.png`,
+  `/manifest.webmanifest`.
 - Backups must include the whole `data/` directory (SQLite database + `.master.key`
   + encrypted resume files) and service env files; stop the service or use SQLite
   `.backup` for consistency. The UI export ZIP is **not** a backup (it intentionally
@@ -566,7 +571,7 @@ examples/                   # synthetic criteria/profile examples
 spec/                       # V0 + module specs, capability map, delta specs (implemented)
 docs/                       # current guides, ops runbook, docs index, dated audits/research/plans
 tests/                      # offline unit/integration/web tests + fixtures
-.github/workflows/ci.yml    # CI: uv sync --locked, ruff, pytest
+.github/workflows/ci.yml    # CI: uv sync --locked, ruff, pytest, offline TLS smoke
 ```
 
 ---

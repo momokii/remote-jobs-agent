@@ -400,9 +400,13 @@ def create_app(settings: Settings | None = None, *, services: Services | None = 
         try:
             with svc.db.connect() as conn:
                 conn.execute("SELECT 1").fetchone()
+            vault_ok = svc.vault.check_master_key()
         except Exception:
+            vault_ok = False
+        if not vault_ok:
             return JSONResponse(
-                {"status": "error", "version": __version__, "db": "error"}, status_code=503
+                {"status": "error", "version": __version__, "db": "ok", "vault": "error"},
+                status_code=503,
             )
         return JSONResponse({"status": "ok", "version": __version__, "db": "ok"})
 

@@ -187,6 +187,7 @@ class RetentionService:
   - `security_events` per akun lebih tua dari `security_log_days` → hapus (akun null/terhapus ikut).
   - `llm_cache`: `expires_at < now` → hapus; `llm_usage`: lebih tua dari `llm_usage_days` → hapus.
   - `source_query_cache`: `expires_at < now` → hapus.
+  - `scan_data`: untuk threshold `job_cache_days`, hapus `profile_matches` dan `scan_fetches` milik run lama; hapus `scan_runs` lama yang tidak direferensikan digest/outbox (cascade `scan_run_profiles`); run yang masih punya digest/outbox dipertahankan (metadata run-profile tetap untuk halaman digest) sampai digest/outbox-nya kedaluwarsa. `source_query_cache` dibersihkan berdasarkan `expires_at`.
   - `jobs`: hapus job yang `updated_at` lebih tua dari `job_cache_days` **dan** tidak direferensikan `profile_matches`, `draft_packets`, `profile_job_state`, atau `tracker_events` (dengan FK, job yang masih direferensikan tidak dihapus).
   - `digests` lebih tua dari `digest_days` → hapus (outbox FK cascade? outbox rows linked; hapus outbox lebih dulu/ cascade sesuai FK; define digest delete cascade outbox or outbox retention handled; ensure FK `ON DELETE CASCADE`); `delivery_outbox` status sent/failed lebih tua dari `delivery_outbox_days` → hapus; pending tidak dihapus.
   - `scheduler_locks` expired → hapus.
@@ -233,7 +234,7 @@ EXPORT_EXCLUDED_COLUMNS = {"accounts.password_hash", "delivery_channels.config_c
 - Inventory: completeness test introspect `sqlite_master` tables vs `DATA_INVENTORY` (semua tabel terdaftar; tidak ada scope yang menyebut tabel fiktif); sensitive/deletable/exportable flags benar; UI table i18n `en`/`id` memuat semua scope.
 - Export: re-auth password benar/salah (403); ZIP manifest + files lengkap; data profile/draft/CV decrypted; tidak memuat password_hash/session token/CSRF/secret/config ciphertext/llm_cache/key/akun lain/log; header attachment/no-store; batas ukuran; tidak ada temp file tersisa; audit event.
 - Delete profile/account: cascade semua tabel/folder/file/key/secret; akun lain utuh; last-owner rule; member self-delete; idempotent; typed confirmation/password/CSRF salah ditolak; tidak ada orphan file/key; symlink/path traversal tidak menghapus luar data dir.
-- Retention: fake clock untuk tiap kategori (session, security, llm cache/usage, source cache, jobs unreferenced vs referenced, digest/outbox, locks); settings bounds; CLI maintenance output; draft/tracker/profile tidak terhapus retensi.
+- Retention: fake clock untuk tiap kategori (session, security, llm cache/usage, source cache, scan runs/fetches/matches old vs digest-linked, jobs unreferenced vs referenced, digest/outbox, locks); settings bounds; CLI maintenance output; draft/tracker/profile tidak terhapus retensi.
 - Consent: status dari modul; withdraw LLM/delivery mematikan setting terkait + record append-only; profile_storage/term ditampilkan; UI akses.
 - Log redaction: capture log dari skenario auth/profile/LLM/delivery/vault; tidak ada secret/password/answer bank/CV/email/phone di log; error response generic.
 - Routes/UI: auth/CSRF/isolation; export/download; delete dialogs; retention form errors; i18n; audit `web-design-guidelines`.

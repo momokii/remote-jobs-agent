@@ -27,7 +27,6 @@ from remote_jobs_agent.models import (
     add_flag,
     stable_job_id,
 )
-from remote_jobs_agent.sources import http as http_module
 from remote_jobs_agent.sources.base import USER_AGENT
 from remote_jobs_agent.sources.http import HttpResponse, normalize_headers
 from remote_jobs_agent.sources.links import classify_apply_url
@@ -409,13 +408,18 @@ class FreehireSource:
         base_url: str = DEFAULT_BASE_URL,
         fixture_path: str | Path | None = None,
         offline: bool = False,
-        transport: Callable[..., HttpResponse] = http_module.http_get,
+        transport: Callable[..., HttpResponse] | None = None,
         timeout: float = 20.0,
         user_agent: str = USER_AGENT,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.fixture_path = Path(fixture_path) if fixture_path is not None else None
         self.offline = offline
+        if transport is None:
+            from remote_jobs_agent.sources.allowlist import make_safe_transport
+            from remote_jobs_agent.sources.registry import FREEHIRE_CAPABILITIES
+
+            transport = make_safe_transport(FREEHIRE_CAPABILITIES)
         self._transport = transport
         self.timeout = timeout
         self.user_agent = user_agent

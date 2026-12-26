@@ -32,3 +32,14 @@ build/
 .DS_Store
 .idea/
 .vscode/
+
+# Local backups / database / key material copied by mistake
+*.sqlite3
+*.sqlite3-*
+*.db
+*.tgz
+*.tar.gz
+*.bak
+.master.key
+*.pem
+*.key

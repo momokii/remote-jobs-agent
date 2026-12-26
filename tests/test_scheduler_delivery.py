@@ -507,3 +507,56 @@ def test_smtp_private_override_never_allows_private_webhooks(env, owner) -> None
             {"url": "https://hooks.internal.test/digest", "secret": "webhook-secret-123456"},
             enabled=True,
         )
+
+
+def test_scheduler_skips_disabled_accounts_and_clears_their_next_run(env, owner, member) -> None:
+    profile = env.services.profiles.create_profile(member.id, name="Member Scheduled")
+    profile = env.services.profiles.set_schedule(
+        member.id,
+        profile.id,
+        {"mode": "interval", "interval_minutes": 30, "timezone": "UTC", "enabled": True},
+    )
+    base_now = datetime.now(UTC)
+    scheduler = SchedulerService(
+        env.services.db,
+        env.services.profiles,
+        env.services.scan,
+        env.services.delivery,
+        clock=lambda: base_now,
+    )
+    state = scheduler.ensure_schedule_state(member.id, profile.id, now=base_now)
+    assert state.next_run_at is not None
+    with env.services.db.transaction(immediate=True) as conn:
+        conn.execute(
+            "UPDATE accounts SET disabled_at = ? WHERE id = ?",
+            (base_now.isoformat().replace("+00:00", "Z"), member.id),
+        )
+    result = scheduler.run_due_scans(now=base_now + timedelta(minutes=31))
+    assert profile.id not in result.processed_profile_ids
+    with env.services.db.connect() as conn:
+        row = conn.execute(
+            "SELECT next_run_at FROM schedule_state WHERE profile_id = ?", (profile.id,)
+        ).fetchone()
+    assert row["next_run_at"] is None
+
+
+def test_public_host_guard_rejects_empty_resolver(env, owner) -> None:
+    def empty_resolver(host: str, port: int):
+        return []
+
+    delivery = DeliveryService(
+        env.services.db,
+        env.services.vault,
+        env.services.profiles,
+        env.services.scan,
+        resolver=empty_resolver,
+        clock=lambda: AS_OF,
+    )
+    with pytest.raises(ValidationError) as excinfo:
+        delivery.configure_channel(
+            owner.id,
+            "webhook",
+            {"url": "https://hooks.example.test/digest", "secret": "x" * 16},
+            enabled=True,
+        )
+    assert "resolved" in str(excinfo.value).lower() or "host" in str(excinfo.value).lower()

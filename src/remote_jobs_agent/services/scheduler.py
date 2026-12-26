@@ -17,7 +17,7 @@ from remote_jobs_agent.services.scan import ScanService
 from remote_jobs_agent.storage.db import Database
 
 logger = logging.getLogger(__name__)
-LOCK_TTL_SECONDS = 300
+LOCK_TTL_SECONDS = 3600
 GLOBAL_LOCK = "scheduler:global"
 
 
@@ -128,6 +128,13 @@ class SchedulerService:
                 (GLOBAL_LOCK, owner, _iso(now), _iso(now + timedelta(seconds=LOCK_TTL_SECONDS))),
             )
         return owner
+
+    def _renew_global_lock(self, owner: str, now: datetime) -> None:
+        with self.db.transaction(immediate=True) as conn:
+            conn.execute(
+                "UPDATE scheduler_locks SET expires_at = ? WHERE lock_name = ? AND owner_id = ?",
+                (_iso(now + timedelta(seconds=LOCK_TTL_SECONDS)), GLOBAL_LOCK, owner),
+            )
 
     def _release_global_lock(self, owner: str) -> None:
         with self.db.transaction(immediate=True) as conn:
@@ -247,14 +254,22 @@ class SchedulerService:
         processed: list[str] = []
         errors: list[str] = []
         try:
-            with self.db.connect() as conn:
+            current_iso = _iso(current)
+            with self.db.transaction(immediate=True) as conn:
+                conn.execute(
+                    "UPDATE schedule_state SET next_run_at = NULL, updated_at = ? "
+                    "WHERE next_run_at IS NOT NULL AND account_id IN ("
+                    "SELECT id FROM accounts WHERE disabled_at IS NOT NULL)",
+                    (current_iso,),
+                )
                 profiles = conn.execute(
                     "SELECT p.*, ss.next_run_at AS state_next_run_at, "
                     "ss.updated_at AS state_updated_at "
-                    "FROM profiles p LEFT JOIN schedule_state ss ON ss.profile_id = p.id "
-                    "WHERE p.archived_at IS NULL ORDER BY p.account_id, p.id"
+                    "FROM profiles p JOIN accounts a ON a.id = p.account_id "
+                    "LEFT JOIN schedule_state ss ON ss.profile_id = p.id "
+                    "WHERE p.archived_at IS NULL AND a.disabled_at IS NULL "
+                    "ORDER BY p.account_id, p.id"
                 ).fetchall()
-            current_iso = _iso(current)
             for row in profiles:
                 schedule = validate_schedule_config(json.loads(row["schedule_json"]))
                 desired_next = compute_next_run(schedule, current)
@@ -276,8 +291,10 @@ class SchedulerService:
             with self.db.connect() as conn:
                 due_rows = conn.execute(
                     "SELECT p.id, p.account_id, p.schedule_json FROM profiles p "
+                    "JOIN accounts a ON a.id = p.account_id "
                     "JOIN schedule_state ss ON ss.profile_id = p.id "
-                    "WHERE p.archived_at IS NULL AND ss.next_run_at IS NOT NULL "
+                    "WHERE p.archived_at IS NULL AND a.disabled_at IS NULL "
+                    "AND ss.next_run_at IS NOT NULL "
                     "AND ss.next_run_at <= ? ORDER BY ss.next_run_at, p.id LIMIT ?",
                     (current_iso, max(1, limit)),
                 ).fetchall()
@@ -287,6 +304,7 @@ class SchedulerService:
                 schedule = validate_schedule_config(json.loads(due["schedule_json"]))
                 next_run = compute_next_run(schedule, current)
                 try:
+                    self._renew_global_lock(owner, current)
                     result = self.scan.start_scan(
                         account_id,
                         profile_ids=[profile_id],

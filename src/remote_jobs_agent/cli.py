@@ -106,6 +106,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     maintenance.add_argument("--once", action="store_true", help="Run cleanup once and exit.")
     maintenance.add_argument("--data-dir", default=None, help="Local data directory.")
+
+    rotate = subparsers.add_parser(
+        "rotate-master-key",
+        help="Rotate the vault master key (stop the service first; file key source).",
+    )
+    rotate.add_argument("--data-dir", default=None, help="Local data directory.")
+    rotate.add_argument(
+        "--new-key-file",
+        required=True,
+        help="File containing the new base64 32-byte master key (mode 600).",
+    )
     return parser
 
 
@@ -366,6 +377,52 @@ def _cmd_maintenance(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_rotate_master_key(args: argparse.Namespace) -> int:
+    from remote_jobs_agent.storage.db import Database
+    from remote_jobs_agent.vault.crypto import parse_key_b64
+    from remote_jobs_agent.vault.keys import resolve_master_key
+    from remote_jobs_agent.vault.service import VaultService
+    from remote_jobs_agent.web.config import Settings
+
+    settings = replace(Settings.from_env(), data_dir=Path(args.data_dir or "data"))
+    data_dir = settings.data_dir
+    key_file = data_dir / ".master.key"
+    if not settings.database_path.exists():
+        print(f"error: database not found at {settings.database_path}", file=sys.stderr)
+        return 1
+    if not key_file.exists():
+        print(
+            "error: .master.key not found; rotation with RJA_DATA_KEY env is not automated",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        new_key = parse_key_b64(Path(args.new_key_file).read_text(encoding="utf-8").strip())
+        db = Database(settings.database_path)
+        db.migrate()
+        vault = VaultService(db, data_dir)
+        if vault.key_source != "file":
+            print(
+                "error: rotate-master-key supports file key source only "
+                "(unset RJA_DATA_KEY or update it manually)",
+                file=sys.stderr,
+            )
+            return 1
+        rotated = vault.rotate_master_key(new_key)
+        if not vault.check_master_key():
+            print("error: post-rotation key verification failed", file=sys.stderr)
+            return 1
+        reloaded = resolve_master_key(data_dir)
+        if reloaded.key != new_key:
+            print("error: key file was not persisted", file=sys.stderr)
+            return 1
+    except Exception as exc:
+        print(f"Rotation error: {exc}", file=sys.stderr)
+        return 1
+    print(f"rotated account keys: {rotated}; .master.key updated (mode 600)")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     raw_args = list(sys.argv[1:] if argv is None else argv)
@@ -386,6 +443,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_web(args)
     if args.command == "maintenance":
         return _cmd_maintenance(args)
+    if args.command == "rotate-master-key":
+        return _cmd_rotate_master_key(args)
     parser.print_help()
     return 1
 

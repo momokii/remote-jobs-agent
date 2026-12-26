@@ -137,3 +137,31 @@ def test_master_key_resolution_and_key_file_permissions(tmp_path: Path, monkeypa
     # Wrong explicit key must fail key check.
     with pytest.raises(VaultConfigError):
         VaultService(db, data_dir, master_key=secrets.token_bytes(32))
+
+
+def test_cli_rotate_master_key_persists_file_key_and_restart_decrypts(
+    tmp_path, monkeypatch
+) -> None:
+    import base64
+
+    from remote_jobs_agent.cli import main
+    from remote_jobs_agent.vault.keys import encode_key_b64
+
+    monkeypatch.delenv("RJA_DATA_KEY", raising=False)
+    db = _db(tmp_path)
+    vault = VaultService(db, tmp_path)
+    vault.set_secret("acct-a", "llm.api_key", "rotated-secret")
+    token = vault.encrypt_field("acct-a", "profile.sensitive", "p1", "rotated-data")
+    new_key = secrets.token_bytes(32)
+    key_file = tmp_path / "new.key"
+    key_file.write_text(encode_key_b64(new_key), encoding="utf-8")
+    key_file.chmod(0o600)
+    exit_code = main(
+        ["rotate-master-key", "--data-dir", str(tmp_path), "--new-key-file", str(key_file)]
+    )
+    assert exit_code == 0
+    reloaded = VaultService(Database(tmp_path / "app.sqlite3"), tmp_path)
+    assert reloaded.master_key == new_key
+    assert reloaded.get_secret("acct-a", "llm.api_key") == "rotated-secret"
+    assert reloaded.decrypt_field("acct-a", "profile.sensitive", "p1", token) == "rotated-data"
+    assert base64.b64decode(key_file.read_text().strip())

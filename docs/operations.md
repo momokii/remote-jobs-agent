@@ -18,7 +18,7 @@ Placeholders used below: `<repo>` = checkout path, `<data-dir>` = `RJA_DATA_DIR`
 | Default bind | `127.0.0.1:8765` (loopback only) |
 | Data dir | `<data-dir>` (mode `700`, gitignored); DB `<data-dir>/app.sqlite3`, master key `<data-dir>/.master.key` (mode `600`) |
 | Service unit (example) | `~/.config/systemd/user/remote-jobs-agent.service` with `EnvironmentFile` entries or `Environment=` values loading `~/.config/remote-jobs-agent/*.env` |
-| Health | `GET /healthz` → `{"status":"ok","version":"0.1.0","db":"ok"}` (503 if DB check fails) |
+| Health | `GET /healthz` → `{"status":"ok","version":"0.1.0","db":"ok"}` (checks DB and vault key check; 503 on failure) |
 | Public assets | `/favicon.ico`, `/favicon.svg`, `/favicon-32.png`, `/apple-touch-icon.png`, `/manifest.webmanifest` |
 
 Manual scans run synchronously in the request: the button shows a busy label and a
@@ -84,12 +84,36 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 DATA_DIR_PARENT="$(dirname "<data-dir>")"
 DATA_DIR_NAME="$(basename "<data-dir>")"
 tar -C "$DATA_DIR_PARENT" -czf /path/secure/rja-data-$STAMP.tgz "$DATA_DIR_NAME"
-tar -C ~/.config/remote-jobs-agent -czf /path/secure/rja-config-$STAMP.tgz \
-  opencode-go.env service.env
-chmod 600 /path/secure/rja-data-$STAMP.tgz /path/secure/rja-config-$STAMP.tgz
+# Config backup works even when optional opencode-go.env is absent:
+ENV_FILES=()
+for f in service.env opencode-go.env; do
+  [ -f "$HOME/.config/remote-jobs-agent/$f" ] && ENV_FILES+=("$f")
+done
+if [ "${#ENV_FILES[@]}" -gt 0 ]; then
+  tar -C "$HOME/.config/remote-jobs-agent" -czf /path/secure/rja-config-$STAMP.tgz \
+    "${ENV_FILES[@]}"
+  chmod 600 /path/secure/rja-config-$STAMP.tgz
+fi
+chmod 600 /path/secure/rja-data-$STAMP.tgz
 systemctl --user start remote-jobs-agent.service
 curl -fsS <base-url>/healthz
 ```
+
+For stronger key separation, copy `<data-dir>/.master.key` separately out of the
+data archive (`chmod 600`, secure offline storage) and exclude `.master.key` from
+shared archives when practical. Keep the key and archive on different protected
+media if you can; the data archive alone is not usable without the key.
+
+Prefer Python's built-in SQLite backup API when the `sqlite3` CLI is not installed
+or for an online copy:
+
+```bash
+python3 -c 'import sqlite3; s=sqlite3.connect("<data-dir>/app.sqlite3"); d=sqlite3.connect("/path/secure/app.sqlite3"); s.backup(d); d.close(); s.close()'
+```
+
+Then copy the `.master.key` (or `RJA_DATA_KEY`) and encrypted resume directory
+separately. The UI export ZIP is **not** a full backup: it deliberately excludes
+secrets, vault keys, caches, security events, other accounts, and logs.
 
 Without stopping, you can use SQLite's online backup instead:
 `sqlite3 <data-dir>/app.sqlite3 ".backup '/path/secure/app.sqlite3'"`, then copy
@@ -98,19 +122,31 @@ backup: it deliberately excludes secrets, vault keys, caches, security events,
 other accounts, and logs.
 
 ```bash
-# Restore (stop first; extract env files outside the repo)
+# Restore (stop first; use a fresh/empty data directory and env files outside the repo)
 systemctl --user stop remote-jobs-agent.service
 DATA_DIR_PARENT="$(dirname "<data-dir>")"
 DATA_DIR_NAME="$(basename "<data-dir>")"
+# Move the current data aside instead of extracting over live SQLite files/WAL.
+[ -e "<data-dir>" ] && mv "<data-dir>" "<data-dir>.pre-restore-$(date +%Y%m%d-%H%M%S)"
 tar -C "$DATA_DIR_PARENT" -xzf /path/secure/rja-data-YYYYMMDD-HHMMSS.tgz
+chmod 700 "<data-dir>"
+chmod 600 "<data-dir>/.master.key" 2>/dev/null || true
 mkdir -p ~/.config/remote-jobs-agent
-tar -C ~/.config/remote-jobs-agent -xzf /path/secure/rja-config-YYYYMMDD-HHMMSS.tgz
+[ -f /path/secure/rja-config-YYYYMMDD-HHMMSS.tgz ] && \
+  tar -C ~/.config/remote-jobs-agent -xzf /path/secure/rja-config-YYYYMMDD-HHMMSS.tgz
 chmod 700 ~/.config/remote-jobs-agent
-chmod 600 ~/.config/remote-jobs-agent/*.env
+chmod 600 ~/.config/remote-jobs-agent/*.env 2>/dev/null || true
 systemctl --user start remote-jobs-agent.service
 curl -fsS <base-url>/healthz
 git -C <repo> status --short   # confirm no env/secret files leaked into the repo
 ```
+
+Verify restore beyond `/healthz` by opening the app and checking one profile/CV/draft,
+or run a read-only decrypt check in a temporary copy before starting the service
+(profile data and resume rows must decrypt with the restored key). Never mix a
+restored `app.sqlite3` with old `-wal`/`-shm` files; move the previous data directory
+aside as shown. If the restore is invalid, stop the service and move the pre-restore
+directory back.
 
 **Key-loss warning:** losing `.master.key` (and having no `RJA_DATA_KEY`) makes
 encrypted profiles, resumes, drafts, caches, and channel configs unrecoverable.
@@ -138,6 +174,13 @@ matching data backup.
 
 ## 5. SMTP / webhook / LLM
 
+- **Rotating the vault master key (file key source):** stop the service, generate a
+  new base64 32-byte key file (`python3 -c "import base64,secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())" > /path/secure/new.key; chmod 600 /path/secure/new.key`), run
+  `uv run remote-jobs-agent rotate-master-key --data-dir <data-dir> --new-key-file /path/secure/new.key`,
+  then restart and check `/healthz`. The command re-wraps all account keys, updates
+  `.master.key` atomically (mode 600), and verifies the new key; keep an offline copy
+  of the new key. Rotation with `RJA_DATA_KEY` env is manual: generate/update that env
+  value consistently instead (the CLI refuses env-key mode to avoid lockout).
 - **OpenCode Go (optional):** `OPENCODE_GO_BASE_URL=https://opencode.ai/inference/go/openai/v1`
   and `OPENCODE_GO_API_KEY` in a mode-`600` service env file (or vault secret lookup
   key `llm.opencode_go_api_key`). Model is locked to `deepseek-v4.1-flash`; the
@@ -161,8 +204,8 @@ matching data backup.
 - **Local transport smoke (no external network):**
   `uv run python scripts/live_transport_smoke.py` exercises SMTP STARTTLS and HTTPS
   webhook HMAC against local TLS sinks; expected final line
-  `live_transport_smoke: PASS`. Never use its resolver stub/private-SMTP flag in
-  production.
+  `live_transport_smoke: PASS`. It also runs in CI. Never use its resolver
+  stub/private-SMTP flag in production.
 
 ## 6. Update and rollback
 

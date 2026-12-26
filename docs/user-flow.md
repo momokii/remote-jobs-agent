@@ -143,7 +143,8 @@ preview, scan run detail, dan tracker. Langkah aktif ditandai
   penyimpanan, tujuan, retensi; log tercatat sebagai `journald (systemd) /
   stderr`), consent status/riwayat/withdraw, retention dalam batas aman
   (default: cache lowongan 30h, cache AI 7h, digest 30h, outbox 30h, pemakaian
-  AI 90h, log keamanan 90h), export ZIP (perlu password ulang; ≤100 MiB;
+  AI 90h, log keamanan 90h; setelah `job_cache_days` match/fetch/scan run lama
+  dibersihkan kecuali metadata run yang masih ditautkan ke digest aktif), export ZIP (perlu password ulang; ≤100 MiB;
   mengecualikan password hash, token/session, invite, throttle, security event,
   kunci/secret vault, cache, lock scheduler, config channel, dan akun lain), dan
   delete profile/account (cascade; last-owner dilindungi; hapus profil butuh
@@ -244,7 +245,9 @@ redirect, bukan link employer langsung.
 ## 6. Scheduler & delivery
 
 - Schedule per profile: manual, interval (15–10080 menit), daily, weekly;
-  timezone IANA (DST-safe); lock global mencegah double-run.
+  timezone IANA (DST-safe); worker tunggal dengan lock global 60 menit yang
+  diperpanjang sebelum tiap scan due; akun nonaktif dilewati dan jadwal
+  berikutnya dikosongkan.
 - Digest in-app selalu untuk scan sukses/partial. Email/webhook hanya jika
   trigger `schedule`, profile menandai channel, dan channel akun configured +
   enabled; webhook wajib https + public host + HMAC; secret disimpan di vault.

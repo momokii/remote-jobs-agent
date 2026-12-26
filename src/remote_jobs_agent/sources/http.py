@@ -63,7 +63,10 @@ def http_get(
                 url=response.geturl(),
             )
     except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")
+        raw = exc.read(max_bytes + 1) if max_bytes is not None else exc.read()
+        if max_bytes is not None and len(raw) > max_bytes:
+            raw = raw[:max_bytes]
+        body = raw.decode("utf-8", errors="replace")
         return HttpResponse(
             status=int(exc.code),
             headers=normalize_headers(exc.headers.items() if exc.headers else None),

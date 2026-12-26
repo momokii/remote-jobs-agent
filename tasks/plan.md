@@ -8,7 +8,7 @@ follow-up hardening delta (`spec/SPEC-followup-hardening.md`) are implemented.
 approval + real criteria/profile/consent + separate design/legal review.
 **Scope:** read-only/dry-run V0 + local-first multi-account web app; no submissions.
 **Verified (latest):** `uv sync --locked`, `uv run ruff check .`, `uv run pytest`
-(210 passed, 2 skipped offline; live smoke opt-in skipped by default),
+(214 passed, 2 skipped offline; live smoke opt-in skipped by default),
 `uv run remote-jobs-agent --help`, local TLS smoke script PASS, headless
 Chromium/axe audits 0 violations, service `/healthz` OK. Documentation map:
 `docs/README.md`; current guides: `README.md`, `docs/CONTEXT.md`,
@@ -235,3 +235,30 @@ Research: `docs/research/nontechnical-flow-ux-2026-12-23.md`.
 - [x] Seniority/employment checkbox groups + repeated-form parsing; localized labels
 - [x] Mobile evidence-before-pagination ordering + horizontal dossier nav
 - [x] Browser/axe audit clean; tests updated
+
+
+## Pre-UAT readiness hardening (2026-12-26 DONE)
+
+Research: `docs/research/readiness-review-2026-12-24.md`; verification:
+`docs/audits/readiness-verification-2026-12-26.md`.
+
+- [x] B1 retention cleanup now prunes old `profile_matches`/`scan_fetches` and
+      `scan_runs` without retained digests/outbox (cascade), removes unreferenced
+      jobs, and keeps digest-linked run metadata until digest expiry; fake-clock
+      tests assert scan tables/run cleanup.
+- [x] B2 live `FreehireSource`/`ZeroghostjobsSource` default to the allowlisted
+      SSRF/size-capped transport (covers web, CLI, live smoke); `http_get` caps
+      HTTP error bodies; delivery public-host guard rejects empty resolver results.
+- [x] B3 scheduler skips disabled accounts and clears their next_run; global lock
+      TTL raised to 60 minutes and renewed before each due scan (single worker);
+      regression tests added.
+- [x] B4 operations runbook handles optional env files, fresh-directory restore,
+      SQLite backup API, decrypt verification; new CLI
+      `rotate-master-key --data-dir --new-key-file` re-wraps keys, persists
+      `.master.key` atomically, verifies; file-key rotation test passes.
+- [x] Health check verifies DB + vault key check (503 on failure); `.gitignore`
+      hardened for backups/keys/db files; CI runs offline TLS transport smoke.
+- [x] Fresh verification: ruff clean; 214 passed + 2 skipped; opt-in live source
+      smoke (2 tests) passed; local TLS smoke PASS; isolated backup/restore drill
+      decrypted profile data and rejected tampering; deployed login axe 0 and EN/ID
+      switch verified. Residual manual checks listed in the audit.

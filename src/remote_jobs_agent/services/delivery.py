@@ -172,7 +172,9 @@ def _assert_public_host(
         infos = resolver(host, port)
     except OSError as exc:
         raise DeliveryError("host_unresolvable") from exc
-    for info in infos or []:
+    if not infos:
+        raise DeliveryError("host_unresolvable")
+    for info in infos:
         sockaddr = info[4] if isinstance(info, tuple) and len(info) >= 5 else None
         if not isinstance(sockaddr, tuple) or not sockaddr:
             continue

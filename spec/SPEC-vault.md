@@ -36,7 +36,7 @@ env RJA_DATA_KEY="$(python -c 'import base64,secrets;print(base64.b64encode(secr
 ```
 
 - Untuk dev/local default, jika `RJA_DATA_KEY` tidak ada, key file `data/.master.key` dibuat otomatis (mode `0600`, isi base64 32 byte).
-- Tidak ada CLI khusus vault di V1 (rotasi tersedia lewat service/CLI opsional `remote-jobs-agent vault rotate-master-key` bila ditambahkan; minimal service API + test wajib).
+- CLI `remote-jobs-agent rotate-master-key --data-dir <dir> --new-key-file <file>` tersedia untuk file key source: re-wrap account keys, update `.master.key` atomik (0600), verifikasi key check; mode `RJA_DATA_KEY` env ditolak otomatis (rotasi env manual) agar tidak lockout.
 
 ---
 

@@ -448,3 +448,15 @@ def test_scan_env_knobs_and_empty_success(env, owner, monkeypatch) -> None:
     result = empty_scan.start_scan(owner.id, profile_ids=[profile.id], trigger="manual", now=AS_OF)
     assert result.status == "succeeded"
     assert result.profile_stats[profile.id]["status"] == "succeeded"
+
+
+def test_live_adapters_default_to_safe_transport_guard() -> None:
+    from remote_jobs_agent.sources.freehire import FreehireSource
+    from remote_jobs_agent.sources.zeroghostjobs import ZeroghostjobsSource
+
+    for source, url in (
+        (FreehireSource(), "http://freehire.me/api/v1/jobs/search"),
+        (ZeroghostjobsSource(), "http://raw.githubusercontent.com/zeroghostjobs/daily-remote-tech-jobs/main/jobs.json"),
+    ):
+        with pytest.raises(SourceNetworkError):
+            source._transport(url, headers={}, timeout=1)

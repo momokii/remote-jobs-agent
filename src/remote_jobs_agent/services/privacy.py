@@ -908,6 +908,23 @@ class RetentionService:
                 if settings_rows
                 else DEFAULT_RETENTION["job_cache_days"]
             )
+            cutoff = _iso(current - timedelta(days=job_cache_days))
+            counts["profile_matches"] = conn.execute(
+                "DELETE FROM profile_matches WHERE run_id IN ("
+                "SELECT id FROM scan_runs WHERE created_at < ?)",
+                (cutoff,),
+            ).rowcount
+            counts["scan_fetches"] = conn.execute(
+                "DELETE FROM scan_fetches WHERE run_id IN ("
+                "SELECT id FROM scan_runs WHERE created_at < ?)",
+                (cutoff,),
+            ).rowcount
+            counts["scan_runs"] = conn.execute(
+                "DELETE FROM scan_runs WHERE created_at < ? "
+                "AND NOT EXISTS (SELECT 1 FROM digests d WHERE d.run_id = scan_runs.id) "
+                "AND NOT EXISTS (SELECT 1 FROM delivery_outbox o WHERE o.run_id = scan_runs.id)",
+                (cutoff,),
+            ).rowcount
             counts["jobs"] = conn.execute(
                 "DELETE FROM jobs WHERE updated_at < ? AND NOT EXISTS ("
                 "SELECT 1 FROM profile_matches pm WHERE pm.job_id = jobs.job_id) "
@@ -916,7 +933,7 @@ class RetentionService:
                 "WHERE pjs.job_id = jobs.job_id) "
                 "AND NOT EXISTS (SELECT 1 FROM tracker_events te "
                 "WHERE te.job_id = jobs.job_id)",
-                (_iso(current - timedelta(days=job_cache_days)),),
+                (cutoff,),
             ).rowcount
         counts["orphan_resume_files"] = self._cleanup_orphan_resumes()
         return RetentionReport(counts={key: value for key, value in counts.items() if value})

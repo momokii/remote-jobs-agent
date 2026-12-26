@@ -174,7 +174,7 @@ def account_page(request: Request, account: Account = Depends(get_current_accoun
 - Integration (`TestClient`, temp SQLite):
   - first-run `/setup` sukses sekali; `/setup` kedua redirect login.
   - login benar/salah; cookie flags `HttpOnly`/`SameSite`/`Secure` saat config; session expiry idle/absolut; logout revoke; disabled account tidak bisa login.
-  - CSRF missing/salah ditolak 403 untuk semua POST; Origin salah ditolak; GET tidak mengubah state.
+  - CSRF missing/salah ditolak 403 untuk semua POST; Origin salah ditolak. Pengecualian GET non-sensitif yang terdokumentasi: `/locale/{locale}` (preferensi bahasa) dan penandaan match sudah dilihat saat membuka inbox/job detail; aksi state penting lain tetap POST+CSRF.
   - invite: owner hanya; token sekali pakai; expired/used ditolak; password policy; consent checkbox wajib.
   - role: member tidak bisa akses `/accounts` atau disable akun (403); owner bisa disable member; owner tidak bisa disable diri sendiri/owner terakhir; owner tidak bisa melihat data profile member.
   - lockout 5 gagal → 429/423 dengan Retry-After, fake clock unlock.

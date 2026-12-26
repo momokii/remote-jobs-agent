@@ -23,7 +23,7 @@ Menjalankan scan lowongan read-only dari sumber gratis yang terdokumentasi untuk
 
 ## 2. Tech Stack
 
-- Existing V0 adapters (`sources/freehire.py`, `sources/zeroghostjobs.py`, `sources/http.py`, `sources/links.py`) + `sources/registry.py`, `sources/allowlist.py`, `sources/rate_limit.py`.
+- Existing V0 adapters (`sources/freehire.py`, `sources/zeroghostjobs.py`, `sources/http.py`, `sources/links.py`) + `sources/registry.py`, `sources/allowlist.py`, `sources/rate_limit.py`. Adapter live default transport = `make_safe_transport` (CLI, web, live smoke all guarded); `http_get` caps both success and HTTP error bodies.
 - SQLite via `storage/db.py`; migration `storage/migrations/006_sources_scan.sql`.
 - `llm-agent.AgentService` dipanggil opsional; `profiles.ProfileService`/`criteria.py` untuk criteria v1/v2; `pipeline.py` diperluas.
 - Stdlib `socket`, `ipaddress`, `urllib.parse`, `hashlib`, `time`; tidak ada dependency baru.

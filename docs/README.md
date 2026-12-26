@@ -1,6 +1,6 @@
 # Documentation index — remote-jobs-agent
 
-**Last verified against code:** 2026-12-24 (`main`, 210 passed + 2 skipped;
+**Last verified against code:** 2026-12-24 (`main`, 214 passed + 2 skipped;
 `ruff` clean; browser/axe audits 0 violations). This file is the map: use it to
 separate **current contracts/guides** from **dated historical snapshots**.
 
@@ -55,6 +55,7 @@ record results at that date/commit and may have lower test counts than today.
 - [`audits/ui-polish-audit-2026-12-24.md`](audits/ui-polish-audit-2026-12-24.md) — includes post-review fixes and follow-up hardening
 - [`audits/web-design-guidelines-2026-12-24.md`](audits/web-design-guidelines-2026-12-24.md)
 - [`audits/docs-and-repo-verification-2026-12-24.md`](audits/docs-and-repo-verification-2026-12-24.md) — docs link/env/migration/flag consistency and repository publication checks
+- [`audits/readiness-verification-2026-12-26.md`](audits/readiness-verification-2026-12-26.md) — pre-UAT readiness blockers closed, fresh verification and residual manual checks
 
 ## Historical research and plans (dated snapshots — not current contracts)
 

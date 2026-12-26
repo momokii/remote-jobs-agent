@@ -19,7 +19,9 @@ search request and a single `jobs.json` GET.
 
 All commands below are manual and opt-in. Default tests/CI never call the network.
 For offline replay use `--fixture tests/fixtures/<file>.json` (and optionally
-`--offline`), which bypasses HTTP entirely.
+`--offline`), which bypasses HTTP entirely. Live CLI/smoke calls use the same
+allowlist, SSRF/public-IP, no-redirect, content-type, and size-capped transport as
+the web scan (response and error bodies are bounded).
 
 1. Validate a local criteria file (copy `examples/criteria.example.json` to a gitignored
    path such as `criteria.json` or `profiles/criteria.json` and edit it with your criteria):

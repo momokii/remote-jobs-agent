@@ -158,6 +158,23 @@ class VaultService:
             conn.execute("DELETE FROM account_secrets WHERE account_id = ?", (account_id,))
             conn.execute("DELETE FROM account_keys WHERE account_id = ?", (account_id,))
 
+    def check_master_key(self) -> bool:
+        """Verify the runtime master key can decrypt the stored key check."""
+        try:
+            with self.db.connect() as conn:
+                row = conn.execute(
+                    "SELECT value FROM vault_meta WHERE key = ?",
+                    (key_helpers.KEY_CHECK_KEY,),
+                ).fetchone()
+            if row is None:
+                return False
+            plaintext = decrypt_field_token(
+                self.master_key, row["value"], key_helpers.KEY_CHECK_AAD
+            )
+            return plaintext == key_helpers.KEY_CHECK_PLAINTEXT
+        except Exception:
+            return False
+
     def rotate_master_key(self, new_master_key: bytes) -> int:
         new_key = validate_key_bytes(new_master_key)
         with self.db.transaction(immediate=True) as conn:
@@ -189,5 +206,11 @@ class VaultService:
                 "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                 (key_helpers.KEY_CHECK_KEY, key_check),
             )
+        if self.key_source == "file":
+            key_path = key_helpers._key_file(self.data_dir)
+            tmp_path = key_path.with_name(".master.key.tmp")
+            tmp_path.write_text(key_helpers.encode_key_b64(new_key) + "\n", encoding="utf-8")
+            tmp_path.chmod(0o600)
+            tmp_path.replace(key_path)
         self.master_key = new_key
         return len(rewrapped)

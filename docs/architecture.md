@@ -3,7 +3,7 @@
 **Status:** V0 dry-run CLI + local-first multi-account web app v1 implemented, with
 UI clarity (V1.1), UI polish (V1.2), and follow-up hardening (V1.3) deltas. There is
 **no application submission path**. Current baseline verification: `ruff` clean,
-210 passed + 2 skipped offline tests; browser/axe audits 0 violations. Dates and
+214 passed + 2 skipped offline tests; browser/axe audits 0 violations. Dates and
 numeric snapshots live in [`docs/audits/`](audits/).
 
 ```text
@@ -50,8 +50,8 @@ numeric snapshots live in [`docs/audits/`](audits/).
 | Sources | `sources/{base,http,allowlist,links,rate_limit,registry,freehire,zeroghostjobs}.py` | Source protocol; allowlisted HTTPS fetch; DNS/IP SSRF guard; link-kind classifier; rate limiter; request builder; fixture/offline modes | Call `/api/v1/go/` or paid `/data/jobs/*`; follow redirects; scrape HTML |
 | Scan | `services/scan.py`, `web/scan_routes.py`, `web/presentation.py` | Shared fetch/cache/coalescing across profiles, per-profile pipeline runs, run/profile stats, match storage, FLAG/FLOW presentation, dashboard next-action | Trust source remote/age claims blindly; submit |
 | Review | `services/inbox.py`, `services/drafts.py`, `web/review_routes.py`, templates under `web/templates/review/`, `delivery/` | Paginated/URL-synced inbox, unread state, evidence sheet, review-only draft generation/preview/download, append-only tracker, structured digest pages, dashboard lanes | Add apply/submit controls; silently downgrade skipped/applied statuses |
-| Scheduler & delivery | `services/scheduler.py`, `services/delivery.py`, `scheduler_worker.py`, `web/delivery_routes.py` | Schedule validation/next-run computation, DB lock, in-app digest creation, SMTP/webhook channel config/test/outbox retries/idempotency/HMAC; worker thread + retention cleanup | Enqueue external delivery for manual scans; relax webhook SSRF |
-| Privacy/data | `services/privacy.py`, `web/privacy_routes.py` | Data Inventory scopes, consent status/history/withdrawal, retention settings/cleanup, password-reauthenticated export ZIP and cascading account deletion, log redaction | Export secrets/keys/hashes/caches/other accounts; let last-owner state break |
+| Scheduler & delivery | `services/scheduler.py`, `services/delivery.py`, `scheduler_worker.py`, `web/delivery_routes.py` | Schedule validation/next-run computation, 60-min DB lock renewed per due profile, skipped disabled accounts, in-app digest creation, SMTP/webhook channel config/test/outbox retries/idempotency/HMAC; worker thread + retention cleanup | Enqueue external delivery for manual scans; relax webhook SSRF |
+| Privacy/data | `services/privacy.py`, `web/privacy_routes.py` | Data Inventory scopes, consent status/history/withdrawal, retention settings/cleanup (sessions/caches/scan runs & matches/jobs/digests/outbox/security events), password-reauthenticated export ZIP and cascading account deletion, log redaction | Export secrets/keys/hashes/caches/other accounts; let last-owner state break |
 | Web foundation | `web/app.py`, `config.py`, `headers.py`, `i18n.py`, `templating.py`, `pagination.py`, `form_errors.py`, `static/` | App factory/lifespan/exception handlers, settings env, CSP/security headers/body cap, EN/ID catalogs, safe error rendering, Jinja context/partials/macros, tokens/CSS/JS, Waypoint/PWA assets, routes | Inline styles/scripts; CDN; raw exception detail in responses |
 | Storage | `storage/db.py`, `storage/migrations/001..010_*.sql` | SQLite connection/transactions, PRAGMA config, ordered SQL migrations | Store PII plaintext outside vault encryption |
 
@@ -79,7 +79,7 @@ CSRF + same-origin checks and return 404 across accounts.
 - Privacy: `GET /settings/data-privacy`, `POST /settings/retention`,
   `POST /settings/data/export`, `POST /settings/data/delete-account`,
   `POST /settings/data/consent/withdraw`.
-- Infra/public: `GET /healthz`, `GET /static/*`, root compatibility `/favicon.ico`,
+- Infra/public: `GET /healthz` (DB + vault key check), `GET /static/*`, root compatibility `/favicon.ico`,
   `/favicon.svg`, `/favicon-32.png`, `/apple-touch-icon.png`, `/manifest.webmanifest`.
 
 ## Data ownership and boundaries

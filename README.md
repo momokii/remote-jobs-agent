@@ -12,8 +12,8 @@ machine.
 > approved, and consented.
 
 **Current version:** `0.1.0` — V0 dry-run CLI and the local web app v1 with all
-module specs plus the UI clarity, UI polish, and follow-up hardening delta specs
-implemented. See [Status & scope](#status--scope) and the [documentation index](docs/README.md).
+module specs plus the UI clarity, UI polish, follow-up hardening, readiness
+hardening V1.4, and readiness completion V1.5 delta specs implemented. See [Status & scope](#status--scope) and the [documentation index](docs/README.md).
 
 ---
 
@@ -404,8 +404,10 @@ gitignored path (`criteria.json` or `profiles/criteria.json`).
 - **Scheduled** scans may enqueue email/webhook delivery only when both the profile
   delivery toggle and the configured account channel are enabled. Email uses SMTP
   with `starttls` (default) or `ssl`, public-host validation, and a vault-encrypted
-  password; test emails are rate-limited to 1/minute. Webhooks use HTTPS only, public
-  host checks, HMAC-SHA256 `X-RJA-Signature: sha256=<hex>`, `X-RJA-Event`, and
+  password; test emails are rate-limited to 1/minute. SMTP and webhook sends resolve
+  and validate once per send, then connect to the pinned public IP while preserving
+  the hostname for EHLO/TLS/SNI. Webhooks use HTTPS only, public host checks,
+  HMAC-SHA256 `X-RJA-Signature: sha256=<hex>`, `X-RJA-Event`, and
   `X-RJA-Idempotency-Key`. Outbox sends retry up to 3 attempts with 60 s/300 s
   backoff. Webhook secrets require at least 16 characters.
 - Vault encryption covers channel configs/payloads; the UI never echoes stored
@@ -420,10 +422,10 @@ gitignored path (`criteria.json` or `profiles/criteria.json`).
   primitives; there are no auto-submit tokens, POSTs to employers, browser automation,
   or CAPTCHA/OTP handling.
 - **Auth:** Argon2id password hashing (min 12/max 256 chars, non-blank), server-side
-  sessions, pre-auth sessions for auth forms, CSRF tokens on all POSTs, Origin/Host
-  checks via `TrustedHostMiddleware`, login throttling + uniform dummy verification for
-  unknown/disabled emails, per-account re-auth throttles for export/delete/password
-  change, account isolation
+  sessions with idle/absolute expiry and revocation, pre-auth sessions for auth forms,
+  CSRF tokens on all POSTs with Origin/Referer/Fetch-Metadata checks, `TrustedHostMiddleware`,
+  login throttling + uniform dummy verification for unknown/disabled emails,
+  per-account re-auth throttles for export/delete/password change, account isolation
   (`account_id` in queries; cross-account access returns 404), and append-only
   security events.
 - **Vault encryption at rest:** AES-256-GCM for profile data, resumes, drafts, LLM
@@ -434,14 +436,18 @@ gitignored path (`criteria.json` or `profiles/criteria.json`).
   (or `RJA_DATA_KEY`) securely: losing it makes encrypted data unrecoverable.
 - **Web hardening:** strict CSP (`default-src 'self'; ...`), `X-Content-Type-Options`,
   `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Permissions-Policy`,
-  `Cache-Control: no-store` for dynamic pages, HSTS when HTTPS/`cookie_secure`, a
-  bounded 6 MiB request-body ceiling enforced by ASGI middleware before parsing
-  (buffers up to 6 MiB; chunked requests cannot bypass), self-hosted CSS/JS/images, no inline styles/scripts/handlers,
-  autoescaped Jinja templates, and safe external URL filtering.
+  `Cache-Control: no-store` for dynamic pages, HSTS/secure cookies only when HTTPS,
+  `RJA_COOKIE_SECURE`, or a trusted proxy in `RJA_TRUSTED_PROXIES` sends
+  `X-Forwarded-Proto: https`, a bounded 6 MiB request-body ceiling enforced by ASGI
+  middleware before parsing (buffers up to 6 MiB; chunked/DELETE cannot bypass),
+  self-hosted CSS/JS/images, no inline styles/scripts/handlers, autoescaped Jinja
+  templates, and safe external URL filtering. PDF/DOCX uploads are structurally
+  validated (PDF header/EOF, DOCX ZIP members/caps) and never rendered or executed.
 - **Privacy:** local-by-default storage; no telemetry/cloud sync; log redaction for
   secrets/PII; Data Inventory documents every category/storage/purpose/retention;
   export excludes secrets/caches/other accounts; delete cascades local DB/files/vault
-  entries; retention cleanup is bounded and configurable.
+  entries atomically; retention cleanup is bounded, configurable, and sweeps orphan
+  vault rows/account dirs (idempotent, symlink-safe, failures logged).
 - **Local data locations:** `data/app.sqlite3` (SQLite WAL), `data/.master.key`
   (0600), encrypted resumes under `data/accounts/<account_id>/profiles/<profile_id>/resumes/<resume_id>.enc`;
   optional external `.env*` files remain outside git. Gitignored user data:
@@ -471,6 +477,7 @@ override host/port/data dir/no-scheduler for `web` and `--data-dir` for `mainten
 | `RJA_ENV` | `dev` | `dev` or `prod` |
 | `RJA_TRUSTED_HOSTS` | `127.0.0.1,localhost,testserver` | Comma-separated allowed Host headers |
 | `RJA_COOKIE_SECURE` | `false` | Set `Secure` cookies + HSTS; use `true` with HTTPS |
+| `RJA_TRUSTED_PROXIES` | `127.0.0.1,::1` | Comma-separated proxy IPs/CIDRs whose `X-Forwarded-Proto` is trusted |
 | `RJA_SCHEDULER_ENABLED` | `true` | Start background scheduler/delivery/retention worker |
 | `RJA_SCHEDULER_POLL_SECONDS` | `30` | Worker poll interval (seconds, > 0) |
 | `RJA_DATA_KEY` | unset | Optional base64 32-byte master key (overrides file) |
@@ -495,13 +502,13 @@ uv run pytest
 
 - **Default suite is offline:** fixtures/fake LLM/email/webhook transports; live
   read-only smoke tests are skipped unless `REMOTE_JOBS_AGENT_LIVE_SMOKE=1`
-  (see [`docs/live-smoke.md`](docs/live-smoke.md)). Recent baseline at the
-  `2026-12-26` hardening commit: **234 passed, 2 skipped** (210 on 2026-12-24;
-  readiness hardening + V1.4 tests added later).
-- **CI:** `.github/workflows/ci.yml` runs `uv sync --locked`,
-  `uv run ruff check .`, `uv run pytest`, and the offline
-  `scripts/live_transport_smoke.py` on Python 3.12 for pushes to `main` and pull
-  requests.
+  (see [`docs/live-smoke.md`](docs/live-smoke.md)). Current baseline at the V1.5
+  completion commit: **254 passed, 2 skipped** (234 passed + 2 skipped before V1.5).
+- **CI:** `.github/workflows/ci.yml` runs `uv sync --locked`, `ruff`, offline `pytest`,
+  offline `scripts/live_transport_smoke.py`, `scripts/secret_scan.py`, and
+  `pip-audit` on Python 3.12; a separate browser-audit job installs the pinned
+  Playwright/axe packages and runs the committed fixture server + audit. Pushes to
+  `main` and pull requests trigger it; Dependabot watches uv/Actions/npm deps.
 - **Live local transport smoke (offline, opt-in):**
 
   ```bash
@@ -514,18 +521,23 @@ uv run pytest
   Chromium + axe-core runs covered desktop 1440×960 and mobile 390×844 across
   dashboard, inbox, evidence, dossier, privacy, delivery, digest, field-error,
   delete-confirmation, error-page, and Indonesian states with **0 axe violations**
-  and no unexpected console errors. These audit harnesses are local manual tooling
-  (Playwright/axe not bundled as runtime dependencies).
+  and no unexpected console errors. The harness is committed under
+  `tools/browser-audit/` with a synthetic fixture server
+  (`scripts/browser_fixture_server.py`); Playwright/axe remain dev-only and are not
+  runtime dependencies. See [`docs/live-smoke.md`](docs/live-smoke.md) to re-run.
 - **Test areas:** criteria/ISO validation (`tests/test_criteria_v2.py`,
   `test_models_criteria.py`), sources/SSRF/scan (`test_sources_*.py`,
   `test_pipeline.py`), vault (`test_vault.py`), profiles, LLM agent, review/inbox,
   scheduler/delivery, privacy/export/delete/retention, CLI, and web route/E2E tests
   (`tests/web/` including `test_ui_flow.py`, `test_ui_polish.py`, `test_web_flow.py`,
   `test_foundation_auth.py`, `test_cli_web.py`).
+- **Automated ops checks:** `uv run python scripts/backup_restore_drill.py --data-dir <data-dir>`
+  (SQLite backup, fresh restore, decrypt, tamper detection), `uv run python scripts/secret_scan.py`,
+  `uv run pip-audit`, and `npm audit --prefix tools/browser-audit`.
 - **Manual checks still recommended:** human usability sessions with non-technical
-  job seekers, screen-reader pass (NVDA/VoiceOver), native Indonesian copy review,
-  backup/restore drill, and real external SMTP/webhook/TLS delivery tests when
-  configured.
+  job seekers, screen-reader/keyboard pass (NVDA/VoiceOver), native Indonesian copy
+  review, Firefox/Safari/real-device matrix, real external SMTP/webhook/TLS delivery,
+  live OpenCode review, and a host backup/key-loss drill with real data.
 
 ---
 
@@ -537,16 +549,18 @@ The full runbook is [`docs/operations.md`](docs/operations.md). Key points:
   reverse proxy for remote access. For a systemd user service, keep env files under
   `~/.config/remote-jobs-agent/` with mode `600`, data under a mode-`700` directory,
   and a dedicated unit that sets `RJA_DATA_DIR`, `RJA_HOST`, `RJA_PORT`,
-  `RJA_TRUSTED_HOSTS`, and `RJA_COOKIE_SECURE`.
+  `RJA_TRUSTED_HOSTS`, `RJA_TRUSTED_PROXIES`, and `RJA_COOKIE_SECURE`.
 - Health check: `GET /healthz` → `{"status":"ok","version":"0.1.0","db":"ok"}`; it
   verifies both SQLite and the vault key check (503 on failure). Public assets:
   `/favicon.ico`, `/favicon.svg`, `/favicon-32.png`, `/apple-touch-icon.png`,
   `/manifest.webmanifest`.
-- Backups must include the whole `data/` directory (SQLite database + `.master.key`
-  + encrypted resume files) and service env files; stop the service or use SQLite
-  `.backup` for consistency. The UI export ZIP is **not** a backup (it intentionally
-  excludes secrets/keys/caches). Restore env files to the config directory, never
-  into the repo, and verify `git status` stays clean.
+- Backups must include the SQLite database + encrypted files and (separately or in
+  the same protected archive) `.master.key` plus service env files; stop the service
+  or use SQLite `.backup` for consistency. The UI export ZIP is **not** a backup (it
+  intentionally excludes secrets/keys/caches). Restore env files to the config
+  directory, never into the repo, and verify `git status` stays clean. Run
+  `uv run python scripts/backup_restore_drill.py --data-dir <data-dir>` before relying
+  on a backup.
 - Logs go to stdout/stderr (systemd journal) — no application log files are written;
   log redaction is enabled. Retention cleanup runs in the scheduler worker and via
   `maintenance --once`.
@@ -598,6 +612,12 @@ tests/                      # offline unit/integration/web tests + fixtures
   structured localized digests, safe error pages, Waypoint brand/PWA assets
   (V1.2/V1.3 delta specs `SPEC-ui-flow-clarity.md`, `SPEC-ui-polish.md`,
   `SPEC-followup-hardening.md`).
+- Readiness hardening V1.4/V1.5: compact auth UX, bounded body ceiling, re-auth
+  throttles, atomic delete/orphan sweep, scan leases, LLM budgets, DNS-pinned
+  outbound connections, CSRF/trusted-proxy/session hardening, migration parser/
+  upgrade guard, PDF/DOCX structural validation, backup/restore drill, pip-audit/
+  secret scan/Dependabot, and reproducible browser/axe CI (`SPEC-readiness-hardening-v1.4.md`,
+  `SPEC-readiness-hardening-v1.5.md`).
 
 **Explicitly deferred / blocked (do not assume available):**
 
@@ -608,10 +628,10 @@ tests/                      # offline unit/integration/web tests + fixtures
 - Paid freehire plans/original employer links; direct public ATS integrations beyond
   the two approved sources; hosted multi-tenant deployment; email invite/password
   reset via SMTP; async scan progress/streaming; SMS/push notifications; multi-worker
-  scheduler.
-- Manual/human validation listed under [Testing and verification](#testing-and-verification)
-  (non-technical usability tests, real screen reader, native Indonesian review,
-  backup/restore drill, live external delivery test).
+  scheduler. License choice/history rewrite is an owner decision.
+- Manual/external validation listed under [Testing and verification](#testing-and-verification)
+  (human usability, screen reader/keyboard, native Indonesian review, Firefox/Safari/
+  device matrix, live external delivery/OpenCode, real host backup/key-loss drill).
 
 ---
 
@@ -643,7 +663,7 @@ which distinguishes current guides from dated historical research/plans/audits:
 - [`docs/operations.md`](docs/operations.md) — generic systemd/Tailscale/TLS deployment, backup/restore, logs, and updates.
 - [`docs/live-smoke.md`](docs/live-smoke.md) — opt-in live read-only and local TLS smoke checks.
 - [`docs/brand.md`](docs/brand.md) — Waypoint brand, icon/PWA assets, and usage rules.
-- [`spec/`](spec/) — V0 spec, capability map, nine module specs, and implemented delta specs (`SPEC-ui-flow-clarity.md`, `SPEC-ui-polish.md`, `SPEC-followup-hardening.md`).
+- [`spec/`](spec/) — V0 spec, capability map, nine module specs, and implemented delta specs (`SPEC-ui-flow-clarity.md`, `SPEC-ui-polish.md`, `SPEC-followup-hardening.md`, `SPEC-readiness-hardening-v1.4.md`, `SPEC-readiness-hardening-v1.5.md`).
 - [`tasks/plan.md`](tasks/plan.md) — completed task/verification history and blocked T8/V2.
 - [`docs/audits/`](docs/audits/) and [`docs/research/`](docs/research/) — dated verification evidence and historical source research (snapshots, not current contracts).
 - [`AGENTS.md`](AGENTS.md) — non-negotiable rules for contributors/agents.

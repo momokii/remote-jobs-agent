@@ -7,7 +7,7 @@ Read these first, in order, before editing:
 3. `docs/README.md` (documentation map: current guides vs dated historical snapshots)
 4. `docs/architecture.md` (current seams/routes/data/security boundaries)
 5. `docs/user-flow.md` (end-to-end flow, statuses, flag dictionary)
-6. `spec/SPEC-v0.md` and `spec/SPEC-*.md` (module + delta specs: UI clarity, UI polish, follow-up hardening, readiness hardening V1.4)
+6. `spec/SPEC-v0.md` and `spec/SPEC-*.md` (module + delta specs: UI clarity, UI polish, follow-up hardening, readiness hardening V1.4, readiness completion V1.5)
 7. `tasks/plan.md` (completed slices, blocked work)
 8. `docs/research/remote-jobs-application-source-2026-12-19.md` and `docs/research/remote-jobs-pipeline-readiness-2026-12-19.md` (dated source/readiness snapshots)
 
@@ -60,6 +60,9 @@ uv sync --locked
 uv run ruff check .
 uv run pytest
 uv run python scripts/live_transport_smoke.py   # optional local TLS smoke, no external network
+uv run python scripts/secret_scan.py            # high-confidence secret/host leak scan
+uv run pip-audit --progress-spinner off         # dependency vulnerability audit
+uv run python scripts/backup_restore_drill.py --data-dir <data-dir>  # file-key drill
 ```
 
 ## Current phase (2026-12-26)
@@ -71,11 +74,16 @@ uv run python scripts/live_transport_smoke.py   # optional local TLS smoke, no e
   SMTP/webhook delivery, Data & Privacy inventory/consent/export/delete/retention, bilingual
   EN/ID UI, Waypoint/PWA assets, server-side validation/accessibility/mobile polish, safe
   error pages and typed profile-delete confirmation, bounded body ceiling, re-auth
-  throttles, scan leases/stale recovery, LLM per-run budgets, compact auth error UX.
+  throttles, scan leases/stale recovery, LLM per-run budgets, compact auth error UX,
+  DNS-pinned sources/SMTP/webhooks, trusted-proxy/CSRF/session hardening, migration
+  parser/upgrade guard, PDF/DOCX validation, orphan vault/dir sweep, backup/restore
+  drill, pip-audit/secret scan/Dependabot, reproducible browser/axe CI.
 - Specs implemented: `SPEC-v0.md`, the nine module specs, and deltas `SPEC-ui-flow-clarity.md`,
-  `SPEC-ui-polish.md`, `SPEC-followup-hardening.md`, `SPEC-readiness-hardening-v1.4.md`.
-- Baseline checks: `ruff` clean; `pytest` offline 234 passed + 2 skipped (live smoke opt-in);
-  local TLS transport smoke PASS; browser/axe audits 0 violations (`docs/audits/`).
+  `SPEC-ui-polish.md`, `SPEC-followup-hardening.md`, `SPEC-readiness-hardening-v1.4.md`,
+  `SPEC-readiness-hardening-v1.5.md`.
+- Baseline checks: `ruff` clean; `pytest` offline 254 passed + 2 skipped (live smoke opt-in);
+  local TLS transport smoke PASS; browser/axe audits 0 violations (`docs/audits/`);
+  secret scan/pip-audit clean; backup/restore drill PASS.
 - Real application submission (V2/T8) remains blocked until explicit user approval +
   criteria/profile/consent + separate HITL/legal design. See `tasks/plan.md` and `README.md`.
 - Explicitly deferred: browser form automation, submission, ATS account creation/CAPTCHA/OTP

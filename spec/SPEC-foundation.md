@@ -126,7 +126,7 @@ class Database:
     def migrate(self) -> list[str]: ...                           # apply pending .sql sorted by filename
 ```
 
-- Migration file `NNN_<name>.sql` dieksekusi sekali, dicatat di `schema_migrations(version TEXT PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)`; gagal → rollback transaksi, error jelas, app tidak start setengah jadi.
+- Migration file `NNN_<name>.sql` dieksekusi sekali, dicatat di `schema_migrations(version TEXT PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)`; gagal → rollback transaksi, error jelas, app tidak start setengah jadi. Splitter SQL aman untuk string/identifier ber-`;`, komentar, dan blok trigger/CASE `BEGIN...END`; DB yang berisi versi migration lebih baru dari kode ditolak dengan error jelas (upgrade path diuji 009→current).
 - PRAGMA: `foreign_keys=ON`, `journal_mode=WAL`, `busy_timeout=5000`, `synchronous=NORMAL`.
 - Semua modul memakai `Database`; tidak ada koneksi global; satu koneksi per request/transaksi.
 - File permission: DB/WAL/SHM `0600`, data dir `0700`; test memeriksa permission (POSIX).
@@ -243,7 +243,7 @@ def healthz(request: Request) -> JSONResponse:
 ## 7. Testing Strategy
 
 - Framework: `pytest`; `TestClient` FastAPI via `httpx2` dev dependency; temp data dir (`tmp_path`) + fresh SQLite per test; tidak ada network.
-- Test unit: Settings env/validation; Database migration idempotent/rollback/PRAGMA; headers/security middleware; i18n key parity/fallback/params/locale resolution; pagination math/validation/HTML partial; token CSS memuat token wajib; base template punya skip link/main/aria-live; tidak ada inline script/style di template.
+- Test unit: Settings env/validation; Database migration idempotent/rollback/PRAGMA/upgrade/newer-version guard/trigger+quoted-semicolon; headers/security middleware; i18n key parity/fallback/params/locale resolution; pagination math/validation/HTML partial; token CSS memuat token wajib; base template punya skip link/main/aria-live; tidak ada inline script/style di template.
 - Test integrasi: `create_app` start di temp data dir, `/healthz` 200, static file terserved dengan header benar, 404/500 error page format; CLI `web --help`/`maintenance --once` (tanpa start server nyata).
 - Accessibility/guideline: template tests memastikan `lang`, skip link, `aria-label` nav, `aria-current`, no inline handler; review `web-design-guidelines` sebelum merge (fresh `command.md`, output `file:line`).
 - Semua test default offline; tidak ada live network/LLM/email.

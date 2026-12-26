@@ -23,7 +23,7 @@ Menjalankan scan lowongan read-only dari sumber gratis yang terdokumentasi untuk
 
 ## 2. Tech Stack
 
-- Existing V0 adapters (`sources/freehire.py`, `sources/zeroghostjobs.py`, `sources/http.py`, `sources/links.py`) + `sources/registry.py`, `sources/allowlist.py`, `sources/rate_limit.py`. Adapter live default transport = `make_safe_transport` (CLI, web, live smoke all guarded); `http_get` caps both success and HTTP error bodies.
+- Existing V0 adapters (`sources/freehire.py`, `sources/zeroghostjobs.py`, `sources/http.py`, `sources/links.py`) + `sources/registry.py`, `sources/allowlist.py`, `sources/rate_limit.py`. Adapter live default transport = `make_safe_transport` (CLI, web, live smoke all guarded); fetch melakukan resolve hostname sekali, validasi semua IP publik, lalu koneksi TCP dipin ke IP tervalidasi dengan Host/SNI/certificate hostname asli (DNS pinning); `http_get` caps both success and HTTP error bodies.
 - SQLite via `storage/db.py`; migration `storage/migrations/006_sources_scan.sql`.
 - `llm-agent.AgentService` dipanggil opsional; `profiles.ProfileService`/`criteria.py` untuk criteria v1/v2; `pipeline.py` diperluas.
 - Stdlib `socket`, `ipaddress`, `urllib.parse`, `hashlib`, `time`; tidak ada dependency baru.
@@ -139,7 +139,7 @@ def validate_outbound_url(url: str, capabilities: SourceCapabilities, *, resolve
 ```
 
 - Aturan URL: scheme `https`; hostname lowercase exact match `allowed_hosts`; path exact/prefix `allowed_paths`; tanpa userinfo/port non-default (443); tanpa fragment; query params untuk freehire hanya dari `allowed_params` + `mandatory_params` (semua nilai string tervalidasi).
-- DNS/IP guard: resolve hostname (`socket.getaddrinfo`, resolver injectable untuk test); semua alamat IP hasil resolve harus `ip.is_global` true (tolak private/loopback/link-local/reserved/multicast/unspecified); gagal resolve → error `SourceNetworkError`; tidak follow redirect (3xx → error `unexpected_redirect`).
+- DNS/IP guard: resolve hostname (`socket.getaddrinfo`, resolver injectable untuk test); semua alamat IP hasil resolve harus `ip.is_global` true (tolak private/loopback/link-local/reserved/multicast/unspecified); gagal resolve → error `SourceNetworkError`; resolve sekali dan pin koneksi ke IP tervalidasi (tanpa resolusi kedua; test resolver-switch); tidak follow redirect (3xx tidak diikuti).
 - `http_get` membaca body maks `max_response_bytes + 1`; tolak jika melebihi; validasi `content-type` awal ada di allowlist (abaikan parameter charset); timeout 20s; User-Agent `remote-jobs-agent/{version} (V0 dry-run; read-only; no auto-submit)` (atau varian web yang menyebut proyek); tidak ada POST/DELETE.
 - V1 registry:
   - `freehire`: host `freehire.me`; path `/api/v1/jobs/search`; mandatory `work_mode=remote`, `source_type=ats`; allowed params `open_within_days, regions, countries, seniority, skills, skills_mode, salary_min, salary_currency, employment_type, company_type_exclude, limit`; content-type `application/json`; rate limit 60/min default (≤ official 300/min via env `RJA_FREEHIRE_MAX_REQUESTS_PER_MINUTE`, cap 300).
@@ -219,7 +219,7 @@ body = fetch_limited(http_get, url, caps, timeout=20)
 
 ## 8. Testing Strategy
 
-- Allowlist/anti-SSRF (fake resolver/transport, no network): host/path salah/HTTP/userinfo/port/redirect ditolak; IP private/loopback/link-local/metadata/IPv6 ULA ditolak; DNS resolve campuran publik+privat ditolak; parameter asing ditolak; body terlalu besar/content-type salah ditolak; URL `/api/v1/go/` dan `/data/jobs/*` selalu ditolak; `apply_url` tidak pernah di-fetch.
+- Allowlist/anti-SSRF (fake resolver/transport, no network): host/path salah/HTTP/userinfo/port/redirect ditolak; IP private/loopback/link-local/metadata/IPv6 ULA ditolak; DNS resolve campuran publik+privat ditolak; resolver-switch membuktikan hanya satu resolusi dan koneksi ke IP tervalidasi; parameter asing ditolak; body terlalu besar/content-type salah ditolak; URL `/api/v1/go/` dan `/data/jobs/*` selalu ditolak; `apply_url` tidak pernah di-fetch.
 - Adapter/fixture: freehire/zeroghostjobs existing fixture tests tetap lulus; `fetch_query`/params v2 mapping; ignored_params/rate-limit/429 surfaced; no network default; offline/fixture mode tidak menulis cache.
 - Rate limiter/coalescing/cache: token bucket fake clock; 429 stop; identical query coalesced; zeroghostjobs shared; `max_source_requests` cap partial; cache TTL hit/expired; fixture bypass cache.
 - Pipeline v2: salary known below → exclude; salary unknown/currency mismatch → keep `salary_unknown`; employment type mismatch/unknown; exclude companies/keywords; V0 tests tetap lulus; flags deterministic.

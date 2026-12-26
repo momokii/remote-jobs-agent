@@ -100,14 +100,14 @@ def validate_password_policy(password: str) -> None: ...           # raise Valid
 
 ### 6.2 Session & CSRF (`auth/sessions.py`, `web/auth_routes.py`)
 
-- Cookie `rja_session`: nilai token acak 32 bytes `secrets.token_urlsafe(32)`; DB menyimpan `SHA-256(token)`; atribut `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` bila `settings.cookie_secure` atau request HTTPS; `Max-Age` sesuai expiry absolut.
+- Cookie `rja_session`: nilai token acak 32 bytes `secrets.token_urlsafe(32)`; DB menyimpan `SHA-256(token)`; atribut `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` bila `settings.cookie_secure`, request HTTPS, atau peer tepercaya di `RJA_TRUSTED_PROXIES` mengirim `X-Forwarded-Proto: https`; `Max-Age` sesuai expiry absolut. Nama cookie tetap `rja_session`/`rja_preauth` (bukan `__Host-`) karena deployment private-network/Tailscale HTTP memakai `RJA_COOKIE_SECURE=false`; atribut/nama ditinjau ulang jika HTTPS diwajibkan.
 - Expiry: idle **12 jam** (update `last_seen_at` maksimal tiap 5 menit), absolut **7 hari**; sesi expired/revoked/di-disable → hapus cookie + redirect login.
 - `PreAuth` cookie `rja_preauth` untuk GET login/setup/invite: token acak disimpan hash di `pre_auth_sessions`, expiry 30 menit; form mengirim hidden `csrf_token`; POST memvalidasi cookie + hidden token + `Origin`/`Host`; setelah login sukses pre-auth dihapus dan session baru dibuat (session fixation dicegah; selalu rotasi ID).
 - Semua request state-changing (POST/PUT/PATCH/DELETE) wajib lolos `validate_csrf(request)`:
   - Untuk sesi login: bandingkan hidden `csrf_token` atau header `X-CSRF-Token` dengan `sessions.csrf_token` (constant-time).
   - Untuk form pra-auth: cocokkan pre-auth session.
   - Gagal → 403 JSON/HTML error.
-- Semua POST juga memeriksa `Origin` (bila ada) cocok dengan host app; `Referer` fallback bila perlu; `TrustedHostMiddleware` dari foundation.
+- Semua POST memeriksa `Origin` (bila ada) cocok dengan host app; bila `Origin` tidak ada, `Referer` fallback; `Sec-Fetch-Site` harus `same-origin`/`none` bila header ada; `Origin: null`/`Referer` beda host/cross-site ditolak; request tanpa metadata browser tetap wajib token synchronizer. `TrustedHostMiddleware` dari foundation; hanya peer di `RJA_TRUSTED_PROXIES` (IP/CIDR) yang boleh memengaruhi HTTPS cookie/HSTS via `X-Forwarded-Proto`.
 - Dependency FastAPI `get_current_account(request) -> Account` (401/redirect login bila tidak ada sesi) dan `require_owner(...)` (403 bila bukan owner).
 
 ### 6.3 `AccountService` (`services/accounts.py`)
@@ -173,7 +173,7 @@ def account_page(request: Request, account: Account = Depends(get_current_accoun
 - Unit: password policy/hash/verify (plaintext tidak muncul di hash), session token hash/lookup/expiry/revoke, CSRF pre-auth + session validation, throttle window/lock/reset dengan fake clock.
 - Integration (`TestClient`, temp SQLite):
   - first-run `/setup` sukses sekali; `/setup` kedua redirect login.
-  - login benar/salah; cookie flags `HttpOnly`/`SameSite`/`Secure` saat config; session expiry idle/absolut; logout revoke; disabled account tidak bisa login.
+  - login benar/salah; cookie flags `HttpOnly`/`SameSite`/`Secure` saat config/trusted proxy; forwarded proto dari peer tidak tepercaya diabaikan; session expiry idle/absolut; logout/password-change/disabled revoke; login fixation rotation; cross-account route matrix 404; CSRF Referer/Sec-Fetch-Site/null ditolak.
   - CSRF missing/salah ditolak 403 untuk semua POST; Origin salah ditolak. Pengecualian GET non-sensitif yang terdokumentasi: `/locale/{locale}` (preferensi bahasa) dan penandaan match sudah dilihat saat membuka inbox/job detail; aksi state penting lain tetap POST+CSRF.
   - invite: owner hanya; token sekali pakai; expired/used ditolak; password policy; consent checkbox wajib.
   - role: member tidak bisa akses `/accounts` atau disable akun (403); owner bisa disable member; owner tidak bisa disable diri sendiri/owner terakhir; owner tidak bisa melihat data profile member.

@@ -1,7 +1,8 @@
 # Documentation index — remote-jobs-agent
 
-**Last verified against code:** 2026-12-26 (`main`, 234 passed + 2 skipped;
-`ruff` clean; browser/axe audits 0 violations). This file is the map: use it to
+**Last verified against code:** 2026-12-26 (`main`, 254 passed + 2 skipped;
+`ruff` clean; browser/axe audits 0 violations; secret scan/pip-audit clean;
+backup/restore drill PASS). This file is the map: use it to
 separate **current contracts/guides** from **dated historical snapshots**.
 
 The code and tests are the final source of truth. If a current guide disagrees with
@@ -41,8 +42,10 @@ they are not current instructions.
 | [`SPEC-ui-flow-clarity.md`](../spec/SPEC-ui-flow-clarity.md) | Implemented delta (V1.1) | Ordered flow rail, flag dictionary, legends, next actions |
 | [`SPEC-ui-polish.md`](../spec/SPEC-ui-polish.md) | Implemented delta (V1.2) | Server validation/no native bubbles, field errors, inputs, mobile back link, structured digests, ID copy |
 | [`SPEC-followup-hardening.md`](../spec/SPEC-followup-hardening.md) | Implemented delta (V1.3) | Strict ISO membership, option groups, preference summary, typed delete, safe error pages |
+| [`SPEC-readiness-hardening-v1.4.md`](../spec/SPEC-readiness-hardening-v1.4.md) | Implemented delta (V1.4) | Compact auth UX, bounded body ceiling, re-auth throttles, delete/scan/LLM hardening, CI/ops |
+| [`SPEC-readiness-hardening-v1.5.md`](../spec/SPEC-readiness-hardening-v1.5.md) | Implemented delta (V1.5) | DNS pinning, CSRF trusted-proxy/session hardening, migration/upload validation, orphan sweep, backup drill, audit/browser CI |
 
-Implementation specs describe the V1 web app; the three delta specs describe changes
+Implementation specs describe the V1 web app; the delta specs describe changes
 folded into the current system. V2/T8 real submission is **not** implemented and is
 blocked on explicit user approval/design/consent.
 
@@ -57,6 +60,7 @@ record results at that date/commit and may have lower test counts than today.
 - [`audits/docs-and-repo-verification-2026-12-24.md`](audits/docs-and-repo-verification-2026-12-24.md) — docs link/env/migration/flag consistency and repository publication checks
 - [`audits/readiness-verification-2026-12-26.md`](audits/readiness-verification-2026-12-26.md) — pre-UAT readiness blockers closed, fresh verification and residual manual checks
 - [`audits/readiness-hardening-v1.4-2026-12-26.md`](audits/readiness-hardening-v1.4-2026-12-26.md) — V1.4 auth UX, body ceiling, re-auth throttles, lifecycle/scan/LLM budget hardening
+- [`audits/readiness-completion-v1.5-2026-12-26.md`](audits/readiness-completion-v1.5-2026-12-26.md) — V1.5 DNS pinning, CSRF/proxy/session, migrations/uploads/orphans, backup drill, audit/browser CI and remaining manual/owner decisions
 
 ## Historical research and plans (dated snapshots — not current contracts)
 
@@ -94,6 +98,9 @@ pass); use the current guides above for present behavior.
   flow steps have bilingual copy, `docs/user-flow.md` covers every flag and step
   heading/keywords, and static error/dynamic validation messages have bilingual
   catalog entries.
+- `scripts/secret_scan.py`, `pip-audit`, and the committed browser/axe harness
+  (`tools/browser-audit/` + `scripts/browser_fixture_server.py`) are release-gate
+  checks; CI runs them along with the offline suite/local TLS smoke.
 - `tests/test_docs_consistency.py` checks: README documents every config env var
   and flag, migration count matches the repository, local Markdown file links in
   current docs/specs/tasks/historical snapshots resolve, module specs are not

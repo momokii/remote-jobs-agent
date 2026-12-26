@@ -8,7 +8,7 @@ follow-up hardening delta (`spec/SPEC-followup-hardening.md`) are implemented.
 approval + real criteria/profile/consent + separate design/legal review.
 **Scope:** read-only/dry-run V0 + local-first multi-account web app; no submissions.
 **Verified (latest):** `uv sync --locked`, `uv run ruff check .`, `uv run pytest`
-(234 passed, 2 skipped offline; live smoke opt-in skipped by default),
+(254 passed, 2 skipped offline; live smoke opt-in skipped by default),
 `uv run remote-jobs-agent --help`, local TLS smoke script PASS, headless
 Chromium/axe audits 0 violations, service `/healthz` OK. Documentation map:
 `docs/README.md`; current guides: `README.md`, `docs/CONTEXT.md`,
@@ -287,3 +287,39 @@ Spec: `spec/SPEC-readiness-hardening-v1.4.md`; research:
       `EnvironmentFile=-`; host unit mode 600 + optional env + MemoryMax;
       Actions pinned to Node24 SHAs; docs/specs/audit updated.
 - [x] Fresh verification: ruff clean; 234 passed + 2 skipped; browser/axe clean.
+
+
+## V1.5 readiness completion (2026-12-26 DONE)
+
+Spec: `spec/SPEC-readiness-hardening-v1.5.md`; audit:
+`docs/audits/readiness-completion-v1.5-2026-12-26.md`; prior independent review:
+`docs/research/remaining-work-review-2026-12-26.md` (historical snapshot).
+
+- [x] DNS pinning for sources, SMTP/SMTP_SSL, and webhooks (resolve/validate once,
+      connect validated IP, preserve Host/SNI/cert verification; resolver-switch tests;
+      no redirects; live TLS smoke passes).
+- [x] CSRF fallback checks (Origin/Referer/Sec-Fetch-Site; null/cross-site rejection),
+      `RJA_TRUSTED_PROXIES` IP/CIDR validation and trusted-proxy-only forwarded HTTPS
+      for cookies/HSTS/body middleware; session idle/absolute expiry, logout/password
+      change revocation, disabled-account and cross-account route matrix tests.
+- [x] Migration SQL splitter handles quotes/comments/triggers; newer-schema rejection;
+      009→current upgrade test preserving app data; PDF header/EOF + DOCX ZIP member/
+      encryption/path/uncompressed-cap validation tests.
+- [x] Retention orphan sweep for `account_keys`/`account_secrets`/account dirs
+      (symlink-safe, logged, idempotent); healthz DB/vault 503 tests; maintenance
+      `--once` single-pass semantics clarified + log redaction.
+- [x] Backup/restore drill script/tests (SQLite online backup, fresh restore,
+      decrypt, tamper detection, cleanup); operations split key/archive procedure
+      and drill command documented.
+- [x] Supply chain/CI: pytest upgraded to 9.x for PYSEC-2026-1845; pip-audit and
+      secret scan added to dev/CI; Dependabot config; Node24 setup-node pin; browser
+      fixture server + Playwright/axe harness (`tools/browser-audit/`, lockfile,
+      committed CI job); README docs env `RJA_TRUSTED_PROXIES`; docs/specs aligned.
+- [x] Fresh verification: ruff clean; 254 passed + 2 skipped; live source smoke;
+      TLS smoke PASS; secret scan PASS; pip-audit clean; npm ci/audit clean;
+      browser/axe 0 violations; backup drill tests pass; service healthz OK.
+
+Remaining manual/external: real external SMTP/webhook/TLS, live OpenCode review,
+human usability/screen reader/native Indonesian/browser-device matrix, host
+backup/key-loss drill with real data, host-specific systemd sandboxing where
+supported, and owner license/history decision. Deferred product scope unchanged.

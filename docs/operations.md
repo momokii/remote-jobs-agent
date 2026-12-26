@@ -39,10 +39,13 @@ Bind to a private interface (e.g. a Tailscale IP) rather than `0.0.0.0` when rem
 access is needed. Plain HTTP is only acceptable over an encrypted private transport
 such as WireGuard/Tailscale; otherwise put TLS in front (reverse proxy or
 `tailscale serve`) and set `RJA_COOKIE_SECURE=true`, plus `RJA_TRUSTED_HOSTS`
-containing the exact host(s)/IP(s) clients use. With HTTPS, secure cookies and HSTS
-are enabled; `X-Forwarded-Proto: https` is also honored for cookie/HSTS decisions.
-Never expose the app to the public internet without TLS and a deliberate host/port
-review.
+containing the exact host(s)/IP(s) clients use. `X-Forwarded-Proto: https` is
+honored for secure-cookie/HSTS decisions **only** when the direct peer is in
+`RJA_TRUSTED_PROXIES` (comma-separated IPs/CIDRs; default loopback
+`127.0.0.1,::1`). If the reverse proxy runs on another host, add its IP/CIDR to
+`RJA_TRUSTED_PROXIES` and keep Uvicorn `FORWARDED_ALLOW_IPS` aligned; do not add
+untrusted client ranges. Never expose the app to the public internet without TLS
+and a deliberate host/port review.
 
 ### Example systemd user unit (sanitized)
 
@@ -91,7 +94,8 @@ Put service configuration outside the repository, e.g.:
 
 - `~/.config/remote-jobs-agent/service.env` (mode `600`):
   `RJA_DATA_DIR`, `RJA_HOST`, `RJA_PORT`, `RJA_TRUSTED_HOSTS`, `RJA_ENV=prod`,
-  `RJA_COOKIE_SECURE=false|true`, `RJA_SCHEDULER_ENABLED`, `RJA_SCHEDULER_POLL_SECONDS`.
+  `RJA_COOKIE_SECURE=false|true`, `RJA_TRUSTED_PROXIES`,
+  `RJA_SCHEDULER_ENABLED`, `RJA_SCHEDULER_POLL_SECONDS`.
 - `~/.config/remote-jobs-agent/opencode-go.env` (mode `600`):
   `OPENCODE_GO_BASE_URL=https://opencode.ai/inference/go/openai/v1`,
   `OPENCODE_GO_API_KEY=...` (only if optional AI is used).
@@ -109,22 +113,29 @@ The repository `.gitignore` blocks `.env*`, `*.env`, `opencode-go.env`,
 
 ## 3. Backup and restore
 
-Back up **both**:
+Back up **all** of:
 
-1. the whole `<data-dir>` directory (SQLite DB + WAL/SHM, `.master.key` if used,
-   encrypted resume files, any state), and
-2. the env files under `~/.config/remote-jobs-agent/`.
+1. the SQLite database (consistent online copy or stopped-service archive) plus
+   encrypted resume/account files — the default procedure below keeps `.master.key`
+   **out** of the data archive for split-key separation;
+2. the master key separately: `<data-dir>/.master.key` copied to a protected path
+   (`chmod 600`) or `RJA_DATA_KEY` in the protected env backup;
+3. the env files under `~/.config/remote-jobs-agent/`.
 
 Never commit backups, `.master.key`, env files, or PII-bearing data. Prefer stopping
-the service briefly for a consistent SQLite copy:
+the service briefly for a consistent copy, then store the data archive and key on
+different protected media where practical:
 
 ```bash
-# Backup (DATA_DIR_PARENT/DATA_DIR_NAME describe RJA_DATA_DIR; default <repo>/data)
+# Backup with split key/archive (recommended)
 systemctl --user stop remote-jobs-agent.service
 STAMP=$(date +%Y%m%d-%H%M%S)
 DATA_DIR_PARENT="$(dirname "<data-dir>")"
 DATA_DIR_NAME="$(basename "<data-dir>")"
-tar -C "$DATA_DIR_PARENT" -czf /path/secure/rja-data-$STAMP.tgz "$DATA_DIR_NAME"
+tar -C "$DATA_DIR_PARENT" --exclude="$DATA_DIR_NAME/.master.key" \
+  -czf /path/secure/rja-data-$STAMP.tgz "$DATA_DIR_NAME"
+cp "<data-dir>/.master.key" /path/secure/rja-master-$STAMP.key
+chmod 600 /path/secure/rja-master-$STAMP.key /path/secure/rja-data-$STAMP.tgz
 # Config backup works even when optional opencode-go.env is absent:
 ENV_FILES=()
 for f in service.env opencode-go.env; do
@@ -135,38 +146,35 @@ if [ "${#ENV_FILES[@]}" -gt 0 ]; then
     "${ENV_FILES[@]}"
   chmod 600 /path/secure/rja-config-$STAMP.tgz
 fi
-chmod 600 /path/secure/rja-data-$STAMP.tgz
 systemctl --user start remote-jobs-agent.service
 curl -fsS <base-url>/healthz
 ```
 
-For stronger key separation, copy `<data-dir>/.master.key` separately out of the
-data archive (`chmod 600`, secure offline storage) and exclude `.master.key` from
-shared archives when practical. Keep the key and archive on different protected
-media if you can; the data archive alone is not usable without the key.
-
-Prefer Python's built-in SQLite backup API when the `sqlite3` CLI is not installed
-or for an online copy:
+For an online SQLite copy without stopping the service, use Python's built-in
+backup API for `app.sqlite3`, then copy the encrypted `accounts/` tree and key
+separately (do not copy a live `-wal`/`-shm` pair by hand):
 
 ```bash
 python3 -c 'import sqlite3; s=sqlite3.connect("<data-dir>/app.sqlite3"); d=sqlite3.connect("/path/secure/app.sqlite3"); s.backup(d); d.close(); s.close()'
 ```
 
-Then copy the `.master.key` (or `RJA_DATA_KEY`) and encrypted resume directory
-separately. The UI export ZIP is **not** a full backup: it deliberately excludes
-secrets, vault keys, caches, security events, other accounts, and logs.
+A single stopped-service archive that includes `.master.key` is simpler for
+isolated testing, but is not the recommended default because one archive then
+contains both ciphertext and key. The UI export ZIP is **not** a full backup: it
+deliberately excludes secrets, vault keys, caches, security events, other accounts,
+and logs.
 
+Restore into a fresh/empty data directory (never over live SQLite/WAL files):
 
 ```bash
-# Restore (stop first; use a fresh/empty data directory and env files outside the repo)
 systemctl --user stop remote-jobs-agent.service
 DATA_DIR_PARENT="$(dirname "<data-dir>")"
 DATA_DIR_NAME="$(basename "<data-dir>")"
-# Move the current data aside instead of extracting over live SQLite files/WAL.
 [ -e "<data-dir>" ] && mv "<data-dir>" "<data-dir>.pre-restore-$(date +%Y%m%d-%H%M%S)"
 tar -C "$DATA_DIR_PARENT" -xzf /path/secure/rja-data-YYYYMMDD-HHMMSS.tgz
+cp /path/secure/rja-master-YYYYMMDD-HHMMSS.key "<data-dir>/.master.key"
 chmod 700 "<data-dir>"
-chmod 600 "<data-dir>/.master.key" 2>/dev/null || true
+chmod 600 "<data-dir>/.master.key"
 mkdir -p ~/.config/remote-jobs-agent
 [ -f /path/secure/rja-config-YYYYMMDD-HHMMSS.tgz ] && \
   tar -C ~/.config/remote-jobs-agent -xzf /path/secure/rja-config-YYYYMMDD-HHMMSS.tgz
@@ -177,18 +185,21 @@ curl -fsS <base-url>/healthz
 git -C <repo> status --short   # confirm no env/secret files leaked into the repo
 ```
 
-Verify restore beyond `/healthz` by opening the app and checking one profile/CV/draft,
-or run a read-only decrypt check in a temporary copy before starting the service
-(profile data and resume rows must decrypt with the restored key). Never mix a
-restored `app.sqlite3` with old `-wal`/`-shm` files; move the previous data directory
-aside as shown. If the restore is invalid, stop the service and move the pre-restore
-directory back.
+Verify restore beyond `/healthz` with the committed drill script (SQLite online
+backup API, fresh restore dir, forward migration check, decrypt first resume/
+profile/draft, tamper a key copy, cleanup):
 
-**Key-loss warning:** losing `.master.key` (and having no `RJA_DATA_KEY`) makes
-encrypted profiles, resumes, drafts, caches, and channel configs unrecoverable.
-Keep a secure separate copy of the key; do not store it beside a shared archive.
-SQLite migrations run forward on startup; never roll back database files without a
-matching data backup.
+```bash
+uv run python scripts/backup_restore_drill.py --data-dir <data-dir>
+# prints JSON report + backup_restore_drill: PASS
+```
+
+If the restore is invalid, stop the service and move the pre-restore directory
+back. Never mix a restored `app.sqlite3` with old `-wal`/`-shm` files. Keep a
+secure offline copy of `.master.key`; losing it (and having no `RJA_DATA_KEY`)
+makes encrypted profiles, resumes, drafts, caches, and channel configs
+unrecoverable. SQLite migrations run forward on startup; never roll back database
+files without a matching data backup.
 
 ## 4. Logs and retention
 
@@ -201,7 +212,9 @@ matching data backup.
   query strings, auth/cookie headers, LLM prompts, or email/webhook payloads to
   logs.
 - `RetentionService.cleanup()` runs periodically from the scheduler worker and via
-  `remote-jobs-agent maintenance --once --data-dir <data-dir>`. It prunes expired
+  `remote-jobs-agent maintenance --once --data-dir <data-dir>` (the command always
+  performs one bounded pass and exits; `--once` is accepted for compatibility). It
+  also removes orphan vault rows and account directories, then prunes expired
   job cache, LLM cache/usage, digests/outbox, security events, sessions, and
   unreferenced jobs according to the per-account retention settings (defaults: job
   cache 30 days, LLM cache 7 days, digests 30 days, outbox 30 days, LLM usage 90
@@ -251,6 +264,8 @@ git status --short
 uv sync --locked
 uv run ruff check .
 uv run pytest                 # offline; live smoke skipped by default
+uv run python scripts/secret_scan.py
+uv run pip-audit --progress-spinner off
 systemctl --user restart remote-jobs-agent.service
 curl -fsS <base-url>/healthz
 ```
@@ -277,8 +292,11 @@ curl -sS -o /dev/null -w 'favicon=%{http_code}\n' <base-url>/favicon.ico
 journalctl --user -u remote-jobs-agent.service -n 30 --no-pager
 ```
 
-Manual verification not covered by offline tests: human usability sessions,
-screen-reader pass, native Indonesian copy review, backup/restore drill, real
-external SMTP/webhook/TLS delivery, and browser tab icons in light/dark themes.
-See [`docs/audits/`](audits/) for the latest automated browser/axe evidence and
-[`docs/live-smoke.md`](live-smoke.md) for opt-in live checks.
+Automated checks cover the offline suite, local TLS transport smoke, backup/restore
+drill, secret scan, dependency audit, and browser/axe fixture audit (see
+[`docs/live-smoke.md`](live-smoke.md) for the release-gate commands). Still manual/
+external: real external SMTP/webhook/TLS delivery, live OpenCode draft review, host
+backup/key-loss/rotation drill with real data, human usability sessions, screen-reader/
+keyboard WCAG pass, native Indonesian copy review, Firefox/Safari/real-device matrix,
+and browser tab icons in light/dark themes. See [`docs/audits/`](audits/) for the
+latest evidence.

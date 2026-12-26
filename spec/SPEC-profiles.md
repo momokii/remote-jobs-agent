@@ -178,7 +178,7 @@ class ProfileService:
 - `set_profile_data`: validasi shape/limit → serialisasi JSON → `vault.encrypt_field(account_id, "profile.sensitive", profile_id, json)`; update `updated_at`; plaintext tidak disimpan di DB/log; jika data kosong semua, tetap simpan `{}` terenkripsi/kosong.
 - `get_profile_data`: dekripsi; jika belum ada kembalikan `{}`; error dekripsi → error generik, jangan bocorkan ciphertext; pemanggil (UI/draft/LLM) wajib menghormati consent.
 - Resume:
-  - validasi `content_type` di allowlist, ukuran ≤ 5 MiB, isi cocok magic minimal (PDF `%PDF-`, DOCX zip `PK\x03\x04`, TXT decode UTF-8); tolak selain itu dengan error i18n.
+  - validasi `content_type` di allowlist, ukuran ≤ 5 MiB, PDF wajib header `%PDF-` + trailer `%%EOF` (2048 byte terakhir), DOCX wajib ZIP valid dengan `[Content_Types].xml`/`word/document.xml`/`_rels/.rels`, tanpa entri terenkripsi/path traversal, batas 2000 member dan 25 MiB total uncompressed, TXT decode UTF-8; tolak selain itu dengan error i18n. Tidak ada renderer/parsing konten atau klaim AV/CDR.
   - `sha256` dihitung; file disimpan `vault.seal_bytes(account_id, "profile.resume", resume_id, data)` ke path relatif `accounts/<account_id>/profiles/<profile_id>/resumes/<resume_id>.enc` (dir 0700/file 0600, parent dibuat aman).
   - upload baru dalam transaksi: tulis file baru + row baru, hapus file/row lama setelah sukses (replace atomik best-effort; jika gagal rollback/hapus file baru).
   - `get_resume_bytes`: baca file + `vault.open_bytes(..., "profile.resume", resume_id, ...)`; jika file hilang → error terkontrol/i18n.

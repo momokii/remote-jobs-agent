@@ -84,10 +84,11 @@ expose a non-loopback bind without TLS/reverse proxy and `RJA_COOKIE_SECURE=true
 
 ## Local TLS transport smoke (offline, opt-in)
 
-Verifies the **default** SMTP STARTTLS (`smtplib`) and HTTPS webhook transports
-end-to-end against local TLS sinks (self-signed cert trusted via `SSL_CERT_FILE`,
-local resolver stub only for webhook validation, `RJA_ALLOW_PRIVATE_SMTP=1` only
-for the local SMTP test). No external network or credentials required:
+Verifies the **default** pinned SMTP STARTTLS (`smtplib` subclass) and HTTPS webhook
+transports end-to-end against local TLS sinks (self-signed cert trusted via
+`SSL_CERT_FILE`, local resolver/pin override only to reach the local sink,
+`RJA_ALLOW_PRIVATE_SMTP=1` only for the local SMTP test). No external network or
+credentials required; temp dirs are cleaned via `atexit`:
 
 ```bash
 uv run python scripts/live_transport_smoke.py
@@ -97,13 +98,33 @@ Expected output ends with `live_transport_smoke: PASS`. Never use the resolver
 stub or `RJA_ALLOW_PRIVATE_SMTP` in production; see `docs/operations.md` for the
 real SMTP/webhook configuration and guardrails.
 
-## Browser + axe audit (optional, local fixtures)
+## Browser + axe audit (committed harness, synthetic fixtures)
 
-The UI was audited in real headless Chromium with Playwright + axe-core against
-fixture-backed local instances at desktop 1440×960 and mobile 390×844 (dashboard,
-inbox, evidence, dossier, privacy, delivery, structured digest, field validation
-errors, delete confirmation, error page, and Indonesian states). Results and fixes
-are recorded in `docs/audits/browser-ui-audit-2026-12-23.md` and
-`docs/audits/ui-polish-audit-2026-12-24.md` (0 axe violations, no unexpected console
-errors). The Playwright/axe harness is local manual tooling and not bundled as a
-runtime dependency; default CI stays offline/TestClient. Re-run after UI changes.
+The UI is audited in real headless Chromium with Playwright + axe-core against
+the synthetic fixture server at desktop 1440×960 and mobile 390×844 (dashboard,
+inbox, evidence, dossier, privacy, delivery; previous audit runs also covered
+digest, validation errors, delete confirmation, error page, and Indonesian states).
+Results and fixes are recorded in `docs/audits/browser-ui-audit-2026-12-23.md`,
+`docs/audits/ui-polish-audit-2026-12-24.md`, and
+`docs/audits/readiness-completion-v1.5-2026-12-26.md` (0 axe violations, no
+unexpected console errors).
+
+The harness lives in `tools/browser-audit/` (pinned `package-lock.json`, dev-only
+Playwright/axe; never a runtime dependency) and uses
+`scripts/browser_fixture_server.py` (synthetic owner/profile, loopback only,
+temp data dir). Run from the repo root:
+
+```bash
+# one-time deps (or use the browser-audit CI job)
+npm ci --prefix tools/browser-audit
+./tools/browser-audit/node_modules/.bin/playwright install --with-deps chromium
+# terminal 1: synthetic fixture server
+uv run python scripts/browser_fixture_server.py --port 8891
+# terminal 2: audit (set RJA_BROWSER_EXECUTABLE to use an existing Chromium)
+node tools/browser-audit/audit.mjs
+```
+
+`audit.mjs` exits non-zero on axe violations or console errors. CI runs this in the
+`browser-audit` job; local manual documentation checks still include keyboard/screen
+reader, native language, and Firefox/Safari/mobile devices. If using an existing
+Playwright browser build, set `RJA_BROWSER_EXECUTABLE=/path/to/chrome`.

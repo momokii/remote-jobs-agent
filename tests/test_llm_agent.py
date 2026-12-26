@@ -390,3 +390,54 @@ def test_draft_schema_rejects_sensitive_source_key() -> None:
     )
     with pytest.raises(LLMSchemaError):
         parse_draft_suggestion(payload, job_id="job-1", allowed_answer_keys={"work_authorization"})
+
+
+def test_plan_query_enforces_per_run_budget_before_provider(env, owner) -> None:
+    profile = _profile(env, owner, enabled=True, max_calls_per_run=1)
+    valid_plan = json.dumps(
+        {"source": "freehire", "reason": "ok", "filters": {"skills": ["go"]}}
+    )
+    fake = FakeProvider([valid_plan])
+    agent = AgentService(
+        env.services.db, env.services.vault, env.services.profiles, provider_factory=lambda _: fake
+    )
+    agent._record_usage(
+        account_id=owner.id,
+        profile_id=profile.id,
+        run_id="run-budget",
+        purpose="plan",
+        prompt_tokens=100,
+        completion_tokens=50,
+        cached=False,
+        success=True,
+    )
+    assert agent.plan_query(owner.id, profile.id, run_id="run-budget") is None
+    assert fake.calls == []
+    with env.services.db.connect() as conn:
+        row = conn.execute(
+            "SELECT error_code FROM llm_usage WHERE purpose = 'plan' AND success = 0 "
+            "ORDER BY created_at DESC LIMIT 1"
+        ).fetchone()
+    assert row is not None and row["error_code"] == "budget_exceeded"
+
+
+def test_suggest_draft_enforces_rolling_budget_before_provider(env, owner) -> None:
+    profile = _profile(env, owner, enabled=True, allow_profile_data=True, max_calls_per_run=1)
+    valid = json.dumps(
+        {
+            "job_id": "job-1",
+            "cover_letter": "Draft",
+            "professional_summary": None,
+            "answer_suggestions": [],
+            "missing_inputs": [],
+        }
+    )
+    fake = FakeProvider([valid, valid])
+    agent = AgentService(
+        env.services.db, env.services.vault, env.services.profiles, provider_factory=lambda _: fake
+    )
+    first = agent.suggest_draft(owner.id, profile.id, job=_job("job-1"))
+    assert first is not None
+    second = agent.suggest_draft(owner.id, profile.id, job=_job("job-1"))
+    assert second is None
+    assert len(fake.calls) == 1

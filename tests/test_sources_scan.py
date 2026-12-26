@@ -385,7 +385,7 @@ def test_scan_llm_query_plan_integration(env, owner) -> None:
     profile = env.services.profiles.set_llm_settings(owner.id, profile.id, {"enabled": True})
 
     class _StubAgent:
-        def plan_query(self, account_id, profile_id, *, source="freehire"):
+        def plan_query(self, account_id, profile_id, *, source="freehire", run_id=None):
             assert source == "freehire"
             return QueryPlan(
                 source="freehire",

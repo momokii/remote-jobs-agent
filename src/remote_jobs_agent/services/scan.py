@@ -220,7 +220,9 @@ class ScanService:
             raise ValidationError("no profiles")
         return selected_profiles
 
-    def _freehire_query(self, account_id: str, profile: Profile) -> tuple[dict[str, str], str]:
+    def _freehire_query(
+        self, account_id: str, profile: Profile, *, run_id: str | None = None
+    ) -> tuple[dict[str, str], str]:
         deterministic = build_search_params(
             profile.criteria, min(100, max(1, profile.criteria.limit * 3))
         )
@@ -228,7 +230,9 @@ class ScanService:
         params: dict[str, str] = dict(deterministic)
         if self.agent is not None and profile.llm_settings.get("enabled"):
             try:
-                plan = self.agent.plan_query(account_id, profile.id, source="freehire")
+                plan = self.agent.plan_query(
+                    account_id, profile.id, source="freehire", run_id=run_id
+                )
             except Exception:
                 logger.warning("llm plan failed for profile %s", profile.id)
                 plan = None
@@ -847,7 +851,8 @@ class ScanService:
                 )
 
             profile_queries = {
-                profile.id: self._freehire_query(account_id, profile) for profile in profiles
+                profile.id: self._freehire_query(account_id, profile, run_id=run_id)
+                for profile in profiles
             }
             (
                 fetched_results,

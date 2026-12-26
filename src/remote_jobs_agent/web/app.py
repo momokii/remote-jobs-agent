@@ -48,7 +48,7 @@ from remote_jobs_agent.vault import VaultService
 from remote_jobs_agent.web.auth_routes import RedirectToLogin
 from remote_jobs_agent.web.auth_routes import router as auth_router
 from remote_jobs_agent.web.config import Settings
-from remote_jobs_agent.web.headers import SecurityHeadersMiddleware
+from remote_jobs_agent.web.headers import BodySizeLimitMiddleware, SecurityHeadersMiddleware
 from remote_jobs_agent.web.i18n import Translator, get_translator, resolve_locale
 from remote_jobs_agent.web.templating import render_template, safe_next
 
@@ -208,6 +208,7 @@ def create_app(settings: Settings | None = None, *, services: Services | None = 
     )
     app.state.services = svc
     app.add_middleware(SecurityHeadersMiddleware, cookie_secure=resolved_settings.cookie_secure)
+    app.add_middleware(BodySizeLimitMiddleware)
     app.add_middleware(
         TrustedHostMiddleware,
         allowed_hosts=list(resolved_settings.trusted_hosts)

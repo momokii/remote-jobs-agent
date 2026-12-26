@@ -16,3 +16,54 @@ def test_parser_shape() -> None:
 def test_main_runs(capsys) -> None:
     assert main([]) == 0
     assert "Dry-run remote job" in capsys.readouterr().out
+
+
+def test_body_size_limit_middleware_handles_chunked_and_missing_length() -> None:
+    import asyncio
+
+    from remote_jobs_agent.web.headers import BodySizeLimitMiddleware
+
+    async def run(chunks: list[bytes], limit: int = 10):
+        sent: list[dict] = []
+        incoming = list(chunks)
+
+        async def receive():
+            if incoming:
+                return {
+                    "type": "http.request",
+                    "body": incoming.pop(0),
+                    "more_body": bool(incoming),
+                }
+            return {"type": "http.disconnect"}
+
+        async def send(message):
+            sent.append(message)
+
+        async def app(scope, receive, send):
+            received = 0
+            while True:
+                message = await receive()
+                if message.get("type") != "http.request":
+                    break
+                received += len(message.get("body", b""))
+                if not message.get("more_body", False):
+                    break
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": str(received).encode()})
+
+        middleware = BodySizeLimitMiddleware(app, max_bytes=limit)
+        scope = {
+            "type": "http",
+            "method": "POST",
+            "path": "/x",
+            "headers": [],
+        }
+        await middleware(scope, receive, send)
+        return sent
+
+    ok = asyncio.run(run([b"12345", b"67890"]))
+    assert ok[0]["status"] == 200
+    assert ok[1]["body"] == b"10"
+    rejected = asyncio.run(run([b"12345", b"678901"]))
+    assert rejected[0]["status"] == 413
+    assert rejected[1]["body"] == b"Request too large"

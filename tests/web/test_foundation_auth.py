@@ -767,3 +767,18 @@ def test_auth_panels_use_centered_compact_error_layout(app_env) -> None:
     assert ".auth-panel .danger-box" in css
     assert "padding: var(--space-2) var(--space-3)" in css
     assert ".auth-panel .alert-title" in css
+
+
+def test_oversized_request_body_returns_413_with_security_headers(app_env) -> None:
+    client = app_env.client
+    client.get("/login")
+    response = client.post(
+        "/login",
+        content=b"x" * (6 * 1024 * 1024 + 1),
+        headers={"content-type": "application/x-www-form-urlencoded"},
+    )
+    assert response.status_code == 413
+    assert "Request too large" in response.text
+    assert response.headers["content-security-policy"].startswith("default-src 'self'")
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["cache-control"] == "no-store"

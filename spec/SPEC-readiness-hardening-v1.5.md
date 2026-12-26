@@ -74,7 +74,7 @@
   screen-reader/keyboard passes, native Indonesian review, Firefox/Safari/device
   matrix, live OpenCode review, host backup/key-loss drill with real data, and
   host-specific systemd sandboxing where the host rejects it.
-- Owner/product decisions remain: license/visibility choice for public release (git
-  history was sanitized/rewritten on 2026-12-26; old commit SHAs in dated notes are
-  pre-rewrite); deferred product scope (submission V2/T8, paid links, extra ATS adapters, hosted
+- Publication: MIT License selected and public GitHub repository recreated from
+  sanitized history on 2026-12-26 (old commit SHAs in dated notes are pre-rewrite);
+  deferred product scope (submission V2/T8, paid links, extra ATS adapters, hosted
   multi-user, SMTP invite/password reset, async progress, multi-worker, push/SMS).

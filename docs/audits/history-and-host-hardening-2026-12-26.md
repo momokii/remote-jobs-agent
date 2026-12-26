@@ -50,8 +50,8 @@ documented in `docs/operations.md`. Service restarted active and `/healthz` retu
 
 ## Residual
 
-- License choice and repository visibility remain owner decisions (no open-source
-  license was selected here).
+- Follow-up same day: MIT License selected and added (`LICENSE`, README updated);
+  repository made public after sanitized history recreation.
 - Real external SMTP/webhook/TLS, live OpenCode, human usability/screen-reader/native
   Indonesian/browser-device matrix, and a real-data host backup/key-loss drill remain
   manual/external.

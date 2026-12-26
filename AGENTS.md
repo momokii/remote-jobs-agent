@@ -79,12 +79,13 @@ uv run python scripts/backup_restore_drill.py --data-dir <data-dir>  # file-key 
   DNS-pinned sources/SMTP/webhooks, trusted-proxy/CSRF/session hardening, migration
   parser/upgrade guard, PDF/DOCX validation, orphan vault/dir sweep, backup/restore
   drill, pip-audit/secret scan/Dependabot, reproducible browser/axe CI; git history
-  sanitized to remove pre-sanitization host path/IP; host systemd unit hardened
-  with supported user-manager directives.
+  sanitized to remove pre-sanitization host path/IP; MIT License added and public
+  repository recreated from clean history; host systemd unit hardened with supported
+  user-manager directives.
 - Specs implemented: `SPEC-v0.md`, the nine module specs, and deltas `SPEC-ui-flow-clarity.md`,
   `SPEC-ui-polish.md`, `SPEC-followup-hardening.md`, `SPEC-readiness-hardening-v1.4.md`,
   `SPEC-readiness-hardening-v1.5.md`.
-- Baseline checks: `ruff` clean; `pytest` offline 260 passed + 2 skipped (live smoke opt-in);
+- Baseline checks: `ruff` clean; `pytest` offline 261 passed + 2 skipped (live smoke opt-in);
   local TLS transport smoke PASS; browser/axe audits 0 violations (`docs/audits/`);
   secret scan/pip-audit clean; backup/restore drill PASS.
 - Real application submission (V2/T8) remains blocked until explicit user approval +

@@ -1,6 +1,6 @@
 # Documentation index — remote-jobs-agent
 
-**Last verified against code:** 2026-12-26 (`main`, 260 passed + 2 skipped;
+**Last verified against code:** 2026-12-26 (`main`, 261 passed + 2 skipped;
 `ruff` clean; browser/axe audits 0 violations; secret scan/pip-audit clean;
 backup/restore drill PASS). This file is the map: use it to
 separate **current contracts/guides** from **dated historical snapshots**.
@@ -61,7 +61,7 @@ record results at that date/commit and may have lower test counts than today.
 - [`audits/readiness-verification-2026-12-26.md`](audits/readiness-verification-2026-12-26.md) — pre-UAT readiness blockers closed, fresh verification and residual manual checks
 - [`audits/readiness-hardening-v1.4-2026-12-26.md`](audits/readiness-hardening-v1.4-2026-12-26.md) — V1.4 auth UX, body ceiling, re-auth throttles, lifecycle/scan/LLM budget hardening
 - [`audits/readiness-completion-v1.5-2026-12-26.md`](audits/readiness-completion-v1.5-2026-12-26.md) — V1.5 DNS pinning, CSRF/proxy/session, migrations/uploads/orphans, backup drill, audit/browser CI and remaining manual/owner decisions
-- [`audits/history-and-host-hardening-2026-12-26.md`](audits/history-and-host-hardening-2026-12-26.md) — git history sanitization/rewrite, history-scan CI guard, and host systemd hardening
+- [`audits/history-and-host-hardening-2026-12-26.md`](audits/history-and-host-hardening-2026-12-26.md) — git history sanitization/rewrite, history-scan CI guard, MIT license/public repo, and host systemd hardening
 
 ## Historical research and plans (dated snapshots — not current contracts)
 

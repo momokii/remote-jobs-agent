@@ -8,7 +8,7 @@ follow-up hardening delta (`spec/SPEC-followup-hardening.md`) are implemented.
 approval + real criteria/profile/consent + separate design/legal review.
 **Scope:** read-only/dry-run V0 + local-first multi-account web app; no submissions.
 **Verified (latest):** `uv sync --locked`, `uv run ruff check .`, `uv run pytest`
-(260 passed, 2 skipped offline; live smoke opt-in skipped by default),
+(261 passed, 2 skipped offline; live smoke opt-in skipped by default),
 `uv run remote-jobs-agent --help`, local TLS smoke script PASS, headless
 Chromium/axe audits 0 violations, service `/healthz` OK. Documentation map:
 `docs/README.md`; current guides: `README.md`, `docs/CONTEXT.md`,
@@ -315,7 +315,7 @@ Spec: `spec/SPEC-readiness-hardening-v1.5.md`; audit:
       secret scan added to dev/CI; Dependabot config; Node24 setup-node pin; browser
       fixture server + Playwright/axe harness (`tools/browser-audit/`, lockfile,
       committed CI job); README docs env `RJA_TRUSTED_PROXIES`; docs/specs aligned.
-- [x] Fresh verification: ruff clean; 260 passed + 2 skipped; live source smoke;
+- [x] Fresh verification: ruff clean; 261 passed + 2 skipped; live source smoke;
       TLS smoke PASS; secret scan PASS; pip-audit clean; npm ci/audit clean;
       browser/axe 0 violations; backup drill tests pass; service healthz OK.
 
@@ -340,12 +340,12 @@ Audit: `docs/audits/history-and-host-hardening-2026-12-26.md`.
       (`ProtectSystem=strict`, `ProtectHome=read-only`, ReadWritePaths, Restrict*/
       LockPersonality); omitted `PrivateDevices`/ProtectKernel* rejected with
       `218/CAPABILITIES`; service active and `/healthz` OK.
-- [x] Fresh verification: ruff clean; 260 passed + 2 skipped; docs consistency; history
+- [x] Fresh verification: ruff clean; 261 passed + 2 skipped; docs consistency; history
       scan PASS; working-tree scan PASS.
 - [x] Final GitHub remote cache/PR purge: deleted and recreated the private
       repository with `delete_repo` authorization, pushed sanitized `main` only;
       old SHA/PR refs return 404/422; fresh clone scan 0 matches; old Dependabot PRs
       removed with repository recreation.
 
-Residual: license/visibility choice remains owner decision; real external/manual UAT
-items unchanged.
+Residual: real external/manual UAT items unchanged. Publication: MIT License added
+(2026-12-26); public GitHub repository recreated from sanitized history.

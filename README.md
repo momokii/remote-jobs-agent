@@ -503,7 +503,7 @@ uv run pytest
 - **Default suite is offline:** fixtures/fake LLM/email/webhook transports; live
   read-only smoke tests are skipped unless `REMOTE_JOBS_AGENT_LIVE_SMOKE=1`
   (see [`docs/live-smoke.md`](docs/live-smoke.md)). Current baseline at the V1.5
-  completion commit: **260 passed, 2 skipped** (234 passed + 2 skipped before V1.5).
+  completion commit: **261 passed, 2 skipped** (234 passed + 2 skipped before V1.5).
 - **CI:** `.github/workflows/ci.yml` runs `uv sync --locked`, `ruff`, offline `pytest`,
   offline `scripts/live_transport_smoke.py`, `scripts/secret_scan.py`,
   `scripts/secret_scan.py --history` (full history fetch), and `pip-audit` on Python 3.12; a separate browser-audit job installs the pinned
@@ -631,14 +631,14 @@ tests/                      # offline unit/integration/web tests + fixtures
 - Paid freehire plans/original employer links; direct public ATS integrations beyond
   the two approved sources; hosted multi-tenant deployment; email invite/password
   reset via SMTP; async scan progress/streaming; SMS/push notifications; multi-worker
-  scheduler. License choice and repository visibility are owner decisions (Git
-  history was sanitized and the private GitHub repository recreated on 2026-12-26;
-  old commit SHAs in dated notes are pre-rewrite).
+  scheduler. Project is open source under the MIT License and the public GitHub
+  repository was recreated from sanitized history on 2026-12-26 (old commit SHAs in
+  dated notes are pre-rewrite).
 - Manual/external validation listed under [Testing and verification](#testing-and-verification)
   (human usability, screen reader/keyboard, native Indonesian review, Firefox/Safari/
   device matrix, live external delivery/OpenCode, real host backup/key-loss drill).
-  Repository history was sanitized on 2026-12-26; license/visibility selection remains
-  an owner decision.
+  Repository history was sanitized and the public repository recreated on 2026-12-26
+  under the MIT License.
 
 ---
 
@@ -679,9 +679,9 @@ which distinguishes current guides from dated historical research/plans/audits:
 
 ## License
 
-No open-source license has been added yet. Until a license is chosen, the repository
-is shared for the owner's use; contact the repository owner before redistributing or
-reusing the code. Git history was rewritten on 2026-12-26 to remove a pre-sanitization
-host path/Tailscale address; old commit hashes referenced in historical notes are
-pre-rewrite. Third-party source APIs (freehire, zeroghostjobs) remain subject to their
-own terms and rate limits.
+This project is released under the [MIT License](LICENSE) © 2026 Kelana Chandra
+Helyandika. You may use, copy, modify, merge, publish, distribute, sublicense, and/or
+sell copies of the Software under the terms in [`LICENSE`](LICENSE). Git history was
+rewritten on 2026-12-26 to remove a pre-sanitization host path/Tailscale address; old
+commit hashes referenced in historical notes are pre-rewrite. Third-party source APIs
+(freehire, zeroghostjobs) remain subject to their own terms and rate limits.

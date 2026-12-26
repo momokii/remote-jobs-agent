@@ -76,3 +76,13 @@ def test_historical_snapshots_are_marked() -> None:
         for path in (REPO / folder).glob("*.md"):
             head = "\n".join(path.read_text(encoding="utf-8").splitlines()[:6])
             assert "Historical snapshot" in head, path.name
+
+
+def test_license_file_and_readme_agree() -> None:
+    license_text = (REPO / "LICENSE").read_text(encoding="utf-8")
+    assert license_text.startswith("MIT License")
+    assert "Permission is hereby granted, free of charge" in license_text
+    readme = _text("README.md")
+    assert "## License" in readme
+    assert "MIT License" in readme
+    assert "No open-source license has been added yet" not in readme

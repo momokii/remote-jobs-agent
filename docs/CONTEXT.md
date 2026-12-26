@@ -4,7 +4,7 @@
 CLI, local-first multi-account web app v1, UI clarity delta (V1.1), UI polish delta
 (V1.2), follow-up hardening delta (V1.3), readiness hardening/auth UX delta (V1.4), and
 readiness completion delta (V1.5). Latest full verification: `uv run ruff check .`
-clean; `uv run pytest -o addopts=""` → **260 passed, 2 skipped** (offline default;
+clean; `uv run pytest -o addopts=""` → **261 passed, 2 skipped** (offline default;
 2 opt-in live smoke tests skipped); browser/axe audits → **0 violations**; secret
 scan/pip-audit clean; backup/restore drill passes.
 
@@ -104,10 +104,10 @@ statuses, and all 28 flag definitions.
 - Manual/external verification still recommended: human usability, screen-reader/
   keyboard pass, native Indonesian review, Firefox/Safari/device matrix, live
   OpenCode review, real external SMTP/webhook/TLS delivery, host backup/key-loss/
-  rotation drill with real data. License/visibility remains an owner decision; git
-  history was rewritten/sanitized on 2026-12-26 (see
-  `docs/audits/history-and-host-hardening-2026-12-26.md`) and the host systemd unit
-  was hardened with supported user-manager directives.
+  rotation drill with real data. Project is MIT-licensed and the public GitHub
+  repository was recreated from sanitized history on 2026-12-26 (see
+  `docs/audits/history-and-host-hardening-2026-12-26.md`); the host systemd unit was
+  hardened with supported user-manager directives.
 
 ## 7. Historical research
 

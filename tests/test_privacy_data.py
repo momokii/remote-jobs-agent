@@ -514,3 +514,57 @@ def test_delete_cleanup_failures_are_logged_not_silent(env, owner, caplog, monke
             ).fetchone()
             is None
         )
+
+
+def test_retention_orphan_sweep_keys_secrets_dirs_and_idempotence(env, owner) -> None:
+    import os
+
+    from remote_jobs_agent.services.privacy import RetentionService
+
+    probe = env.settings.data_dir / "accounts" / "ghost-account"
+    (probe / "profiles" / "ghost-profile").mkdir(parents=True)
+    (probe / "profiles" / "ghost-profile" / "keep.txt").write_text("orphan")
+    outside = env.settings.data_dir / "outside.txt"
+    outside.write_text("keep")
+    link = env.settings.data_dir / "accounts" / "outside-link"
+    os.symlink(outside, link)
+    with env.services.db.transaction(immediate=True) as conn:
+        conn.execute(
+            "INSERT INTO account_keys(account_id, wrapped_key, created_at, updated_at) "
+            "VALUES ('ghost-account', 'wrapped', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')"
+        )
+        conn.execute(
+            "INSERT INTO account_secrets(account_id, name, value_ciphertext, updated_at) "
+            "VALUES ('ghost-account', 'llm.api_key', 'cipher', '2026-01-01T00:00:00Z')"
+        )
+    orphan_resume = (
+        env.settings.data_dir
+        / "accounts"
+        / owner.id
+        / "profiles"
+        / "ghost"
+        / "resumes"
+        / "ghost.enc"
+    )
+    orphan_resume.parent.mkdir(parents=True)
+    orphan_resume.write_bytes(b"orphan")
+    report = RetentionService(env.services.db, env.settings.data_dir).cleanup()
+    assert report.counts["orphan_account_keys"] == 1
+    assert report.counts["orphan_account_secrets"] == 1
+    assert report.counts["orphan_account_dirs"] == 1
+    assert report.counts["orphan_resume_files"] == 1
+    assert not probe.exists()
+    assert outside.read_text() == "keep"
+    assert link.is_symlink()
+    with env.services.db.connect() as conn:
+        keys = conn.execute(
+            "SELECT 1 FROM account_keys WHERE account_id = 'ghost-account'"
+        ).fetchone()
+        secrets = conn.execute(
+            "SELECT 1 FROM account_secrets WHERE account_id = 'ghost-account'"
+        ).fetchone()
+        assert keys is None and secrets is None
+    second = RetentionService(env.services.db, env.settings.data_dir).cleanup()
+    assert "orphan_account_keys" not in second.counts
+    assert "orphan_account_secrets" not in second.counts
+    assert "orphan_account_dirs" not in second.counts

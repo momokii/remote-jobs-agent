@@ -821,3 +821,30 @@ def test_export_reauth_is_throttled_and_localized(logged_in) -> None:
     assert "Retry-After" in locked.headers
     assert 'id="error-export_password"' in locked.text
     assert "Too many incorrect password attempts" in locked.text
+
+
+def test_healthz_returns_503_with_db_and_vault_status(app_env, monkeypatch) -> None:
+    client = app_env.client
+
+    def fail_db():
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(app_env.services.db, "connect", fail_db)
+    response = client.get("/healthz")
+    assert response.status_code == 503
+    assert response.json() == {
+        "status": "error",
+        "version": "0.1.0",
+        "db": "error",
+        "vault": "error",
+    }
+    monkeypatch.undo()
+    monkeypatch.setattr(app_env.services.vault, "check_master_key", lambda: False)
+    vault_failure = client.get("/healthz")
+    assert vault_failure.status_code == 503
+    assert vault_failure.json() == {
+        "status": "error",
+        "version": "0.1.0",
+        "db": "ok",
+        "vault": "error",
+    }

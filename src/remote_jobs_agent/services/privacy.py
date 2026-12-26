@@ -957,7 +957,47 @@ class RetentionService:
                 (cutoff,),
             ).rowcount
         counts["orphan_resume_files"] = self._cleanup_orphan_resumes()
+        counts.update(self._cleanup_orphan_state())
         return RetentionReport(counts={key: value for key, value in counts.items() if value})
+
+    def _cleanup_orphan_state(self) -> dict[str, int]:
+        """Remove vault rows and account directories whose accounts no longer exist."""
+        counts = {"orphan_account_keys": 0, "orphan_account_secrets": 0, "orphan_account_dirs": 0}
+        with self.db.transaction(immediate=True) as conn:
+            counts["orphan_account_keys"] = conn.execute(
+                "DELETE FROM account_keys WHERE account_id NOT IN (SELECT id FROM accounts)"
+            ).rowcount
+            counts["orphan_account_secrets"] = conn.execute(
+                "DELETE FROM account_secrets WHERE account_id NOT IN (SELECT id FROM accounts)"
+            ).rowcount
+            known_accounts = {
+                row["id"] for row in conn.execute("SELECT id FROM accounts").fetchall()
+            }
+        accounts_root = self.data_dir / "accounts"
+        if accounts_root.exists() and not accounts_root.is_symlink():
+            try:
+                root = accounts_root.resolve()
+            except OSError:
+                root = None
+            if root is not None:
+                for entry in accounts_root.iterdir():
+                    if entry.is_symlink() or not entry.is_dir():
+                        continue
+                    if entry.name in known_accounts:
+                        continue
+                    try:
+                        resolved = entry.resolve()
+                    except OSError:
+                        continue
+                    if root not in resolved.parents:
+                        continue
+                    try:
+                        shutil.rmtree(resolved)
+                    except OSError:
+                        logger.warning("failed to remove orphan account directory", exc_info=True)
+                        continue
+                    counts["orphan_account_dirs"] += 1
+        return {key: value for key, value in counts.items() if value}
 
     def _cleanup_orphan_resumes(self) -> int:
         root = (self.data_dir / "accounts").resolve()

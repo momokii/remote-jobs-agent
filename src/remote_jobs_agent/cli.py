@@ -104,7 +104,11 @@ def build_parser() -> argparse.ArgumentParser:
         "maintenance",
         help="Run local retention cleanup once.",
     )
-    maintenance.add_argument("--once", action="store_true", help="Run cleanup once and exit.")
+    maintenance.add_argument(
+        "--once",
+        action="store_true",
+        help="Run one cleanup pass and exit (accepted for compatibility).",
+    )
     maintenance.add_argument("--data-dir", default=None, help="Local data directory.")
 
     rotate = subparsers.add_parser(
@@ -360,10 +364,12 @@ def _cmd_web(args: argparse.Namespace) -> int:
 
 
 def _cmd_maintenance(args: argparse.Namespace) -> int:
-    from remote_jobs_agent.services.privacy import RetentionService
+    from remote_jobs_agent.services.privacy import RetentionService, install_log_redaction
     from remote_jobs_agent.storage.db import Database
     from remote_jobs_agent.web.config import Settings
 
+    del args.once  # maintenance is always a single bounded cleanup pass and exit
+    install_log_redaction()
     settings = replace(Settings.from_env(), data_dir=Path(args.data_dir or "data"))
     try:
         settings.data_dir.mkdir(parents=True, exist_ok=True)
